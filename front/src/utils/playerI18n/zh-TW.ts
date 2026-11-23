@@ -69,6 +69,7 @@ export const ZH_TW: Dict = {
   'save.autoSaved': '自動存檔已更新',
   'save.saveFailed': '儲存進度失敗，請重試',
   'save.cloudSaveFailed': '雲端存檔失敗，已儲存到本地',
+  'save.loginRequired': '登入後可使用雲端存檔',
 
   'settings.title': '閱讀設定',
   'settings.textSpeed': '文字速度',

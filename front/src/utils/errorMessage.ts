@@ -1,6 +1,6 @@
 /**
  * 接口错误 → 一句可读文案。
- * 优先取后端约定的 response.data.message / error / detail，再退回 Error.message。
+ * 优先取后端约定的 response.data.message / error / detail / msg，再退回 Error.message。
  */
 export const DEFAULT_ERROR_MESSAGE = '未知错误'
 
@@ -17,6 +17,7 @@ export function extractErrorMessage(
 		pick(source.response?.data?.message) ||
 		pick(source.response?.data?.error) ||
 		pick(source.response?.data?.detail) ||
+		pick(source.response?.data?.msg) ||
 		pick(source.message) ||
 		fallback
 	)

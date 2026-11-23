@@ -49,6 +49,16 @@
   .project-list {
     grid-template-columns: 1fr;
   }
+
+  .project-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+
+    .project-search {
+      width: 100%;
+    }
+  }
   
   .project-header {
     flex-direction: column;

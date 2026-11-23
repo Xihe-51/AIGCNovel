@@ -7,6 +7,7 @@
 import { onUnmounted, ref } from 'vue'
 import { listVariables, listEffects, getProjectMeta, saveProjectMeta } from '@/api/variable'
 import { listSceneLocks } from '@/api/scenes'
+import { canUseCloudWrites } from '@/utils/request'
 
 /** 活叙事：犹豫时长变量名 */
 export const BEHAVIOR_HESITATION = 'behavior_hesitation'
@@ -70,6 +71,8 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
 
   // 本地同步 + 防抖写回服务端（变量频繁变化时只在停止变化后发一次）
   const syncProjectMeta = (immediate = false) => {
+    // 免登录试玩没有云端写入权限：跨周目变量只留在当前会话，不发必然 401 的请求
+    if (!canUseCloudWrites()) return
     const snapshot = snapshotPersistVariables()
     if (!Object.keys(snapshot).length) return
     metaVariables.value = { ...metaVariables.value, ...snapshot }

@@ -33,8 +33,9 @@
         {{ isPublicMode ? '公开项目' : '我的创作项目' }}
       </h1> -->
       <div class="header-actions">
-        <!-- 切换滑块 -->
+        <!-- 切换滑块：匿名访客只有公开项目可看，不提供切换 -->
         <el-switch
+          v-if="!isGuest"
           v-model="isPublicMode"
           active-text="公开项目"
           inactive-text="我的项目"
@@ -66,15 +67,41 @@
         >
           <el-icon class="btn-icon"><Plus /></el-icon>新建项目
         </el-button>
+        <el-tooltip
+          content="回收站"
+          placement="top"
+          v-if="!isPublicMode && !isGuest"
+        >
+          <el-button
+            class="trash-btn"
+            circle
+            :icon="Delete"
+            @click="openTrash"
+          />
+        </el-tooltip>
       </div>
   
     </div>
+    <!-- 列表搜索 -->
+    <div class="project-toolbar" v-if="projects.length > 0 || keyword">
+      <el-input
+        v-model="keyword"
+        class="project-search"
+        placeholder="搜索作品名称或体裁"
+        clearable
+        :prefix-icon="Search"
+      />
+      <span class="search-count" v-if="keyword.trim()">
+        找到 {{ filteredProjects.length }} 个作品
+      </span>
+    </div>
+
     <!-- 项目列表 -->
      
-    <div class="project-list" v-if="projects.length > 0">
+    <div class="project-list" v-if="filteredProjects.length > 0">
   
       <el-card 
-        v-for="project in projects" 
+        v-for="project in filteredProjects" 
         :key="project.project_id"
         class="project-card"
         shadow="hover"
@@ -85,6 +112,13 @@
           <div class="public-status-badge" v-if="!isPublicMode">
             <el-tag :type="project.is_public ? 'success' : 'info'" size="small">
               {{ project.is_public ? '已公开' : '未公开' }}
+            </el-tag>
+            <el-tag
+              v-if="project.role && project.role !== 'owner'"
+              type="warning"
+              size="small"
+            >
+              {{ project.role === 'viewer' ? '只读协作' : '协作' }}
             </el-tag>
           </div>
           
@@ -111,6 +145,7 @@
               circle
               @click.stop="showEditDialog(project)"
               size="small"
+              v-if="canManageProject(project)"
             />
             <el-button 
               type="danger" 
@@ -118,6 +153,7 @@
               circle
               @click.stop="confirmDelete(project.project_id)"
               size="small"
+              v-if="canManageProject(project)"
             />
           </div>
           
@@ -150,7 +186,7 @@
     <!-- 空状态 -->
     <el-empty 
       v-else 
-      :description="isPublicMode ? '暂无公开项目' : '还没有任何项目，点击上方按钮创建一个吧~'" 
+      :description="emptyDescription" 
       class="empty-state"
     >
       <template #image>
@@ -165,6 +201,9 @@
             <path d="M20,40 Q30,20 50,30 L60,20 Q70,10 80,20 L90,10 Q100,0 110,10 L120,0 Q130,-10 140,0 L150,10 Q160,20 170,10 L180,20 Q190,30 180,40 Z" fill="#ff9a9e" />
           </svg>
         </div>
+      </template>
+      <template #extra v-if="keyword.trim()">
+        <el-button round @click="keyword = ''">清空搜索</el-button>
       </template>
     </el-empty>
 
@@ -279,13 +318,59 @@
         <el-button type="primary" :loading="exporting" @click="confirmFormatExport">导出</el-button>
       </template>
     </el-dialog>
+
+    <!-- 回收站：软删除的项目可恢复或彻底删除 -->
+    <el-drawer
+      v-model="trashVisible"
+      title="回收站"
+      size="420px"
+      class="trash-drawer"
+      append-to-body
+    >
+      <div v-loading="trashLoading" class="trash-body">
+        <div
+          v-for="project in trashProjects"
+          :key="project.project_id"
+          class="trash-item"
+        >
+          <div class="trash-thumb" :style="coverStyle(project)"></div>
+          <div class="trash-info">
+            <h4>{{ project.title }}</h4>
+            <p>{{ project.genre }} · 删除于 {{ formatDate(project.deleted_at || project.updated_at) }}</p>
+          </div>
+          <div class="trash-actions">
+            <el-button size="small" round :icon="RefreshLeft" @click="restoreFromTrash(project.project_id)">
+              恢复
+            </el-button>
+            <el-button
+              size="small"
+              type="danger"
+              round
+              plain
+              :icon="Delete"
+              @click="purgeFromTrash(project.project_id)"
+            >
+              彻底删除
+            </el-button>
+          </div>
+        </div>
+        <el-empty
+          v-if="!trashLoading && trashProjects.length === 0"
+          description="回收站是空的"
+          :image-size="90"
+        />
+        <p v-if="trashProjects.length > 0" class="trash-tip">
+          回收站中的项目不会出现在作品列表，也不会被公开浏览。恢复后保持未公开状态。
+        </p>
+      </div>
+    </el-drawer>
     </div>
         </div>
 
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Plus,
@@ -296,7 +381,9 @@ import {
   Notebook,
   Upload,
   Download,
-  Select
+  Select,
+  Search,
+  RefreshLeft
 } from '@element-plus/icons-vue'
 import type { Project } from '@/api/project'
 import { BASE_URL } from '@/utils/request'
@@ -313,12 +400,31 @@ const {
   projects,
   isPublicMode,
   importInputRef,
+  keyword,
+  filteredProjects,
   fetchProjects,
   handleModeChange,
   confirmDelete,
+  trashVisible,
+  trashLoading,
+  trashProjects,
+  openTrash,
+  restoreFromTrash,
+  purgeFromTrash,
   handleImportClick,
   handleImportFile
 } = useHomeProjects()
+
+/** 匿名访客（未登录）只能浏览公开作品 */
+const isGuest = ref(false)
+
+const emptyDescription = computed(() => {
+  const kw = keyword.value.trim()
+  if (kw) return `没有找到与「${kw}」匹配的作品`
+  return isPublicMode.value ? '暂无公开项目' : '还没有任何项目，点击上方按钮创建一个吧~'
+})
+
+const canManageProject = (project: Project) => !project.role || project.role === 'owner'
 
 const statsTimeRange = ref('all')
 const { genreChartRef, wordCountChartRef, statusChartRef, initCharts } = useHomeCharts({
@@ -354,7 +460,8 @@ useHomeBackground()
 const coverStyle = (project: Project) => buildCoverStyle(project, BASE_URL)
 
 const goToProjectDetail = (projectId: number) => {
-  router.push(isPublicMode.value ? `/view/${projectId}` : `/project/${projectId}`)
+  // 公开作品先看详情页，再从详情页进入播放器
+  router.push(isPublicMode.value ? `/work/${projectId}` : `/project/${projectId}`)
 }
 
 watch(projects, () => {
@@ -364,7 +471,10 @@ watch(projects, () => {
 onMounted(() => {
   const token = localStorage.getItem('token')
   if (!token) {
-    router.push('/login')
+    // 免登录试玩：匿名访客只看公开作品，不拉模板、不初始化统计图表
+    isGuest.value = true
+    isPublicMode.value = true
+    fetchProjects()
     return
   }
   loadTemplates()

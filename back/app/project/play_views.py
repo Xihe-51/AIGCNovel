@@ -10,6 +10,7 @@ from ..models import (BranchPath, Ending, PlayEvent, Project, Scene,
                       SceneChapter, ScriptContent, StoryChapter)
 from ..security import current_user_id
 from . import project
+from .permissions import resolve_project_role
 from .save_views import _owned_project
 
 EVENT_TYPES = {'start', 'scene_enter', 'choice', 'ending', 'finish'}
@@ -30,11 +31,11 @@ def _fmt_duration(seconds):
 def record_play_event(project_id):
     """播放器埋点：公开作品与作者本人都可写入。"""
     project_row = db.session.get(Project, project_id)
-    if not project_row:
+    if not project_row or project_row.deleted_at is not None:
         return jsonify({'success': False, 'message': '项目不存在'}), 404
 
     uid = current_user_id()
-    if not bool(project_row.is_public) and (not uid or int(uid) != int(project_row.user_id)):
+    if resolve_project_role(project_row, uid) is None and not bool(project_row.is_public):
         return jsonify({'success': False, 'message': '项目未公开'}), 403
 
     data = request.get_json(silent=True) or {}

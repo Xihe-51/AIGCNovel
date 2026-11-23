@@ -100,6 +100,8 @@ export function usePlayerPanels(core: PlayerCore) {
     playthroughKey: () => core.playthroughKey(),
     getScene: () => core.currentScene.value,
     getDialogue: () => core.currentDialogue.value,
+    getScenes: () => core.scenes.value,
+    getAllDialogues: () => core.allDialogues.value,
     getCoverUrl: () => core.projectCoverUrl.value,
     sceneTitleOf: (scene) => core.localizedSceneTitle(scene),
     textOf: (dialogue) => core.localizedText(dialogue),

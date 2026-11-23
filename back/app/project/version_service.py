@@ -434,7 +434,7 @@ def restore_snapshot(project_id, user_id, snapshot):
     total = (db.session.query(db.func.sum(db.func.char_length(ScriptContent.content_text)))
              .filter(ScriptContent.project_id == project_id).scalar() or 0)
     project = db.session.get(Project, project_id)
-    if project:
+    if project and project.deleted_at is None:
         project.word_count = int(total)
         db.session.commit()
 

@@ -158,7 +158,8 @@ def export_static_package(project_id):
     if not user_id:
         return jsonify({'success': False, 'message': '未提供用户ID'}), 401
 
-    project_row = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project_row = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project_row:
         return jsonify({'success': False, 'message': '项目不存在或无权导出'}), 404
 

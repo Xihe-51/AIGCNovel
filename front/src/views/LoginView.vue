@@ -79,6 +79,9 @@
 					注册
 				</el-button>
 			</el-form>
+
+			<!-- 免登录试玩：不注册也能先看公开作品 -->
+			<div class="guest-entry" @click="goGuestBrowse">先逛逛公开作品 →</div>
 		</div>
 
 		<!-- 忘记密码对话框 -->
@@ -131,9 +134,11 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { login as apiLogin, register as apiRegister, forgotPassword, resetPassword } from '@/api/login'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { extractErrorMessage } from '@/utils/errorMessage'
+import { resolvePostLoginPath } from '@/utils/redirect'
 
+const route = useRoute()
 const router = useRouter()
 
 // 登录注册切换
@@ -268,16 +273,21 @@ const loading = ref(false)
 const handleLogin = async () => {
   try {
     await loginFormRef.value?.validate()
-    loading.value = true
-    
+  } catch {
+    // 表单校验失败时 Element Plus 已在字段下方给出提示，无需再弹全局错误
+    return
+  }
+
+  loading.value = true
+  try {
     // 调用登录API
     await apiLogin(loginForm.value.username, loginForm.value.password)
-	
+
     ElMessage.success('登录成功')
-    router.push('/home')
+    router.push(resolvePostLoginPath(route.query.redirect))
   } catch (error) {
     console.error('登录失败:', error)
-    ElMessage.error('登录失败，请检查用户名和密码')
+    ElMessage.error(extractErrorMessage(error, '登录失败，请检查用户名和密码'))
   } finally {
     loading.value = false
   }
@@ -287,15 +297,19 @@ const handleLogin = async () => {
 const handleRegister = async () => {
   try {
     await registerFormRef.value?.validate()
-    loading.value = true
-	
-	await apiRegister(registerForm.value.email, registerForm.value.password, registerForm.value.username, registerForm.value.phone)
+  } catch {
+    return
+  }
+
+  loading.value = true
+  try {
+    await apiRegister(registerForm.value.email, registerForm.value.password, registerForm.value.username, registerForm.value.phone)
     ElMessage.success('注册成功')
     activeTab.value = 'login'
     registerFormRef.value?.resetFields()
   } catch (error) {
     console.error('注册失败:', error)
-    ElMessage.error('注册失败，请检查输入信息')
+    ElMessage.error(extractErrorMessage(error, '注册失败，请检查输入信息'))
   } finally {
     loading.value = false
   }
@@ -304,9 +318,14 @@ const handleRegister = async () => {
 onMounted(() => {
 	const token = localStorage.getItem('token');
 	if (token) {
-		router.push('/home');
+		router.push(resolvePostLoginPath(route.query.redirect));
 	}
 })
+
+// 免登录试玩：不登录直接看公开作品
+const goGuestBrowse = () => {
+	router.push('/home')
+}
 </script>
 
 <style scoped lang="scss" src="./loginView.scss"></style>

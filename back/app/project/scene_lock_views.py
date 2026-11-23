@@ -11,6 +11,7 @@ from .. import db
 from ..models import Scene, SceneLock
 from . import project
 from .branch_service import _normalize_conditions
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
 
@@ -29,7 +30,7 @@ def list_scene_locks(project_id):
 
 @project.route('/scene_locks/<int:project_id>/<int:scene_id>', methods=['PUT'])
 def set_scene_lock(project_id, scene_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

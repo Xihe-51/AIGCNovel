@@ -2,7 +2,7 @@ import os
 import random
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import jwt
 from flask import current_app, jsonify, request
 from werkzeug.exceptions import Unauthorized, BadRequest, NotFound
@@ -37,15 +37,24 @@ def _service_json(result):
 
 @user.route('/register', methods=['POST'])
 def register():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
 
     # 验证输入数据
-    email = data.get('email')
-    phone = data.get('phone')
-    password = data.get('password')
-    username = data.get('username')
+    email = (data.get('email') or '').strip()
+    phone = (data.get('phone') or '').strip() or None
+    password = data.get('password') or ''
+    username = (data.get('username') or '').strip()
     if not all([email, password, username]):  # 检查必要字段是否存在
         return jsonify({'error': '请填写全部信息'}), 405
+
+    # 前置查重：username 在库里没有唯一约束，重名会让两个账号的登录互相顶掉，
+    # 因此必须在写入前拦住（IntegrityError 只兜得住 email/phone）。
+    if User.query.filter_by(username=username).first():
+        return jsonify({'error': '该用户名已被占用'}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({'error': '该邮箱已被注册'}), 400
+    if phone and User.query.filter_by(phone=phone).first():
+        return jsonify({'error': '该手机号已被注册'}), 400
 
     # 创建用户对象
     user = User(
@@ -84,7 +93,7 @@ def login():
         'identity': user.user_id,
         'role': 'STUDENT',  # 假设所有注册用户的角色为学生
         'userName': user.username,
-        'exp': datetime.utcnow() + timedelta(hours=24)
+        'exp': datetime.now(timezone.utc) + timedelta(hours=24)
     }, current_app.config['SECRET_KEY'], algorithm='HS256')
 
     # 更新用户的最后登录时间
@@ -316,9 +325,14 @@ def update_profile():
     if not data:
         raise BadRequest('无效的请求数据')
 
-    success = update_user_info(user_id, data)
+    success, error_message = update_user_info(user_id, data)
     if not success:
-        raise NotFound('用户不存在')
+        if error_message is None:
+            raise NotFound('用户不存在')
+        return jsonify({
+            'code': 400,
+            'message': error_message
+        }), 400
 
     return jsonify({
         'code': 200,

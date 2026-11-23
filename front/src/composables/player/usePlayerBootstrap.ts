@@ -147,9 +147,6 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
         throw new Error('无效的项目ID')
       }
 
-      // 尝试从本地存储加载进度
-      ctx.loadProgress()
-
       // 作品皮肤：作者可在创作页「外观」里切换
       try {
         const projectInfo = await getProject(projectIdNum)
@@ -177,6 +174,10 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
         scenes.value,
         (sceneId) => getDialoguesBySceneId(sceneId),
       )
+
+      // 本地进度要在场景与台词就绪后恢复：存档按 content_id 定位，
+      // 拿不到剧情树就只能退回易漂移的数组下标。
+      ctx.loadProgress()
 
       // 剧情分支：播放器要按 branch_paths 跳转，而不是永远线性往下走
       try {

@@ -181,6 +181,76 @@ describe('useIndividualView', () => {
     expect(ElMessage.error).toHaveBeenCalledWith('更新个人信息失败：邮箱已被占用')
   })
 
+  it('submitProfileUpdate 填了新密码却没填旧密码时不发请求', async () => {
+    const view = useIndividualView()
+    view.editForm.value.password = 'newpass999'
+
+    await view.submitProfileUpdate()
+
+    expect(updateUserInfo).not.toHaveBeenCalled()
+    expect(ElMessage.error).toHaveBeenCalledWith('修改密码前请先填写当前密码')
+  })
+
+  it('submitProfileUpdate 修改密码时带上 old_password', async () => {
+    primeLoaders()
+    vi.mocked(updateUserInfo).mockResolvedValue(ok(undefined))
+
+    const view = useIndividualView()
+    view.editForm.value = {
+      username: '屿声',
+      email: 'yu@example.com',
+      phone: '13800000000',
+      password: 'newpass999',
+      oldPassword: 'pass123456'
+    }
+
+    await view.submitProfileUpdate()
+
+    expect(updateUserInfo).toHaveBeenCalledWith({
+      username: '屿声',
+      email: 'yu@example.com',
+      phone: '13800000000',
+      password: 'newpass999',
+      old_password: 'pass123456'
+    })
+    expect(ElMessage.success).toHaveBeenCalledWith('个人信息更新成功')
+    expect(view.editForm.value).toMatchObject({ password: '', oldPassword: '' })
+  })
+
+  it('profileRules 只在填了新密码时才要求当前密码与密码长度', () => {
+    const view = useIndividualView()
+
+    expect(view.profileRules.value.oldPassword).toEqual([])
+    expect(view.profileRules.value.password).toEqual([])
+
+    view.editForm.value.password = 'newpass999'
+
+    expect(view.profileRules.value.oldPassword?.[0].required).toBe(true)
+    expect(view.profileRules.value.password?.[0].min).toBe(6)
+  })
+
+  it('profileRules 对邮箱与手机号做格式校验', () => {
+    const view = useIndividualView()
+    const emailRules = view.profileRules.value.email as any[]
+    const phoneRule = view.profileRules.value.phone?.[0] as any
+
+    expect(emailRules.some((rule) => rule.type === 'email')).toBe(true)
+    expect(phoneRule.pattern.test('13800000000')).toBe(true)
+    expect(phoneRule.pattern.test('12345')).toBe(false)
+  })
+
+  it('submitProfileUpdate 表单校验不通过时不发请求', async () => {
+    const view = useIndividualView()
+    view.profileFormRef.value = {
+      validate: vi.fn().mockRejectedValue(new Error('invalid'))
+    } as any
+
+    await view.submitProfileUpdate()
+
+    expect(updateUserInfo).not.toHaveBeenCalled()
+    expect(ElMessage.error).not.toHaveBeenCalled()
+  })
+
   it('submitCreate 成功后关闭弹窗、清空表单并刷新模型列表', async () => {
     vi.mocked(createAIModel).mockResolvedValue(ok({}))
     vi.mocked(getUserModels).mockResolvedValue(makeModels())

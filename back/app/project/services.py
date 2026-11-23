@@ -3,7 +3,7 @@ import shutil
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.utils import secure_filename
 from .. import db, STATIC_ROOT
@@ -12,7 +12,8 @@ from ..models import Project, Character, CharacterAvatar, CharacterAvatarLayer, 
     ProjectCG, ContentDirective, SceneChapter, StoryChapter, SceneLock, ProjectVersion, \
     ProjectTerm, PlayEvent, Achievement, AchievementUnlock, ProjectMeta, \
     ProjectRelease, ProjectSource, MusicUnlock, ContentTranslation, SceneTranslation, BranchPathTranslation, \
-    CharacterNameTranslation
+    CharacterNameTranslation, ProjectMember
+from .permissions import resolve_project_role
 
 # 配音导演：台词情绪标签（批量配音按情绪微调 TTS 语速/音调）
 EMOTION_OPTIONS = ('平静', '犹豫', '生气', '哭腔', '低声')
@@ -468,15 +469,17 @@ def update_project_word_count(project_id):
 
 def get_project_by_id(project_id, user_id):
     """
-    获取用户指定的项目
+    获取用户可访问的项目（作者或项目成员）
     :param project_id: 项目ID
     :param user_id: 用户ID(用于验证权限)
     :return: (成功状态, 项目对象或错误消息)
     """
-    update_project_word_count(project_id)
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
-    if not project:
+    project = db.session.get(Project, project_id)
+    if not project or project.deleted_at is not None:
         return False, "项目不存在或无权访问"
+    if resolve_project_role(project, user_id) is None:
+        return False, "项目不存在或无权访问"
+    update_project_word_count(project_id)
     return True, project
 
 
@@ -485,16 +488,27 @@ def get_public_projects():
     获取所有公开的项目
     :return: 公开项目列表
     """
-    return Project.query.filter_by(is_public=True).order_by(Project.updated_at.desc()).all()
+    return (Project.query
+            .filter(Project.is_public.is_(True), Project.deleted_at.is_(None))
+            .order_by(Project.updated_at.desc())
+            .all())
 
 
 def get_user_projects(user_id):
     """
-    获取用户所有项目
+    获取用户可访问的所有项目：自己创建的 + 被邀请协作的
     :param user_id: 用户ID
     :return: 项目列表
     """
-    return Project.query.filter_by(user_id=user_id).order_by(Project.updated_at.desc()).all()
+    return (Project.query
+            .outerjoin(ProjectMember,
+                       and_(ProjectMember.project_id == Project.project_id,
+                            ProjectMember.user_id == user_id))
+            .filter(or_(Project.user_id == user_id,
+                        ProjectMember.member_id.isnot(None)))
+            .filter(Project.deleted_at.is_(None))
+            .order_by(Project.updated_at.desc())
+            .all())
 
 
 def get_all_projects():
@@ -502,11 +516,28 @@ def get_all_projects():
     获取所有项目（包括公开和私有的）
     :return: 所有项目列表
     """
-    return Project.query.order_by(Project.updated_at.desc()).all()
+    return (Project.query
+            .filter(Project.deleted_at.is_(None))
+            .order_by(Project.updated_at.desc())
+            .all())
+
+
+def get_trashed_projects(user_id):
+    """
+    回收站：当前用户已软删除的项目，最近删除的排在前面。
+    """
+    return (Project.query
+            .filter(Project.user_id == user_id, Project.deleted_at.isnot(None))
+            .order_by(Project.deleted_at.desc())
+            .all())
 
 
 def export_project(project_id, user_id):
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    """公开项目：仅所有者可操作（协作者无发布权限）。"""
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
+    if not project:
+        return False
     project.is_public = True
     db.session.commit()
     return True
@@ -520,7 +551,8 @@ def update_project(project_id, user_id, **kwargs):
     :param kwargs: 更新字段(title, genre, template_type, cover_url等)
     :return: (成功状态, 更新后的项目或错误消息)
     """
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return False, "项目不存在或无权访问"
 
@@ -534,6 +566,63 @@ def update_project(project_id, user_id, **kwargs):
         db.session.rollback()
         print(e)
         return False, "更新项目失败"
+
+
+def soft_delete_project(project_id, user_id):
+    """
+    移入回收站：只标记 deleted_at 并取消公开，内容与文件全部保留，可恢复。
+
+    :return: (成功状态, 成功消息或错误消息)
+    """
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    if not project or project.deleted_at is not None:
+        return False, "项目不存在或无权访问"
+
+    try:
+        project.deleted_at = datetime.now()
+        project.is_public = False
+        db.session.commit()
+        return True, "项目已移入回收站"
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        print(e)
+        return False, "删除项目失败"
+
+
+def restore_project(project_id, user_id):
+    """
+    从回收站恢复：清空 deleted_at；公开状态按删除时的处理保持未公开。
+
+    :return: (成功状态, 成功消息或错误消息)
+    """
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    if not project or project.deleted_at is None:
+        return False, "回收站中没有该项目"
+
+    try:
+        project.deleted_at = None
+        db.session.commit()
+        return True, "项目已恢复"
+    except SQLAlchemyError as e:
+        db.session.rollback()
+        print(e)
+        return False, "恢复项目失败"
+
+
+def purge_project(project_id, user_id):
+    """
+    彻底删除：回收站内的项目连同关联数据与文件一起清理，不可恢复。
+
+    :return: (成功状态, 成功消息或错误消息)
+    """
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    if not project or project.deleted_at is None:
+        return False, "回收站中没有该项目"
+
+    success, message = delete_project(project_id, user_id)
+    if not success:
+        return False, message
+    return True, "项目已彻底删除"
 
 
 def delete_project(project_id, user_id):
@@ -1050,7 +1139,7 @@ def update_character(character_id, data):
     """
     try:
         # 查找要更新的角色
-        character = Character.query.get(character_id)
+        character = db.session.get(Character, character_id)
         if not character:
             return {'code': 404, 'message': '角色未找到'}, 404
 
@@ -1090,7 +1179,7 @@ def delete_character_with_relations(character_id):
         # 重复 begin 会抛 InvalidRequestError（P3-7）。事务边界由 commit/rollback 控制。
 
         # 1. 查询要删除的角色
-        character = Character.query.get(character_id)
+        character = db.session.get(Character, character_id)
         if not character:
             return False, "角色不存在", 404
 
@@ -1213,7 +1302,7 @@ def delete_character_avatar(avatar_id):
     :param avatar_id: 要删除的立绘ID
     :return: 成功返回True，失败返回False
     """
-    avatar = CharacterAvatar.query.get(avatar_id)
+    avatar = db.session.get(CharacterAvatar, avatar_id)
     if not avatar:
         return False
 
@@ -1259,7 +1348,7 @@ def update_character_avatar(avatar_id):
     """
     try:
         # 先获取要更新的头像记录
-        avatar = CharacterAvatar.query.get(avatar_id)
+        avatar = db.session.get(CharacterAvatar, avatar_id)
         if not avatar:
             return {'code': 404, 'message': '角色立绘未找到'}, 404
 
@@ -1290,42 +1379,36 @@ def update_character_avatar(avatar_id):
 '''
 
 
+def normalize_scene_order(project_id):
+    """把项目内场景的 order_num 重排为连续的 1..n。
+
+    只修改当前 session 里的对象，事务由调用方提交。二次排序键用 scene_id 保证
+    结果稳定（order_num 相同时按创建先后）。返回是否发生了修改。
+    """
+    scenes = (Scene.query
+              .filter_by(project_id=project_id)
+              .order_by(Scene.order_num, Scene.scene_id)
+              .all())
+    changed = False
+    for new_order, scene in enumerate(scenes, start=1):
+        if scene.order_num != new_order:
+            scene.order_num = new_order
+            changed = True
+    return changed
+
+
 def get_project_scenes(project_id):
+    """获取项目所有场景，按 order_num 升序返回。
+
+    只读接口：不再像历史实现那样顺带修正 order_num 并 commit —— 在 GET 里写库
+    会让读请求带副作用（连接被事务占用、只读副本报错、并发读互相覆盖）。
+    顺序维护改由写入侧保证（新建/删除场景时调用 ``normalize_scene_order``），
+    拖拽排序由前端一次性提交全量 order_num。
     """
-    获取项目所有场景，并确保order_num是连续的1,2,3,...n
-
-    :param project_id: 项目ID
-    :return: 场景列表（已按order_num排序）
-    """
-    # 获取该项目所有场景并按当前order_num排序
-    scenes = Scene.query.filter_by(project_id=project_id).order_by(Scene.order_num).all()
-
-    if not scenes:  # 没有场景时直接返回空列表
-        return scenes
-
-    # 检查order_num是否连续
-    is_continuous = True
-    for i in range(len(scenes)):
-        # 正常连续的情况下，第i个场景的order_num应该是i+1
-        if scenes[i].order_num != i + 1:
-            is_continuous = False
-            break
-
-    # 如果不连续，则修正为连续的1,2,3,...n
-    if not is_continuous:
-        try:
-            # 逐个更新场景的order_num
-            for new_order, scene in enumerate(scenes, start=1):
-                scene.order_num = new_order
-
-            # 提交数据库事务
-            db.session.commit()
-        except Exception as e:
-            # 发生错误时回滚
-            db.session.rollback()
-            print(f"修正项目ID {project_id} 的场景order_num时出错: {str(e)}")
-
-    return scenes
+    return (Scene.query
+            .filter_by(project_id=project_id)
+            .order_by(Scene.order_num, Scene.scene_id)
+            .all())
 
 
 def get_scene_by_id(scene_id):
@@ -1334,7 +1417,7 @@ def get_scene_by_id(scene_id):
     :param scene_id: 场景ID
     :return: 场景对象或None
     """
-    return Scene.query.get(scene_id)
+    return db.session.get(Scene, scene_id)
 
 
 def update_scene(scene_id, **kwargs):
@@ -1344,7 +1427,7 @@ def update_scene(scene_id, **kwargs):
     :param kwargs: 要更新的字段（title, description, background_url, music_url）
     :return: 元组 (更新后的场景对象, 错误信息)，成功时错误信息为None
     """
-    scene = Scene.query.get(scene_id)
+    scene = db.session.get(Scene, scene_id)
     if not scene:
         return None, '场景不存在'
 
@@ -1389,6 +1472,10 @@ def create_new_scene(project_id, title, order_num,
         )
 
         db.session.add(new_scene)
+        db.session.flush()
+        # 新建时可能指定重复或跳号的 order_num（例如直接传 99），在这里归位成
+        # 连续的 1..n，顺序维护交给写入侧，读接口不再承担修正职责。
+        normalize_scene_order(project_id)
         db.session.commit()
         return new_scene
     except SQLAlchemyError as e:
@@ -1415,7 +1502,7 @@ def update_existing_scene(scene_id, title=None, order_num=None,
     :return: 更新后的场景对象
     """
     try:
-        scene = Scene.query.get(scene_id)
+        scene = db.session.get(Scene, scene_id)
         if not scene:
             return None
 
@@ -1444,9 +1531,10 @@ def delete_scene_by_id(scene_id):
     :return: 是否删除成功
     """
     try:
-        scene = Scene.query.get(scene_id)
+        scene = db.session.get(Scene, scene_id)
         if not scene:
             return False
+        project_id = scene.project_id
 
         # script_contents.scene_id 是外键，必须先删对话；
         # 而 branch_paths 又引用 script_contents，所以顺序是：分支边 → 对话 → 场景。
@@ -1488,6 +1576,9 @@ def delete_scene_by_id(scene_id):
         SceneTranslation.query.filter_by(scene_id=scene_id).delete(synchronize_session=False)
 
         db.session.delete(scene)
+        db.session.flush()
+        # 删除会在场景序列里留下空号，这里立即归位，避免读接口再顺带写库。
+        normalize_scene_order(project_id)
         db.session.commit()
         return True
     except SQLAlchemyError as e:
@@ -1536,7 +1627,7 @@ def save_dialogue(data, content_id=None):
 
     if content_id:
         # 更新现有对话
-        dialogue = ScriptContent.query.get(content_id)
+        dialogue = db.session.get(ScriptContent, content_id)
         if not dialogue:
             return None, '对话不存在'
     else:
@@ -1594,7 +1685,7 @@ def duplicate_scene(scene_id):
     深拷贝场景：场景本身 + 对话节点 + 分支 + 数值变化 + 演出指令。
     分支只复制“起点在本场景”的；目标在本场景内则重映射，跨场景则保留原目标。
     """
-    scene = Scene.query.get(scene_id)
+    scene = db.session.get(Scene, scene_id)
     if not scene:
         return None
 
@@ -1709,7 +1800,7 @@ def delete_dialogue(content_id):
     :param content_id: 对话ID
     :return: 元组 (是否成功, 错误信息)，成功时错误信息为None
     """
-    dialogue = ScriptContent.query.get(content_id)
+    dialogue = db.session.get(ScriptContent, content_id)
     if not dialogue:
         return False, '对话不存在'
 
@@ -1795,7 +1886,8 @@ def build_project_bundle(project_id, user_id):
 
     :return: dict（成功）或 None（项目不存在/无权访问）
     """
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return None
 
@@ -1951,7 +2043,8 @@ def render_project_script_text(project_id, user_id):
 
     :return: str（成功）或 None（项目不存在/无权访问）
     """
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return None
 

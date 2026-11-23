@@ -12,6 +12,9 @@ env/
 .env
 .env.*
 !.env.example
+# 前端构建用的非密钥配置，需随仓库提交以复现构建
+!front/.env.development
+!front/.env.production
 
 # 数据库 dump 含真实用户邮箱/手机号/密码哈希，不入公开库
 back/aigc.sql

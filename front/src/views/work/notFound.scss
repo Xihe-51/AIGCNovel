@@ -1,0 +1,57 @@
+@use '../home/homeVars' as *;
+
+* {
+  box-sizing: border-box;
+}
+
+.not-found {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: linear-gradient(135deg, $bg-primary 0%, $bg-secondary 100%);
+}
+
+.not-found-box {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.code {
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 4px;
+  background: linear-gradient(90deg, $pink 0%, $purple 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.title {
+  margin: 16px 0 8px;
+  font-size: 24px;
+  color: #fff;
+}
+
+.desc {
+  margin: 0 0 28px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+
+  .home-btn {
+    background: linear-gradient(90deg, $pink 0%, $purple 100%);
+    border: none;
+    color: #2b2b40;
+    font-weight: 600;
+  }
+}

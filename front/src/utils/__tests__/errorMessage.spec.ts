@@ -48,6 +48,12 @@ describe('extractErrorMessage', () => {
 		).toBe('库存不足')
 	})
 
+	it('兼容只返回 msg 的老接口（如登录）', () => {
+		expect(extractErrorMessage({ response: { data: { msg: '账号或密码错误' } } })).toBe(
+			'账号或密码错误'
+		)
+	})
+
 	it('取值时裁掉首尾空白', () => {
 		expect(extractErrorMessage({ message: '  boom  ' })).toBe('boom')
 		expect(extractErrorMessage({ response: { data: { detail: '\n 无权限 \t' } } })).toBe('无权限')

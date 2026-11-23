@@ -16,38 +16,17 @@ from collections import defaultdict
 from flask import jsonify, request
 
 from .. import db
-from ..models import Project, SaveSlot, Scene, ScriptContent, User
+from ..models import SaveSlot, Scene, ScriptContent, User
 from ..security import current_user_id
 from . import project
+from .permissions import (  # noqa: F401  兼容既有 import：多个模块从这里取这两个 helper
+    ROLE_EDITOR,
+    _owned_project,
+    _readable_project,
+)
 
 MAX_MANUAL_SLOT = 3
 MAX_STATE_BYTES = 512 * 1024
-
-
-def _owned_project(project_id):
-    uid = current_user_id()
-    if not uid:
-        return None, (jsonify({'success': False, 'message': '未登录'}), 401)
-    row = db.session.get(Project, int(project_id))
-    if not row or int(row.user_id) != int(uid):
-        return None, (jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404)
-    return row, None
-
-
-def _readable_project(project_id):
-    """只读场景：作者本人，或公开项目的任意登录用户（玩家预览/试玩）。
-
-    写操作仍必须走 _owned_project。
-    """
-    uid = current_user_id()
-    if not uid:
-        return None, (jsonify({'success': False, 'message': '未登录'}), 401)
-    row = db.session.get(Project, int(project_id))
-    if not row:
-        return None, (jsonify({'success': False, 'message': '项目不存在'}), 404)
-    if int(row.user_id) != int(uid) and not bool(row.is_public):
-        return None, (jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404)
-    return row, None
 
 
 def _slot_summary(row):
@@ -227,7 +206,7 @@ def _find_save(project_id, user_id, slot):
 @project.route('/save_inspector/<int:project_id>', methods=['GET'])
 def list_project_saves(project_id):
     """作者查看项目内所有玩家存档（按最近更新倒序）。"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -256,7 +235,7 @@ def list_project_saves(project_id):
 @project.route('/save_inspector/<int:project_id>/<int:user_id>/<int:slot>', methods=['GET'])
 def load_project_save(project_id, user_id, slot):
     """作者读取任意玩家存档的完整快照。"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -280,7 +259,7 @@ def load_project_save(project_id, user_id, slot):
 @project.route('/save_inspector/<int:project_id>/<int:user_id>/<int:slot>', methods=['DELETE'])
 def delete_project_save(project_id, user_id, slot):
     """作者删除任意玩家的存档位。"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

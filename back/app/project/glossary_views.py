@@ -8,6 +8,7 @@ from .. import db
 from ..models import (BranchPath, BranchPathTranslation, ContentTranslation, ProjectTerm,
                       Scene, SceneTranslation, ScriptContent)
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 from .translation_views import LANGUAGE_LABELS
 
@@ -62,7 +63,7 @@ def list_project_terms(project_id):
 
 @project.route('/glossary/<int:project_id>', methods=['POST'])
 def create_project_term(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     data = request.get_json(silent=True) or {}
@@ -83,7 +84,7 @@ def create_project_term(project_id):
 
 @project.route('/glossary/<int:project_id>/<int:term_id>', methods=['PUT'])
 def update_project_term(project_id, term_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     term = ProjectTerm.query.filter_by(
@@ -110,7 +111,7 @@ def update_project_term(project_id, term_id):
 
 @project.route('/glossary/<int:project_id>/<int:term_id>', methods=['DELETE'])
 def delete_project_term(project_id, term_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     term = ProjectTerm.query.filter_by(

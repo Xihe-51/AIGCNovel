@@ -12,6 +12,7 @@ from ... import db
 from ...models import Character, ProjectSource
 from ...security import current_user_id
 from .. import project
+from ..permissions import ROLE_EDITOR
 from ..save_views import _owned_project
 from .compiler import compile_to_project
 from .parser import parse_source
@@ -81,7 +82,7 @@ def story_compile_preview(project_id):
 
 @project.route('/story_compile/<int:project_id>/apply', methods=['POST'])
 def story_compile_apply(project_id):
-    project_row, err = _owned_project(project_id)
+    project_row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

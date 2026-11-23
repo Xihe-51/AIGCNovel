@@ -208,6 +208,20 @@
 		}
 	}
 
+	.guest-entry {
+		margin-top: 18px;
+		text-align: center;
+		color: #4ECDC4;
+		font-size: 14px;
+		cursor: pointer;
+		transition: all 0.3s;
+
+		&:hover {
+			color: #D8BFD8;
+			text-decoration: underline;
+		}
+	}
+
 	.submit-button {
 		width: 100%;
 		margin-top: 10px;

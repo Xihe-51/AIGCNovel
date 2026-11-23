@@ -7,6 +7,7 @@ from flask import jsonify, request
 from .. import db
 from ..models import Project, ProjectRelease, ProjectVersion
 from . import project
+from .permissions import ROLE_OWNER
 from .save_views import _owned_project
 from .version_service import create_version, restore_snapshot
 
@@ -66,7 +67,7 @@ def list_project_releases(project_id):
 def public_releases(project_id):
     """玩家侧更新日志：公开作品的发布记录（只读）。"""
     row = db.session.get(Project, project_id)
-    if not row:
+    if not row or row.deleted_at is not None:
         return jsonify({'success': False, 'message': '项目不存在'}), 404
     if not bool(row.is_public):
         return jsonify({'success': False, 'message': '项目未公开'}), 403
@@ -91,7 +92,7 @@ def public_releases(project_id):
 
 @project.route('/releases/<int:project_id>', methods=['POST'])
 def create_project_release(project_id):
-    row, err = _owned_project(project_id)
+    row, err = _owned_project(project_id, ROLE_OWNER)
     if err:
         return err
 
@@ -130,7 +131,7 @@ def create_project_release(project_id):
 
 @project.route('/releases/<int:project_id>/<int:release_id>/rollback', methods=['POST'])
 def rollback_project_release(project_id, release_id):
-    owner, err = _owned_project(project_id)
+    owner, err = _owned_project(project_id, ROLE_OWNER)
     if err:
         return err
 

@@ -19,6 +19,11 @@ export interface SaveSlotsContext {
   onCloudSaveFailed: () => void
   /** 云端读取失败时回退本地 */
   onCloudLoadFailed: () => void
+  /**
+   * 是否可用云端存档（免登录试玩返回 false，只保留本地进度）。
+   * 缺省视为可用，便于已有调用方与单元测试保持原行为。
+   */
+  canUseCloud?: () => boolean
   t: (key: string, params?: Record<string, any>) => string
 }
 
@@ -28,7 +33,13 @@ export function useSaveSlots(ctx: SaveSlotsContext) {
   const isRestoring = ref(false)
   const loadingSaves = ref(false)
 
+  const cloudEnabled = () => (ctx.canUseCloud ? ctx.canUseCloud() : true)
+
   const refreshSaves = async () => {
+    if (!cloudEnabled()) {
+      saves.value = []
+      return
+    }
     loadingSaves.value = true
     try {
       saves.value = await listSaves(ctx.projectId())
@@ -40,11 +51,20 @@ export function useSaveSlots(ctx: SaveSlotsContext) {
   }
 
   const openSaveDialog = () => {
+    // 匿名试玩没有云端槽位，直接提示登录，不打必然 401 的请求
+    if (!cloudEnabled()) {
+      ElMessage.info(ctx.t('save.loginRequired'))
+      return
+    }
     saveDialogVisible.value = true
     refreshSaves()
   }
 
   const saveToSlot = async (slot: number, silent = false) => {
+    if (!cloudEnabled()) {
+      if (!silent) ElMessage.info(ctx.t('save.loginRequired'))
+      return
+    }
     try {
       const { state, summary } = ctx.capture()
       const info = await putSave(ctx.projectId(), slot, state, summary)

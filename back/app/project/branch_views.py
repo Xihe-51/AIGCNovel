@@ -15,6 +15,8 @@
 """
 from flask import jsonify, request
 
+from .. import db
+from ..models import BranchPath
 from . import project
 from .branch_service import (
     batch_replace_branches,
@@ -25,6 +27,14 @@ from .branch_service import (
     update_branch,
     validate_project_story,
 )
+from .permissions import ROLE_EDITOR, ROLE_VIEWER
+from .save_views import _owned_project
+
+
+def _project_id_of_path(path_id):
+    """分支详情路由只带 path_id，这里反查它所属的项目，供权限校验使用。"""
+    row = db.session.get(BranchPath, int(path_id))
+    return int(row.project_id) if row else None
 
 '''
     7.剧情分支（branch_paths）
@@ -43,6 +53,9 @@ def get_branches(project_id):
 @project.route('/branches/<int:project_id>', methods=['POST'])
 def add_branch(project_id):
     """新建一条分支。"""
+    _, err = _owned_project(project_id, ROLE_EDITOR)
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     ok, result = create_branch(project_id, data)
     if not ok:
@@ -58,6 +71,9 @@ def batch_branches(project_id):
     body: { "branches": [ {source_content_id, target_content_id, choice_text, conditions}, ... ],
             "replace": true }
     """
+    _, err = _owned_project(project_id, ROLE_EDITOR)
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     branches = data.get('branches')
     if not isinstance(branches, list):
@@ -72,6 +88,11 @@ def batch_branches(project_id):
 @project.route('/branches/detail/<int:path_id>', methods=['PUT'])
 def modify_branch(path_id):
     """更新分支（可改起止节点、选项文案、条件）。"""
+    pid = _project_id_of_path(path_id)
+    if pid is not None:
+        _, err = _owned_project(pid, ROLE_EDITOR)
+        if err:
+            return err
     data = request.get_json(silent=True) or {}
     ok, result = update_branch(path_id, data)
     if not ok:
@@ -82,6 +103,11 @@ def modify_branch(path_id):
 @project.route('/branches/detail/<int:path_id>', methods=['DELETE'])
 def remove_branch(path_id):
     """删除分支。"""
+    pid = _project_id_of_path(path_id)
+    if pid is not None:
+        _, err = _owned_project(pid, ROLE_EDITOR)
+        if err:
+            return err
     ok, result = delete_branch(path_id)
     if not ok:
         return jsonify({'success': False, 'message': result}), 404
@@ -111,6 +137,9 @@ def story_graph(project_id):
 @project.route('/story_graph/<int:project_id>/validate', methods=['POST'])
 def validate_story(project_id):
     """只做 FSM 校验：环路 / 孤儿 / 死端 / 路径覆盖率。"""
+    _, err = _owned_project(project_id, ROLE_VIEWER)
+    if err:
+        return err
     ok, result = validate_project_story(project_id)
     if not ok:
         return jsonify({'success': False, 'message': result}), 404

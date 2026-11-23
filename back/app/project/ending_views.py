@@ -11,6 +11,7 @@ from .. import db
 from ..models import Ending, EndingUnlock, ProjectVariable, ScriptContent, ProjectCG
 from ..security import current_user_id
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
 CONDITION_OPS = ('>', '>=', '<', '<=', '==', '!=')
@@ -73,7 +74,7 @@ def list_endings(project_id):
 
 @project.route('/endings/<int:project_id>', methods=['POST'])
 def create_ending(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -108,7 +109,7 @@ def create_ending(project_id):
 
 @project.route('/endings/<int:project_id>/<int:ending_id>', methods=['PUT'])
 def update_ending(project_id, ending_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -146,7 +147,7 @@ def update_ending(project_id, ending_id):
 
 @project.route('/endings/<int:project_id>/<int:ending_id>', methods=['DELETE'])
 def delete_ending(project_id, ending_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

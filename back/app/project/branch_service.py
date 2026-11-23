@@ -13,7 +13,8 @@ branch_paths（剧情分支）业务层 —— 计划书 3.3.3 的「最大功�
 from typing import Any, Dict, List, Optional, Tuple
 
 from .. import db
-from ..models import BranchPath, BranchPathTranslation, Project, Scene, ScriptContent, ProjectVariable
+from ..models import BranchPath, BranchPathTranslation, Scene, ScriptContent, ProjectVariable
+from .permissions import find_project
 from .story_graph import validate_story_graph
 from .translation_views import _branch_translations_of
 
@@ -123,7 +124,7 @@ def _normalize_conditions(project_id: int, conditions) -> Tuple[Optional[dict], 
 # ==================== CRUD ====================
 
 def list_branches(project_id: int) -> Tuple[bool, Any]:
-    if not Project.query.get(project_id):
+    if not find_project(project_id):
         return False, '项目不存在'
     rows = (BranchPath.query
             .filter_by(project_id=project_id)
@@ -134,7 +135,7 @@ def list_branches(project_id: int) -> Tuple[bool, Any]:
 
 
 def create_branch(project_id: int, data: Dict[str, Any]) -> Tuple[bool, Any]:
-    if not Project.query.get(project_id):
+    if not find_project(project_id):
         return False, '项目不存在'
 
     source_id = data.get('source_content_id')
@@ -177,7 +178,7 @@ def create_branch(project_id: int, data: Dict[str, Any]) -> Tuple[bool, Any]:
 
 
 def update_branch(path_id: int, data: Dict[str, Any]) -> Tuple[bool, Any]:
-    bp = BranchPath.query.get(path_id)
+    bp = db.session.get(BranchPath, path_id)
     if not bp:
         return False, '分支不存在'
 
@@ -206,7 +207,7 @@ def update_branch(path_id: int, data: Dict[str, Any]) -> Tuple[bool, Any]:
 
 
 def delete_branch(path_id: int) -> Tuple[bool, Any]:
-    bp = BranchPath.query.get(path_id)
+    bp = db.session.get(BranchPath, path_id)
     if not bp:
         return False, '分支不存在'
     BranchPathTranslation.query.filter_by(path_id=path_id).delete(synchronize_session=False)
@@ -223,7 +224,7 @@ def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
     :param replace: True=先清空该项目已有分支再写入（整树覆盖）；
                     False=仅增量新增（已存在的跳过）
     """
-    if not Project.query.get(project_id):
+    if not find_project(project_id):
         return False, '项目不存在'
 
     valid_ids = _content_ids_of_project(project_id)
@@ -307,7 +308,7 @@ def get_story_graph(project_id: int, with_validation: bool = True) -> Tuple[bool
 
     前端「可视化剧情树」应改读本接口，而不是按场景标题关键词猜类型。
     """
-    if not Project.query.get(project_id):
+    if not find_project(project_id):
         return False, '项目不存在'
 
     scenes = Scene.query.filter_by(project_id=project_id).all()
@@ -376,3 +377,5 @@ def validate_project_story(project_id: int) -> Tuple[bool, Any]:
     report = validate_story_graph(data['nodes'], data['edges'])
     report['project_id'] = project_id
     return True, report
+
+

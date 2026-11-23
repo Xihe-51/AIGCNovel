@@ -85,4 +85,17 @@
       box-shadow: 0 6px 20px rgba(168, 230, 207, 0.2) !important;
     }
   }
+
+  .trash-btn {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid $border-light !important;
+    color: #e5e7eb !important;
+    box-shadow: none;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.15) !important;
+      color: $pink !important;
+      transform: translateY(-2px) !important;
+    }
+  }
 }

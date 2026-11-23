@@ -7,6 +7,7 @@
 import { nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
+import { canUseCloudWrites } from '@/utils/request'
 import { useSaveSlots } from '@/composables/player/useSaveSlots'
 
 export interface PlayerProgressContext {
@@ -28,6 +29,9 @@ export interface PlayerProgressContext {
   playthroughKey: () => string
   getScene: () => any
   getDialogue: () => any
+  /** 场景与台词全集：按 ID 还原存档位置时使用；未装载时缺省，退回下标 */
+  getScenes?: () => any[]
+  getAllDialogues?: () => Record<string | number, any[]>
   getCoverUrl: () => string
   sceneTitleOf: (scene: any) => string
   textOf: (dialogue: any) => string
@@ -41,15 +45,83 @@ export interface PlayerProgressContext {
   t: (key: string, params?: Record<string, any>) => string
 }
 
+export interface ResolveSavePositionParams {
+  sceneId?: number | string | null
+  contentId?: number | string | null
+  sceneIndex?: number | string
+  dialogueIndex?: number | string
+  scenes: any[]
+  allDialogues: Record<string | number, any[]>
+}
+
+/**
+ * 把存档里的位置还原成当前剧情树下的下标。
+ *
+ * 优先级：content_id（作者插删场景后下标会漂移，content_id 不会）→ scene_id
+ * （台词已被删时至少停在对的场景）→ 原始下标（老存档没有 ID，交给
+ * resolveStartPosition 兜底可播放性）。
+ */
+export const resolveSavePosition = (params: ResolveSavePositionParams) => {
+  const { scenes, allDialogues } = params
+  const sceneList = scenes || []
+  const fallbackSceneIndex = Number(params.sceneIndex) || 0
+  const fallbackDialogueIndex = Number(params.dialogueIndex) || 0
+
+  const wantedContent = Number(params.contentId) || 0
+  if (wantedContent) {
+    for (let i = 0; i < sceneList.length; i++) {
+      const nodes = allDialogues?.[sceneList[i]?.scene_id] || []
+      const j = nodes.findIndex((node: any) => Number(node?.content_id) === wantedContent)
+      if (j >= 0) return { sceneIndex: i, dialogueIndex: j }
+    }
+  }
+
+  const wantedScene = Number(params.sceneId) || 0
+  if (wantedScene) {
+    const i = sceneList.findIndex((scene: any) => Number(scene?.scene_id) === wantedScene)
+    if (i >= 0) {
+      const nodes = allDialogues?.[sceneList[i]?.scene_id] || []
+      const j = nodes.length
+        ? Math.min(Math.max(fallbackDialogueIndex, 0), nodes.length - 1)
+        : 0
+      return { sceneIndex: i, dialogueIndex: j }
+    }
+  }
+
+  return { sceneIndex: fallbackSceneIndex, dialogueIndex: fallbackDialogueIndex }
+}
+
 export function usePlayerProgress(ctx: PlayerProgressContext) {
   const progressKey = () => `gameProgress_${ctx.projectId()}`
 
+  const resolvePosition = (state: Record<string, any>) => {
+    const scenes = typeof ctx.getScenes === 'function' ? ctx.getScenes() : []
+    if (!scenes || !scenes.length) {
+      return {
+        sceneIndex: Number(state.sceneIndex) || 0,
+        dialogueIndex: Number(state.dialogueIndex) || 0,
+      }
+    }
+    return resolveSavePosition({
+      sceneId: state.scene_id,
+      contentId: state.content_id,
+      sceneIndex: state.sceneIndex,
+      dialogueIndex: state.dialogueIndex,
+      scenes,
+      allDialogues: typeof ctx.getAllDialogues === 'function' ? ctx.getAllDialogues() : {},
+    })
+  }
+
   const saveProgress = (silent = false) => {
     try {
+      const scene = ctx.getScene() || {}
+      const dialogue = ctx.getDialogue() || {}
       const progressData = {
         projectId: ctx.projectId(),
         currentSceneIndex: ctx.getSceneIndex(),
         currentDialogueIndex: ctx.getDialogueIndex(),
+        currentSceneId: scene.scene_id ?? null,
+        currentContentId: dialogue.content_id ?? null,
         historyDialogues: ctx.getHistory(),
         playthrough: ctx.getPlaythrough(),
         variables: ctx.getVariables(),
@@ -73,6 +145,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
 
   const buildSaveState = () => {
     const scene = ctx.getScene() || {}
+    const dialogue = ctx.getDialogue() || {}
     return {
       sceneIndex: ctx.getSceneIndex(),
       dialogueIndex: ctx.getDialogueIndex(),
@@ -82,6 +155,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
       triggeredEndings: [...ctx.getEndings()],
       playthrough: ctx.getPlaythrough(),
       scene_id: scene.scene_id || null,
+      content_id: dialogue.content_id || null,
       scene_title: scene.title || '',
       thumbnail_url: scene.background_url || ctx.getCoverUrl() || '',
       savedAt: new Date().toISOString(),
@@ -89,8 +163,9 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
   }
 
   const applySaveState = async (state: Record<string, any>) => {
-    ctx.setSceneIndex(Number(state.sceneIndex) || 0)
-    ctx.setDialogueIndex(Number(state.dialogueIndex) || 0)
+    const position = resolvePosition(state)
+    ctx.setSceneIndex(position.sceneIndex)
+    ctx.setDialogueIndex(position.dialogueIndex)
     ctx.setHistory(state.historyDialogues || [])
     ctx.setVariables(state.variables || {})
     ctx.setLastEffectKey(state.lastEffectKey || '')
@@ -125,6 +200,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     apply: applySaveState,
     onCloudSaveFailed: () => saveProgress(true),
     onCloudLoadFailed: () => loadProgress(),
+    canUseCloud: canUseCloudWrites,
     t: ctx.t,
   })
 
@@ -135,14 +211,22 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
       const {
         currentSceneIndex: sceneIdx,
         currentDialogueIndex: dialogueIdx,
+        currentSceneId: savedSceneId,
+        currentContentId: savedContentId,
         historyDialogues: savedHistory,
         playthrough: savedPlaythrough,
         variables: savedVariables,
         lastEffectKey: savedEffectKey,
         triggeredEndings: savedEndings,
       } = JSON.parse(stored)
-      ctx.setSceneIndex(sceneIdx)
-      ctx.setDialogueIndex(dialogueIdx)
+      const position = resolvePosition({
+        scene_id: savedSceneId,
+        content_id: savedContentId,
+        sceneIndex: sceneIdx,
+        dialogueIndex: dialogueIdx,
+      })
+      ctx.setSceneIndex(position.sceneIndex)
+      ctx.setDialogueIndex(position.dialogueIndex)
       ctx.setHistory(savedHistory || [])
       if (savedPlaythrough) ctx.setPlaythrough(Number(savedPlaythrough) || ctx.getPlaythrough())
       if (savedVariables && typeof savedVariables === 'object') {

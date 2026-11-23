@@ -1,22 +1,10 @@
-# _*_ coding:utf-8 _*_
-from flask_jwt_extended import JWTManager
+# _*_ Coding:utf-8 _*_
 from flask_migrate import Migrate
 from app import create_app, db
-from flask_cors import CORS
 
+# CORS、错误处理、鉴权都已收进 create_app，manage.py 只负责本地启动与迁移挂载
 app = create_app('default')
-CORS(app)  # 允许所有域名的跨域请求
 migrate = Migrate(app, db)
-jwt = JWTManager(app)
-
-
-@app.errorhandler(404)
-def page_not_found(error):
-    """
-    404
-    """
-    print(error)
-    return "<h1>404</h1>", 404
 
 
 if __name__ == '__main__':

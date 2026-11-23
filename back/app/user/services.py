@@ -2,13 +2,15 @@ import os
 from datetime import datetime
 from typing import List
 
-from sqlalchemy import desc
+from sqlalchemy import and_, desc, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
 from .. import db, STATIC_ROOT
-from ..models import AIGeneration, AIModel, User, Project, MarketResource, ResourceReference
+from ..models import (AIGeneration, AIModel, User, Project, MarketResource,
+                      ProjectMember, ResourceReference)
 
 '''
     ai生成控制台
@@ -60,7 +62,7 @@ def get_user_info(user_id):
     """
     获取用户基本信息
     """
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return None
 
@@ -77,30 +79,75 @@ def get_user_info(user_id):
 
 def update_user_info(user_id, update_data):
     """
-    更新用户基本信息
+    更新用户基本信息。
+
+    返回 (是否成功, 错误文案)：成功时错误文案为 None；用户不存在时同样为 None，
+    由调用方按 404 处理；值与别的账号冲突时返回可直接展示的提示。
+
+    用户名在表里没有唯一约束，改名同样要前置查重（排除自己），否则会把两个账号
+    改成同名、日后登录互相顶掉；email/phone 虽有唯一约束，但直接 commit 会抛
+    IntegrityError 变成 500，这里提前拦成 400。改密码时必须在 update_data 里带上
+    old_password，且与当前密码一致。
     """
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
-        return False
+        return False, None
 
     if 'username' in update_data:
-        user.username = update_data['username']
-    if 'email' in update_data:
-        user.email = update_data['email']
-    if 'phone' in update_data:
-        user.phone = update_data['phone']
-    if 'password' in update_data:
-        user.password_hash = generate_password_hash(update_data['password'])
+        username = (update_data['username'] or '').strip()
+        if not username:
+            return False, '用户名不能为空'
+        if username != user.username:
+            duplicated = User.query.filter(User.username == username,
+                                           User.user_id != user_id).first()
+            if duplicated:
+                return False, '该用户名已被占用'
+        user.username = username
 
-    db.session.commit()
-    return True
+    if 'email' in update_data:
+        email = (update_data['email'] or '').strip()
+        if not email:
+            return False, '邮箱不能为空'
+        if email != user.email:
+            duplicated = User.query.filter(User.email == email,
+                                           User.user_id != user_id).first()
+            if duplicated:
+                return False, '该邮箱已被使用'
+        user.email = email
+
+    if 'phone' in update_data:
+        phone = (update_data['phone'] or '').strip() or None
+        if phone and phone != user.phone:
+            duplicated = User.query.filter(User.phone == phone,
+                                           User.user_id != user_id).first()
+            if duplicated:
+                return False, '该手机号已被使用'
+        user.phone = phone
+
+    if 'password' in update_data:
+        new_password = update_data.get('password') or ''
+        if not new_password:
+            return False, '新密码不能为空'
+        # 改密码必须验旧密码：这里只凭 user_id 就放行，换密码等于给了所有
+        # 拿到 token 的人永久接管账号的机会。
+        old_password = update_data.get('old_password') or ''
+        if not old_password or not check_password_hash(user.password_hash, old_password):
+            return False, '当前密码不正确'
+        user.password_hash = generate_password_hash(new_password)
+
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return False, '用户名、邮箱或手机号已被占用'
+    return True, None
 
 
 def update_avatar(user_id, avatar_file):
     """
     更新用户头像
     """
-    user = User.query.get(user_id)
+    user = db.session.get(User, user_id)
     if not user:
         return None
 
@@ -149,21 +196,41 @@ def get_user_models(user_id):
     }
 
 
+def _accessible_projects_query(user_id):
+    """用户可访问的项目：自己创建的 + 被邀请协作的（去重靠复合唯一约束）。"""
+    return (Project.query
+            .outerjoin(ProjectMember,
+                       and_(ProjectMember.project_id == Project.project_id,
+                            ProjectMember.user_id == user_id))
+            .filter(or_(Project.user_id == user_id,
+                        ProjectMember.member_id.isnot(None)))
+            .filter(Project.deleted_at.is_(None)))
+
+
 def get_user_projects(user_id, page=1, per_page=10):
     """
-    获取用户创建的项目列表
+    获取用户可访问的项目列表（自己的 + 协作的），并标注角色
     """
-    query = Project.query.filter_by(user_id=user_id).order_by(Project.updated_at.desc())
+    query = (_accessible_projects_query(user_id)
+             .order_by(Project.updated_at.desc()))
     pagination = query.paginate(page=page, per_page=per_page, error_out=False)
+
+    membership = {int(row.project_id): row.role
+                  for row in ProjectMember.query.filter_by(user_id=user_id).all()}
 
     projects = []
     for project in pagination.items:
+        if int(project.user_id) == int(user_id):
+            role = 'owner'
+        else:
+            role = membership.get(int(project.project_id))
         projects.append({
             'project_id': project.project_id,
             'title': project.title,
             'cover_url': project.cover_url,
             'genre': project.genre,
             'word_count': project.word_count,
+            'role': role,
             'created_at': project.created_at.isoformat() if project.created_at else None,
             'updated_at': project.updated_at.isoformat() if project.updated_at else None
         })
@@ -178,19 +245,23 @@ def get_user_projects(user_id, page=1, per_page=10):
 
 def get_user_statistics(user_id):
     """
-    获取用户统计数据
+    获取用户统计数据（项目数 / 字数含协作项目）
     """
-    # 项目数量
-    project_count = Project.query.filter_by(user_id=user_id).count()
+    accessible = _accessible_projects_query(user_id)
 
-    # 模型数量
+    project_count = accessible.count()
+
     model_count = AIModel.query.filter_by(user_id=user_id).count()
 
-    # 总字数
-    total_word_count = db.session.query(db.func.sum(Project.word_count)).filter_by(user_id=user_id).scalar() or 0
+    total_word_count = (db.session.query(db.func.sum(Project.word_count))
+                        .outerjoin(ProjectMember,
+                                   and_(ProjectMember.project_id == Project.project_id,
+                                        ProjectMember.user_id == user_id))
+                        .filter(or_(Project.user_id == user_id,
+                                    ProjectMember.member_id.isnot(None)))
+                        .scalar() or 0)
 
-    # 最近活跃时间
-    last_project = Project.query.filter_by(user_id=user_id).order_by(Project.updated_at.desc()).first()
+    last_project = (accessible.order_by(Project.updated_at.desc()).first())
     last_active = last_project.updated_at if last_project else None
 
     return {
@@ -352,7 +423,7 @@ def get_market_resource_detail(resource_id):
     :param resource_id: 资源ID
     :return: 资源详情或404
     """
-    resource = MarketResource.query.get(resource_id)
+    resource = db.session.get(MarketResource, resource_id)
     if not resource:
         return {'code': 404, 'message': '资源不存在'}, 404
 
@@ -384,11 +455,12 @@ def reference_resource(resource_id, user_id, project_id):
 
     :return: (dict 响应, http 状态码)
     """
-    resource = MarketResource.query.get(resource_id)
+    resource = db.session.get(MarketResource, resource_id)
     if not resource:
         return {'code': 404, 'message': '资源不存在'}, 404
 
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return {'code': 404, 'message': '项目不存在或无权访问'}, 404
 
@@ -423,7 +495,7 @@ def unreference_resource(resource_id, user_id, project_id):
 
     :return: (dict 响应, http 状态码)
     """
-    resource = MarketResource.query.get(resource_id)
+    resource = db.session.get(MarketResource, resource_id)
     if not resource:
         return {'code': 404, 'message': '资源不存在'}, 404
 
@@ -564,7 +636,7 @@ def increment_download_count(resource_id):
     :return: 无
     """
     try:
-        resource = MarketResource.query.get(resource_id)
+        resource = db.session.get(MarketResource, resource_id)
         if resource:
             resource.download_count = MarketResource.download_count + 1
             db.session.commit()

@@ -6,6 +6,7 @@ from ..models import (BranchPath, BranchPathTranslation, Character,
                       CharacterNameTranslation, ContentTranslation, Scene,
                       SceneTranslation, ScriptContent)
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
 # 支持的译文语言；简体中文是主语言，不需要翻译记录
@@ -141,7 +142,7 @@ def save_content_translation(content_id, language):
     row = db.session.get(ScriptContent, content_id)
     if not row:
         return jsonify({'success': False, 'message': '台词不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -178,7 +179,7 @@ def delete_content_translation(content_id, language):
     row = db.session.get(ScriptContent, content_id)
     if not row:
         return jsonify({'success': False, 'message': '台词不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -200,7 +201,7 @@ def save_scene_translation(scene_id, language):
     row = db.session.get(Scene, scene_id)
     if not row:
         return jsonify({'success': False, 'message': '场景不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -241,7 +242,7 @@ def delete_scene_translation(scene_id, language):
     row = db.session.get(Scene, scene_id)
     if not row:
         return jsonify({'success': False, 'message': '场景不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -263,7 +264,7 @@ def save_branch_translation(path_id, language):
     row = db.session.get(BranchPath, path_id)
     if not row:
         return jsonify({'success': False, 'message': '选项不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -300,7 +301,7 @@ def delete_branch_translation(path_id, language):
     row = db.session.get(BranchPath, path_id)
     if not row:
         return jsonify({'success': False, 'message': '选项不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -322,7 +323,7 @@ def save_character_name_translation(character_id, language):
     row = db.session.get(Character, character_id)
     if not row:
         return jsonify({'success': False, 'message': '角色不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)
@@ -361,7 +362,7 @@ def delete_character_name_translation(character_id, language):
     row = db.session.get(Character, character_id)
     if not row:
         return jsonify({'success': False, 'message': '角色不存在'}), 404
-    _, err = _owned_project(row.project_id)
+    _, err = _owned_project(row.project_id, ROLE_EDITOR)
     if err:
         return err
     lang, lang_err = _language_or_error(language)

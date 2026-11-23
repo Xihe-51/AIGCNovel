@@ -3,9 +3,11 @@ from io import BytesIO
 import os
 from urllib.parse import quote
 
+from sqlalchemy import and_, or_
+
 from . import project
 from flask import request, jsonify, make_response
-from .services import get_user_projects, get_project_by_id, create_project, update_project, delete_project, \
+from .services import get_user_projects, get_project_by_id, create_project, update_project, \
     save_upload_file, get_project_characters, fetch_character_avatars_batch, get_project_scenes, \
     get_project_dialogue_count, get_dialogue_by_sceneId, get_character_by_id, create_character, \
     delete_character_with_relations, update_character, add_character_avatar, delete_character_avatar, \
@@ -14,12 +16,16 @@ from .services import get_user_projects, get_project_by_id, create_project, upda
     update_scene, reorder_dialogues, get_characterAvatar_by_id, export_project, get_public_projects, \
     TEMPLATE_TYPES, UI_THEMES, get_templates, build_project_bundle, render_project_script_text, \
     import_project_bundle, duplicate_scene, avatar_to_dict, add_character_avatar_layer, \
-    update_character_avatar_layer, delete_character_avatar_layer, detect_dialogue_emotion
+    update_character_avatar_layer, delete_character_avatar_layer, detect_dialogue_emotion, \
+    soft_delete_project, restore_project as restore_project_service, \
+    purge_project as purge_project_service, get_trashed_projects
 from .. import db, STATIC_ROOT
-from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, ScriptContent, Character, BranchPath
+from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, ScriptContent, Character, BranchPath, \
+    ProjectMember
 from ..security import current_user_id
 from .services import _UNSET
 from .save_views import _owned_project
+from .permissions import ROLE_EDITOR, ROLE_OWNER, can_write, resolve_project_role
 from .story_path import load_graph, walk_route
 from .story_export import build_audio_script_docx, build_novel_docx, build_storyboard_docx
 from .translation_views import _branch_translations_of, _scene_translations_of, _translations_of, \
@@ -30,17 +36,49 @@ def _iso(dt):
     return dt.isoformat() if dt else None
 
 
+# 语义上是只读、但沿用 POST 的接口：允许 viewer 调用（仍要求是项目成员）。
+READONLY_POST_ENDPOINTS = frozenset({
+    'project.validate_story',
+    'project.story_compile_preview',
+})
+
+
 def _require_owned_project(project_id):
-    """校验当前登录用户是项目作者；统一返回 (项目, 错误响应) 形式。"""
+    """校验当前登录用户具备项目写权限（作者或 editor 协作者）。
+
+    统一返回 (项目, 错误响应) 形式；只读成员（viewer）在这里就会被拒绝，
+    不再依赖蓝图 before_request 兜底。
+    """
     try:
         pid = int(project_id)
     except (TypeError, ValueError):
         return None, (jsonify({'success': False, 'message': '无效的项目ID'}), 400)
-    return _owned_project(pid)
+    return _owned_project(pid, ROLE_EDITOR)
 
 
-def project_to_dict(p):
-    """项目对象的统一序列化。所有项目接口共用，避免返回体字段残缺（P0-5）。"""
+def _guard_write_scope():
+    """视图内的第二层写权限校验。
+
+    蓝图 before_request 已经做过一次全量兜底，但它在推导不出 project_id
+    （如新建类接口）时会直接放行。这里对「能推导出项目」的写接口再做一次
+    精确校验：必须作者或 editor 协作者，避免只靠默认 viewer 门槛。
+    推导不出项目时返回 None（交由业务逻辑自行处理），返回错误响应则需直接返回。
+    """
+    pid, err = _project_id_from_request()
+    if err:
+        return err
+    if pid is None:
+        return None
+    _, err = _require_owned_project(pid)
+    return err
+
+
+def project_to_dict(p, role=None):
+    """项目对象的统一序列化。所有项目接口共用，避免返回体字段残缺（P0-5）。
+
+    ``role`` 是当前用户在该项目里的角色（owner/editor/viewer），非成员为 None，
+    前端据此决定显示「编辑 / 只读 / 公开预览」。
+    """
     return {
         'project_id': p.project_id,
         'user_id': p.user_id,
@@ -51,8 +89,11 @@ def project_to_dict(p):
         'word_count': p.word_count or 0,
         'is_public': bool(p.is_public),
         'ui_theme': p.ui_theme or 'classic',
+        'role': role,
+        'can_edit': can_write(role),
         'created_at': _iso(p.created_at),
         'updated_at': _iso(p.updated_at),
+        'deleted_at': _iso(p.deleted_at),
     }
 
 '''
@@ -145,8 +186,8 @@ def _project_id_from_request():
 @project.before_request
 def _project_scope_guard():
     """
-    项目归属校验：除公开项目列表外，任何项目/角色/场景/对话/分支操作都必须
-    属于当前登录用户，避免「登录了就能改别人项目」。
+    项目角色校验：除公开项目列表外，任何项目/角色/场景/对话/分支操作都必须
+    属于当前登录用户或其为项目成员；viewer（只读协作者）不允许写操作。
     """
     if request.method == 'OPTIONS':
         return None
@@ -155,14 +196,40 @@ def _project_scope_guard():
                             'project.check_achievements',
                             'project.public_releases',
                             'project.get_project_meta',
-                            'project.save_project_meta'):
+                            'project.save_project_meta',
+                            'project.restore_project',
+                            'project.purge_project'):
         return None
 
     uid = current_user_id()
     if not uid:
+        # 匿名访客（免登录试玩）：只放行公开项目的只读请求，写操作仍必须登录
+        if request.method in ('GET', 'HEAD'):
+            if request.endpoint == 'project.get_character_avatars_batch':
+                raw = request.args.get('character_ids', '')
+                try:
+                    char_ids = [int(x) for x in raw.split(',') if x.strip()]
+                except ValueError:
+                    return jsonify({'success': False, 'message': '参数格式错误'}), 400
+                if not char_ids:
+                    return None
+                public_count = (db.session.query(Character.character_id)
+                                .join(Project, Project.project_id == Character.project_id)
+                                .filter(Character.character_id.in_(char_ids),
+                                        Project.is_public.is_(True),
+                                        Project.deleted_at.is_(None))
+                                .distinct().count())
+                if public_count != len(set(char_ids)):
+                    return jsonify({'success': False, 'message': '角色不存在或无权访问'}), 404
+                return None
+            pid, _err = _project_id_from_request()
+            if pid is not None:
+                project_row = db.session.get(Project, int(pid))
+                if project_row and project_row.deleted_at is None and bool(project_row.is_public):
+                    return None
         return jsonify({'success': False, 'message': '未登录'}), 401
 
-    # 批量查立绘：校验所有角色都属于当前用户
+    # 批量查立绘：校验所有角色都属于当前用户可访问的项目（作者或项目成员）
     if request.endpoint == 'project.get_character_avatars_batch':
         raw = request.args.get('character_ids', '')
         try:
@@ -170,11 +237,18 @@ def _project_scope_guard():
         except ValueError:
             return jsonify({'success': False, 'message': '参数格式错误'}), 400
         if ids:
-            owned = (db.session.query(Character.character_id)
-                     .join(Project, Project.project_id == Character.project_id)
-                     .filter(Character.character_id.in_(ids), Project.user_id == uid)
-                     .count())
-            if owned != len(set(ids)):
+            accessible = (db.session.query(Character.character_id)
+                          .join(Project, Project.project_id == Character.project_id)
+                          .outerjoin(ProjectMember,
+                                     and_(ProjectMember.project_id == Project.project_id,
+                                          ProjectMember.user_id == uid))
+                          .filter(Character.character_id.in_(ids),
+                                  Project.deleted_at.is_(None),
+                                  or_(Project.user_id == uid,
+                                      ProjectMember.member_id.isnot(None)))
+                          .distinct()
+                          .count())
+            if accessible != len(set(ids)):
                 return jsonify({'success': False, 'message': '角色不存在或无权访问'}), 404
         return None
 
@@ -186,13 +260,21 @@ def _project_scope_guard():
         return None
 
     project_row = db.session.get(Project, int(pid))
-    if not project_row:
+    if not project_row or project_row.deleted_at is not None:
         return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
-    if int(project_row.user_id) != int(uid):
+
+    role = resolve_project_role(project_row, uid)
+    if role is None:
         # 公开项目的只读访问（他人可预览 /view/:projectId），写操作仍严格限制
-        if request.method == 'GET' and bool(project_row.is_public):
+        if request.method in ('GET', 'HEAD') and bool(project_row.is_public):
             return None
         return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
+
+    # 只读协作者只能看，不能改
+    if (request.method not in ('GET', 'HEAD')
+            and request.endpoint not in READONLY_POST_ENDPOINTS
+            and not can_write(role)):
+        return jsonify({'success': False, 'message': '只读成员无权修改项目'}), 403
     return None
 
 
@@ -227,34 +309,44 @@ def get_projects():
         return jsonify({'success': False, 'message': '未提供用户ID'}), 401
 
     projects = get_user_projects(user_id)
+    membership = {int(row.project_id): row.role
+                  for row in ProjectMember.query.filter_by(user_id=user_id).all()}
+
+    def _role_of(row):
+        if int(row.user_id) == int(user_id):
+            return ROLE_OWNER
+        return membership.get(int(row.project_id))
+
     return jsonify({
         'success': True,
-        'data': [project_to_dict(p) for p in projects]
+        'data': [project_to_dict(p, role=_role_of(p)) for p in projects]
     })
 
 
 @project.route('/project/<int:project_id>', methods=['GET'])
 def get_project(project_id):
     """
-    获取单个项目详情
+    获取单个项目详情（公开项目支持匿名只读预览）
     """
     user_id = current_user_id()
-    if not user_id:
-        return jsonify({'success': False, 'message': '未提供用户ID'}), 401
+    if user_id:
+        success, result = get_project_by_id(project_id, user_id)
+        if success:
+            project = result
+            return jsonify({
+                'success': True,
+                'data': project_to_dict(project, role=resolve_project_role(project, user_id))
+            })
+        message = result
+    else:
+        message = '未提供用户ID'
 
-    success, result = get_project_by_id(project_id, user_id)
-    if not success:
-        # 公开项目允许他人只读查看详情（与场景/角色/剧情的公开预览保持一致）
-        public_project = db.session.get(Project, project_id)
-        if public_project and bool(public_project.is_public):
-            return jsonify({'success': True, 'data': project_to_dict(public_project)})
-        return jsonify({'success': False, 'message': result}), 404
-
-    project = result
-    return jsonify({
-        'success': True,
-        'data': project_to_dict(project)
-    })
+    # 公开项目允许匿名/非成员只读查看详情（与场景/角色/剧情的公开预览保持一致）
+    public_project = db.session.get(Project, project_id)
+    if public_project and public_project.deleted_at is None and bool(public_project.is_public):
+        role = resolve_project_role(public_project, user_id)
+        return jsonify({'success': True, 'data': project_to_dict(public_project, role=role)})
+    return jsonify({'success': False, 'message': message}), 404
 
 
 @project.route('/project', methods=['POST'])
@@ -363,13 +455,13 @@ def modify_project(project_id):
 @project.route('/project/<int:project_id>', methods=['DELETE'])
 def remove_project(project_id):
     """
-    删除项目
+    删除项目：仅移入回收站，可在回收站恢复或彻底删除
     """
     user_id = current_user_id()
     if not user_id:
         return jsonify({'success': False, 'message': '未提供用户ID'}), 401
 
-    success, result = delete_project(project_id, user_id)
+    success, result = soft_delete_project(project_id, user_id)
     if not success:
         return jsonify({'success': False, 'message': result}), 400
 
@@ -377,6 +469,54 @@ def remove_project(project_id):
         'success': True,
         'message': result
     })
+
+
+@project.route('/trash', methods=['GET'])
+def get_trash_projects():
+    """
+    回收站列表：当前用户已删除的项目（仅作者本人）
+    """
+    user_id = current_user_id()
+    if not user_id:
+        return jsonify({'success': False, 'message': '未提供用户ID'}), 401
+
+    projects = get_trashed_projects(user_id)
+    return jsonify({
+        'success': True,
+        'data': [project_to_dict(p, role=ROLE_OWNER) for p in projects]
+    })
+
+
+@project.route('/project/<int:project_id>/restore', methods=['POST'])
+def restore_project(project_id):
+    """
+    从回收站恢复项目
+    """
+    user_id = current_user_id()
+    if not user_id:
+        return jsonify({'success': False, 'message': '未提供用户ID'}), 401
+
+    success, result = restore_project_service(project_id, user_id)
+    if not success:
+        return jsonify({'success': False, 'message': result}), 400
+
+    return jsonify({'success': True, 'message': result})
+
+
+@project.route('/project/<int:project_id>/purge', methods=['DELETE'])
+def purge_project(project_id):
+    """
+    彻底删除回收站中的项目（关联数据与文件一并清理）
+    """
+    user_id = current_user_id()
+    if not user_id:
+        return jsonify({'success': False, 'message': '未提供用户ID'}), 401
+
+    success, result = purge_project_service(project_id, user_id)
+    if not success:
+        return jsonify({'success': False, 'message': result}), 400
+
+    return jsonify({'success': True, 'message': result})
 
 
 @project.route('/project/<int:project_id>/export', methods=['GET'])
@@ -389,7 +529,8 @@ def export_project_data(project_id):
     if not user_id:
         return jsonify({'success': False, 'message': '未提供用户ID'}), 401
 
-    project_row = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project_row = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project_row:
         return jsonify({'success': False, 'message': '项目不存在或无权导出'}), 404
 
@@ -517,7 +658,8 @@ def upload_project_cover(project_id):
         return jsonify({'success': False, 'message': '未提供用户ID'}), 401
 
     # 检查项目是否存在
-    project = Project.query.filter_by(project_id=project_id, user_id=user_id).first()
+    project = Project.query.filter_by(project_id=project_id, user_id=user_id)\
+        .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
 
@@ -738,6 +880,9 @@ def create_character_by_data():
     """
     创建角色
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     data = request.get_json()
     message = create_character(data)
     return jsonify({"message": message})
@@ -748,6 +893,9 @@ def update_character_by_data():
     """
     更新角色
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     data = request.get_json()
     character_id = data['character_id']
     message = update_character(character_id, data)
@@ -765,6 +913,9 @@ def delete_character_endpoint(character_id):
     返回:
         JSON响应和HTTP状态码
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     # 调用业务函数
     success, message, status_code = delete_character_with_relations(character_id)
 
@@ -793,6 +944,9 @@ def upload_character_avatar():
     返回:
         JSON 响应，包含成功或失败的信息
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     if 'file' not in request.files:
         return jsonify({'error': '没有文件部分'}), 400
 
@@ -825,6 +979,9 @@ def delete_avatar(avatar_id):
         - 成功: {"message": "立绘删除成功"}, 200
         - 失败: {"error": "错误信息"}, 400或404
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     try:
         success = delete_character_avatar(avatar_id)
         if success:
@@ -840,6 +997,9 @@ def update_avatar_by_id():
     """
     更新角色立绘
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     data = request.get_json()
     avatar_id = data['avatar_id']
     message = update_character_avatar(avatar_id)
@@ -867,7 +1027,8 @@ def cutout_character_avatar(avatar_id):
 
     character = db.session.get(Character, avatar.character_id)
     project_row = db.session.get(Project, character.project_id) if character else None
-    if not project_row or int(project_row.user_id) != int(current_user_id()):
+    if (not project_row or project_row.deleted_at is not None
+            or int(project_row.user_id) != int(current_user_id())):
         return jsonify({'success': False, 'code': 'FORBIDDEN', 'message': '立绘不存在或无权访问'}), 403
 
     from .asset_views import _disk_path
@@ -986,6 +1147,9 @@ def upload_avatar_layer(avatar_id):
         - layer_type: expression / pose / costume / other
         - order: 叠放顺序，越大越靠前（省略时排到最后）
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     if 'file' not in request.files:
         return jsonify({'success': False, 'message': '没有文件部分'}), 400
 
@@ -1008,6 +1172,9 @@ def upload_avatar_layer(avatar_id):
 @project.route('/avatar_layers/<int:layer_id>', methods=['POST'])
 def update_avatar_layer(layer_id):
     """更新差分层的名称 / 类型 / 叠放顺序 / 微调参数。"""
+    err = _guard_write_scope()
+    if err:
+        return err
     data = request.get_json(silent=True) or {}
     result = update_character_avatar_layer(layer_id, data)
     if not result:
@@ -1018,6 +1185,9 @@ def update_avatar_layer(layer_id):
 @project.route('/avatar_layers/<int:layer_id>', methods=['DELETE'])
 def delete_avatar_layer(layer_id):
     """删除差分层，并清理叠加图文件。"""
+    err = _guard_write_scope()
+    if err:
+        return err
     if delete_character_avatar_layer(layer_id):
         return jsonify({'success': True, 'message': '差分层已删除'}), 200
     return jsonify({'success': False, 'message': '差分层不存在或删除失败'}), 404
@@ -1260,6 +1430,9 @@ def upload_scene_file():
     """
     上传场景相关文件（背景图片或音乐）
     """
+    err = _guard_write_scope()
+    if err:
+        return err
     # 检查是否有文件上传
     if 'file' not in request.files:
         return jsonify({
@@ -1342,10 +1515,10 @@ def delete_scene(scene_id):
 @project.route('/scenes/<int:scene_id>/duplicate', methods=['POST'])
 def duplicate_scene_api(scene_id):
     """深拷贝场景：场景 + 对话 + 分支 + 数值变化 + 演出指令。"""
-    scene = Scene.query.get(scene_id)
+    scene = db.session.get(Scene, scene_id)
     if not scene:
         return jsonify({'success': False, 'message': '场景不存在'}), 404
-    _, err = _owned_project(scene.project_id)
+    _, err = _owned_project(scene.project_id, ROLE_EDITOR)
     if err:
         return err
     try:
@@ -1455,7 +1628,7 @@ def create_dialogue():
         # 获取头像类型
         avatar_type = None
         if dialogue.avatar_id:
-            avatar = CharacterAvatar.query.get(dialogue.avatar_id)
+            avatar = db.session.get(CharacterAvatar, dialogue.avatar_id)
             if avatar:
                 avatar_type = avatar.avatar_type
 
@@ -1526,7 +1699,7 @@ def update_dialogue(content_id):
         # 获取头像类型
         avatar_type = None
         if dialogue.avatar_id:
-            avatar = CharacterAvatar.query.get(dialogue.avatar_id)
+            avatar = db.session.get(CharacterAvatar, dialogue.avatar_id)
             if avatar:
                 avatar_type = avatar.avatar_type
 

@@ -13,6 +13,7 @@ from .. import db
 from ..models import Project, ProjectCG, Ending, EndingUnlock, MarketResource, ResourceReference
 from ..security import current_user_id
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
 
@@ -122,7 +123,7 @@ def list_cgs(project_id):
 
 @project.route('/cgs/<int:project_id>', methods=['POST'])
 def create_cg(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -162,7 +163,7 @@ def create_cg(project_id):
 
 @project.route('/cgs/<int:project_id>/<int:cg_id>', methods=['PUT'])
 def update_cg(project_id, cg_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -210,7 +211,7 @@ def update_cg(project_id, cg_id):
 
 @project.route('/cgs/<int:project_id>/<int:cg_id>', methods=['DELETE'])
 def delete_cg(project_id, cg_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -235,11 +236,11 @@ def get_gallery(project_id):
     前端用占位图 + 锁标识呈现。
     """
     uid = current_user_id()
-    if not uid:
-        return jsonify({'success': False, 'message': '未登录'}), 401
-
     row = db.session.get(Project, project_id)
-    if not row or (int(row.user_id) != int(uid) and not bool(row.is_public)):
+    if not row or row.deleted_at is not None:
+        return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
+    is_owner = uid is not None and int(row.user_id) == int(uid)
+    if not is_owner and not bool(row.is_public):
         return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
 
     cgs = (ProjectCG.query

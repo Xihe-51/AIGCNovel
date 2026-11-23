@@ -7,6 +7,7 @@ from ..models import (Achievement, AchievementUnlock, Ending, Project,
                       ProjectVariable)
 from ..security import current_user_id
 from . import project
+from .permissions import ROLE_EDITOR, resolve_project_role
 from .save_views import _owned_project
 
 CONDITION_TYPES = {'ending', 'variable', 'finish'}
@@ -79,10 +80,10 @@ def _unlocked_ids(uid):
 @project.route('/achievements/<int:project_id>', methods=['GET'])
 def list_achievements(project_id):
     project_row = db.session.get(Project, project_id)
-    if not project_row:
+    if not project_row or project_row.deleted_at is not None:
         return jsonify({'success': False, 'message': '项目不存在'}), 404
     uid = current_user_id()
-    if (not bool(project_row.is_public)) and (not uid or int(uid) != int(project_row.user_id)):
+    if resolve_project_role(project_row, uid) is None and not bool(project_row.is_public):
         return jsonify({'success': False, 'message': '项目未公开'}), 403
 
     rows = (Achievement.query.filter_by(project_id=project_id)
@@ -96,7 +97,7 @@ def list_achievements(project_id):
 
 @project.route('/achievements/<int:project_id>', methods=['POST'])
 def create_achievement(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     data = request.get_json(silent=True) or {}
@@ -112,7 +113,7 @@ def create_achievement(project_id):
 
 @project.route('/achievements/<int:project_id>/<int:achievement_id>', methods=['PUT'])
 def update_achievement(project_id, achievement_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     achievement = Achievement.query.filter_by(
@@ -134,7 +135,7 @@ def update_achievement(project_id, achievement_id):
 
 @project.route('/achievements/<int:project_id>/<int:achievement_id>', methods=['DELETE'])
 def delete_achievement(project_id, achievement_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     achievement = Achievement.query.filter_by(
@@ -189,10 +190,10 @@ def _condition_met(cond, variables, ending_ids, finished):
 def check_achievements(project_id):
     """播放器上报变量/已达成结局/是否通关，返回新解锁的成就。"""
     project_row = db.session.get(Project, project_id)
-    if not project_row:
+    if not project_row or project_row.deleted_at is not None:
         return jsonify({'success': False, 'message': '项目不存在'}), 404
     uid = current_user_id()
-    if (not bool(project_row.is_public)) and (not uid or int(uid) != int(project_row.user_id)):
+    if resolve_project_role(project_row, uid) is None and not bool(project_row.is_public):
         return jsonify({'success': False, 'message': '项目未公开'}), 403
 
     data = request.get_json(silent=True) or {}

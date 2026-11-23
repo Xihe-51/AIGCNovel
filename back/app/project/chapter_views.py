@@ -13,6 +13,7 @@ from flask import jsonify, request
 from .. import db
 from ..models import Scene, SceneChapter, StoryChapter
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
 
@@ -66,7 +67,7 @@ def list_chapters(project_id):
 
 @project.route('/chapters/<int:project_id>', methods=['POST'])
 def create_chapter(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -91,7 +92,7 @@ def create_chapter(project_id):
 
 @project.route('/chapters/<int:project_id>/<int:chapter_id>', methods=['PUT'])
 def update_chapter(project_id, chapter_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     row = _owned_chapter(project_id, chapter_id)
@@ -118,7 +119,7 @@ def update_chapter(project_id, chapter_id):
 
 @project.route('/chapters/<int:project_id>/<int:chapter_id>', methods=['DELETE'])
 def delete_chapter(project_id, chapter_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
     row = _owned_chapter(project_id, chapter_id)
@@ -135,7 +136,7 @@ def delete_chapter(project_id, chapter_id):
 
 @project.route('/chapters/<int:project_id>/assign', methods=['PUT'])
 def assign_scene_chapter(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

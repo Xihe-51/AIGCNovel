@@ -1,4 +1,4 @@
-import { getCurrentInstance, onBeforeUnmount, ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
 import type { FormInstance, FormRules, UploadProps } from 'element-plus'
@@ -38,6 +38,7 @@ export const MODEL_FORM_RULES: FormRules = {
 
 const AVATAR_MIME_TYPES = ['image/jpeg', 'image/png', 'image/gif']
 const AVATAR_MAX_MB = 2
+const PHONE_PATTERN = /^1[3-9]\d{9}$/
 
 const createEmptyModelForm = (): ModelFormDraft => ({
   name: '',
@@ -69,11 +70,42 @@ export function useIndividualView() {
   const statistics = ref<UserStatistics>({ project_count: 0, model_count: 0, total_word_count: 0 })
   const recentProjects = ref<Project[]>([])
   const recentModels = ref<AIModel[]>([])
-  const editForm = ref<{ username: string; email: string; phone: string; password?: string }>({
+  const editForm = ref<{
+    username: string
+    email: string
+    phone: string
+    password?: string
+    oldPassword?: string
+  }>({
     username: '',
     email: '',
     phone: '',
-    password: ''
+    password: '',
+    oldPassword: ''
+  })
+  const profileFormRef = ref<FormInstance>()
+
+  // 与注册表单同一套口径；「当前密码」只在填了新密码时才是必填，
+  // 只改邮箱或手机号的用户不该被逼着重填密码。
+  const profileRules = computed<FormRules>(() => {
+    const changingPassword = Boolean(editForm.value.password)
+    return {
+      username: [
+        { required: true, message: '请输入用户名', trigger: 'blur' },
+        { min: 3, max: 16, message: '长度在 3 到 16 个字符', trigger: 'blur' }
+      ],
+      email: [
+        { required: true, message: '请输入邮箱', trigger: 'blur' },
+        { type: 'email', message: '请输入正确的邮箱地址', trigger: ['blur', 'change'] }
+      ],
+      phone: [{ pattern: PHONE_PATTERN, message: '请输入正确的手机号', trigger: 'blur' }],
+      password: changingPassword
+        ? [{ min: 6, max: 20, message: '长度在 6 到 20 个字符', trigger: 'blur' }]
+        : [],
+      oldPassword: changingPassword
+        ? [{ required: true, message: '修改密码前请填写当前密码', trigger: 'blur' }]
+        : []
+    }
   })
   const chartRef = ref<HTMLElement | null>(null)
 
@@ -152,7 +184,8 @@ export function useIndividualView() {
         username: userRes.data.data.username,
         email: userRes.data.data.email,
         phone: userRes.data.data.phone || '',
-        password: ''
+        password: '',
+        oldPassword: ''
       }
       userInfo.value.avatar_url = BASE_URL + userInfo.value.avatar_url
 
@@ -191,10 +224,30 @@ export function useIndividualView() {
 
   const submitProfileUpdate = async () => {
     try {
-      const updateData: { username: string; email: string; phone: string; password?: string } = {
-        ...editForm.value
+      await profileFormRef.value?.validate()
+    } catch {
+      return
+    }
+
+    const { username, email, phone, password, oldPassword } = editForm.value
+    const updateData: {
+      username: string
+      email: string
+      phone: string
+      password?: string
+      old_password?: string
+    } = { username, email, phone }
+
+    if (password) {
+      if (!oldPassword) {
+        ElMessage.error('修改密码前请先填写当前密码')
+        return
       }
-      if (!updateData.password) delete updateData.password
+      updateData.password = password
+      updateData.old_password = oldPassword
+    }
+
+    try {
       const res = await updateUserInfo(updateData)
       if (res.data.code === 200) {
         ElMessage.success('个人信息更新成功')
@@ -278,6 +331,8 @@ export function useIndividualView() {
     recentProjects,
     recentModels,
     editForm,
+    profileFormRef,
+    profileRules,
     chartRef,
     defaultAvatar,
     defaultCover,

@@ -92,21 +92,24 @@
           <!-- 个人信息编辑 -->
           <div class="edit-card">
             <h3>编辑个人信息</h3>
-            <el-form :model="editForm" label-position="top">
-              <el-form-item label="用户名">
+            <el-form :model="editForm" :rules="profileRules" ref="profileFormRef" label-position="top">
+              <el-form-item label="用户名" prop="username">
                 <el-input v-model="editForm.username" placeholder="请输入用户名" />
               </el-form-item>
-              <el-form-item label="邮箱">
+              <el-form-item label="邮箱" prop="email">
                 <el-input v-model="editForm.email" type="email" placeholder="请输入邮箱" />
               </el-form-item>
-              <el-form-item label="手机号">
+              <el-form-item label="手机号" prop="phone">
                 <el-input v-model="editForm.phone" placeholder="请输入手机号" />
               </el-form-item>
-              <el-form-item label="密码">
+              <el-form-item label="当前密码" prop="oldPassword">
+                <el-input v-model="editForm.oldPassword" type="password" show-password placeholder="修改密码时必须填写" />
+              </el-form-item>
+              <el-form-item label="新密码" prop="password">
                 <el-input v-model="editForm.password" type="password" show-password placeholder="留空则不修改" />
               </el-form-item>
               <el-form-item>
-                <button class="save-btn" @click="submitProfileUpdate">保存更改</button>
+                <button type="button" class="save-btn" @click="submitProfileUpdate">保存更改</button>
               </el-form-item>
             </el-form>
           </div>

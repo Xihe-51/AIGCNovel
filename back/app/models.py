@@ -33,6 +33,7 @@ class Project(db.Model):
     ui_theme = Column(String(20), nullable=False, default='classic')
     created_at = Column(DateTime, nullable=False, default=func.current_timestamp())
     updated_at = Column(DateTime, nullable=False, default=func.current_timestamp(), onupdate=func.current_timestamp())
+    deleted_at = Column(DateTime, nullable=True, default=None, index=True)
 
 
 class Character(db.Model):
@@ -536,6 +537,26 @@ class ProjectRelease(db.Model):
     release_no = Column(Integer, nullable=False, default=1)
     notes = Column(Text)
     created_at = Column(DateTime, nullable=False, default=func.current_timestamp())
+
+
+class ProjectMember(db.Model):
+    """项目协作者：owner / editor / viewer 三种角色。
+
+    项目作者（Project.user_id）隐式为 owner，不写入本表；本表只登记被邀请的
+    协作者，避免作者变更时出现两条「所有者」记录。角色语义与校验集中在
+    app.project.permissions，写操作要求 editor 及以上。
+    """
+    __tablename__ = 'project_members'
+
+    member_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False, index=True)
+    user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False, index=True)
+    role = Column(Enum('owner', 'editor', 'viewer'), nullable=False, default='editor')
+    created_at = Column(DateTime, nullable=False, default=func.current_timestamp())
+
+    __table_args__ = (
+        UniqueConstraint('project_id', 'user_id', name='uq_project_member'),
+    )
 
 
 class ProjectTerm(db.Model):

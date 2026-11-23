@@ -8,19 +8,17 @@ from .story import continue_story
 from . import rag, memory
 from .backends import text_ollama
 from ..extensions import get_redis
-from .. import db
-from ..models import Project
 from ..security import current_user_id
+from ..project.permissions import ROLE_EDITOR, ROLE_VIEWER, load_project
 
 
-def _owned_project_or_error(project_id):
-    """RAG 等按项目维度调用的接口必须校验项目归属。"""
-    uid = current_user_id()
-    if not uid:
-        return None, (jsonify({"status": "error", "message": "未登录"}), 401)
-    project = db.session.get(Project, int(project_id))
-    if not project or int(project.user_id) != int(uid):
-        return None, (jsonify({"status": "error", "message": "项目不存在或无权访问"}), 404)
+def _owned_project_or_error(project_id, minimum=ROLE_VIEWER):
+    """RAG / 续写等按项目维度调用的接口必须校验项目角色（作者或协作者）。"""
+    project, _role, err = load_project(project_id, current_user_id(), minimum)
+    if err:
+        response, status = err
+        message = (response.get_json(silent=True) or {}).get('message', '无权访问')
+        return None, (jsonify({"status": "error", "message": message}), status)
     return project, None
 
 
@@ -238,7 +236,7 @@ def generate_text():
         length = data.get('length', 100)
         forbidden_words = data.get('forbidden_words', [])
         generation_type = data.get('type', 'text')
-        user_id = request.headers.get('X-User-Id', type=int)
+        user_id = current_user_id()
 
         # 参数预处理
         if isinstance(forbidden_words, str):
@@ -304,7 +302,7 @@ def generate_image():
         # 都缺省时交给 services 按 IMAGE_BACKEND 配置决定，避免这里写死默认值。
         model_id = data.get('model') or data.get('model_id') or None
         prompt = data.get('prompt')
-        user_id = request.headers.get('X-User-Id', type=int)
+        user_id = current_user_id()
 
         width = data.get('width', 768)
         height = data.get('height', 768)
@@ -379,12 +377,12 @@ def generate_music_view():
         model_path = data.get('model') or data.get('model_path') or None
         prompt = data.get('prompt')
         duration = data.get('duration') or _default_music_seconds()
-        user_id = request.headers.get('X-User-Id', type=int)
+        user_id = current_user_id()
 
         if not prompt:
             return jsonify({"status": "error", "message": "prompt 不能为空"}), 400
         if not user_id:
-            return jsonify({"status": "error", "message": "缺少 X-User-Id 请求头"}), 400
+            return jsonify({"status": "error", "message": "请先登录"}), 401
 
         try:
             duration = int(duration)
@@ -435,12 +433,12 @@ def generate_voice_view():
         voice_type = data.get('voice_type') or None
         emotion = data.get('emotion') or None
         duration = data.get('duration') or 0
-        user_id = request.headers.get('X-User-Id', type=int)
+        user_id = current_user_id()
 
         if not text.strip():
             return jsonify({"status": "error", "message": "配音文本不能为空"}), 400
         if not user_id:
-            return jsonify({"status": "error", "message": "缺少 X-User-Id 请求头"}), 400
+            return jsonify({"status": "error", "message": "请先登录"}), 401
 
         def _sync_voice():
             return generate_voice(user_id, text, voice_type=voice_type,
@@ -485,7 +483,7 @@ def continue_story_view():
     """
     try:
         data = request.get_json(silent=True) or {}
-        user_id = request.headers.get('X-User-Id', type=int)
+        user_id = current_user_id()
 
         project_id = data.get('project_id')
         scene_id = data.get('scene_id')
@@ -504,8 +502,8 @@ def continue_story_view():
         if not project_id:
             return jsonify({"status": "error", "message": "project_id 不能为空"}), 400
 
-        # 续写会读取项目角色/场景并写记忆，必须校验项目归属
-        _, err = _owned_project_or_error(project_id)
+        # 续写会读取项目角色/场景并写记忆，必须校验项目归属（editor 及以上）
+        _, err = _owned_project_or_error(project_id, ROLE_EDITOR)
         if err:
             return err
         if not isinstance(length, int) or length <= 0:
@@ -513,6 +511,9 @@ def continue_story_view():
         if stateful and not session_id:
             # 有状态模式必须给会话标识，否则记忆无处可挂
             session_id = memory.make_session_id(project_id, user_id, None)
+        elif stateful and session_id and not memory.session_owned_by(session_id, user_id):
+            # 显式传入但不是自己的会话标识：收进自己的命名空间，避免与他人串号
+            session_id = memory.scoped_session_id(user_id, session_id)
         if not isinstance(history, list):
             history = []
 
@@ -566,7 +567,8 @@ def rag_rebuild(project_id):
     角色多时嵌入较慢，默认走异步；ASYNC_ENABLED=false 时同步执行。
     """
     force = bool((request.get_json(silent=True) or {}).get('force', True))
-    _, err = _owned_project_or_error(project_id)
+    # 重建索引属于写操作，只读协作者不能触发
+    _, err = _owned_project_or_error(project_id, ROLE_EDITOR)
     if err:
         return err
     return _submit_task(

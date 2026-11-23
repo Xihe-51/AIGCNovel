@@ -26,6 +26,7 @@ from ..models import Character, CharacterAvatar, Scene, ScriptContent, BranchPat
     ProjectCG, ContentDirective, MarketResource, ResourceReference, AIGeneration
 from ..security import current_user_id
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
 # app/static 的绝对路径：不依赖进程工作目录
@@ -234,7 +235,7 @@ def replace_project_asset(project_id):
 
     仅允许替换 /static/project/<project_id>/ 下的文件，避免越权覆盖其他项目/系统文件。
     """
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -306,7 +307,7 @@ def ai_asset_history(project_id):
 @project.route('/assets/ai_import/<int:project_id>', methods=['POST'])
 def import_ai_asset(project_id):
     """把 AI 历史文件复制到项目素材位置（覆盖 target_url 指向的文件）。"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -356,7 +357,7 @@ def import_ai_asset(project_id):
 @project.route('/assets/market_import/<int:project_id>', methods=['POST'])
 def import_market_asset(project_id):
     """素材工坊一键入库：把市场资源文件复制到当前项目素材目录。"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

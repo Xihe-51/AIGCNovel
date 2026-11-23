@@ -11,7 +11,7 @@ from .. import db
 from ..models import ReadRecord
 from ..security import current_user_id
 from . import project
-from .save_views import _owned_project, _readable_project
+from .save_views import _readable_project
 
 MAX_BATCH = 5000
 
@@ -81,7 +81,7 @@ def mark_reads(project_id):
 @project.route('/reads/<int:project_id>', methods=['DELETE'])
 def clear_reads(project_id):
     """清空该项目的已读记录（重新体验用）。"""
-    _, err = _owned_project(project_id)
+    _, err = _readable_project(project_id)
     if err:
         return err
 

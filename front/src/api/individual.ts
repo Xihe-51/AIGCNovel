@@ -55,6 +55,7 @@ export interface UpdateUserParams {
   email?: string;
   phone?: string;
   password?: string;
+  old_password?: string;
 }
 
 /**

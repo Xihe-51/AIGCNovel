@@ -7,6 +7,7 @@ from ..models import Ending, Project, Scene, ScriptContent
 from . import project
 from .asset_views import _collect_items, _status_of
 from .branch_service import validate_project_story
+from .permissions import ROLE_OWNER
 from .save_views import _owned_project
 
 
@@ -133,7 +134,7 @@ def publish_check(project_id):
 
 @project.route('/publish/<int:project_id>', methods=['POST'])
 def publish_project(project_id):
-    row, err = _owned_project(project_id)
+    row, err = _owned_project(project_id, ROLE_OWNER)
     if err:
         return err
 

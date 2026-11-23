@@ -69,6 +69,7 @@ export const JA: Dict = {
   'save.autoSaved': 'オートセーブを更新しました',
   'save.saveFailed': '保存に失敗しました。もう一度お試しください。',
   'save.cloudSaveFailed': 'クラウドセーブに失敗しました。ローカルに保存しました。',
+  'save.loginRequired': 'ログインするとクラウドセーブが使えます',
 
   'settings.title': '読書設定',
   'settings.textSpeed': '文字速度',

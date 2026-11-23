@@ -69,6 +69,7 @@ export const EN: Dict = {
   'save.autoSaved': 'Autosave updated',
   'save.saveFailed': 'Failed to save. Please try again.',
   'save.cloudSaveFailed': 'Cloud save failed; saved locally instead.',
+  'save.loginRequired': 'Sign in to use cloud saves',
 
   'settings.title': 'Reading settings',
   'settings.textSpeed': 'Text speed',

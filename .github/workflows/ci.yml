@@ -2,12 +2,11 @@ name: CI
 
 # 最小回归门禁：
 #   - frontend：类型检查（vue-tsc）+ 生产构建（vite build）
-#   - backend ：全量语法编译门禁 + 离线路径契约脚本（不加载模型、不联网）
+#   - backend ：全量语法编译门禁 + 单元/接口测试（SQLite 内存库）+ 离线路径契约脚本
 #
-# 说明：需要 MySQL / Redis / Ollama / 本地权重 的端到端脚本
-# （docs/_src/test_audit_e2e.py、test_batch12_e2e.py、test_async_chain.py、
-#  test_local_sd_e2e.py）依赖真实服务与 2GB 权重，无法在 CI 里跑，
-# 请在本地环境执行（见 docs/第7批-*.md）。
+# 后端测试用 back/tests/conftest.py 里的 SQLite 夹具，不依赖 MySQL / Redis / Ollama；
+# 需要真实服务与 2GB 权重的端到端脚本（docs/_src/test_audit_e2e.py、
+# test_batch12_e2e.py、test_async_chain.py、test_local_sd_e2e.py）仍在本地执行。
 
 on:
   push:
@@ -35,7 +34,7 @@ jobs:
         run: npm run build
 
   backend:
-    name: 后端语法与路径契约
+    name: 后端语法 / 单元接口测试 / 路径契约
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,10 +46,15 @@ jobs:
         # 且部分条目是机器本地 file:// 路径，CI 只装导入契约脚本所需的轻量包。
         # psutil 必须装：缺少它时内存守卫拿不到可用内存，会退化成「永远放行」，
         # 导致 test_music_voice_paths.py 的内存守卫用例误报。
+        # pytest 用于 back/tests 下的 SQLite 内存库测试，同样不需要任何重型依赖。
         run: |
           python -m pip install --upgrade pip
-          pip install flask flask-sqlalchemy pyjwt python-dotenv redis requests pillow psutil
+          pip install flask flask-sqlalchemy pyjwt python-dotenv redis requests pillow psutil pytest
       - name: 语法门禁（编译全部后端源码）
         run: python -m compileall -q back/app back/config.py back/celery_app.py back/manage.py
+      - name: 后端单元与接口测试（SQLite 内存库）
+        # conftest.py 会把主键的 BigInteger 换成 SQLite INTEGER 变体、补齐 char_length，
+        # 并使用 TestingConfig 关闭缓存 / 异步 / 模型预热，因此无需 MySQL / Redis / Ollama。
+        run: python -m pytest back/tests -q
       - name: 音乐 / 配音路径契约（离线）
         run: python docs/_src/test_music_voice_paths.py

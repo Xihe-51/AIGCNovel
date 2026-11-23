@@ -72,33 +72,6 @@ AIGCNovel 是一个面向\*\*中文视觉小说（Galgame）\*\*的一体化创�
 | 生成式 AI | Ollama（本地文本）/ DeepSeek（云端文本）、通义万相 / 本地 Stable Diffusion、火山引擎 TTS / MusicGen  |
 | 上下文    | LangChain 会话记忆 + FAISS 向量库（角色人设检索）                                           |
 
-## 目录结构
-
-```
-AIGCNovel/
-├── back/                          # Flask 后端（约 1.6 万行 Python）
-│   ├── app/
-│   │   ├── ai/                    # 文本/图像/配乐/配音生成、RAG、会话记忆
-│   │   ├── project/               # 项目、场景、剧本、变量、分支、发布…
-│   │   │   └── story_compiler/    # 小说/剧本编译器：parser → report → compiler
-│   │   ├── user/                  # 登录注册、个人中心、素材市场
-│   │   ├── models.py              # 30 余张表的 ORM 模型
-│   │   ├── security.py            # 统一 JWT 鉴权（白名单以外的接口必须带令牌）
-│   │   └── extensions.py          # Redis 缓存层，不可用时自动降级
-│   ├── tests/                     # 后端单测
-│   ├── manage.py                  # 启动入口（127.0.0.1:8088）
-│   └── config.py                  # 统一配置层，全部读 .env
-├── front/                         # Vue 3 + Vite 前端
-│   ├── src/views/                 # 登录 / 首页 / 创作 / 项目 / 播放器 / 市场
-│   ├── src/components/            # 场景编辑器、播放器、各类面板对话框
-│   ├── src/composables/           # 纯逻辑层（大量单测覆盖）
-│   ├── src/utils/playerI18n/      # 四语言文案
-│   ├── player.html                # 静态发布包的独立入口
-│   └── vite.player.config.ts      # 播放器专用构建配置
-├── docs/_src/                     # 端到端脚本、巡检脚本与设计资料
-└── .github/workflows/ci.yml       # CI 门禁
-```
-
 ## 快速开始
 
 ### 环境要求
@@ -268,12 +241,3 @@ npm run build:player   # 播放器静态发布包（dist-player/）
 - **backend**：`python -m compileall` 全量语法门禁 → `test_music_voice_paths.py` 离线路径契约
 
 需要 MySQL / Redis / Ollama / 大模型权重的端到端用例不进入 CI。
-
-## 补充说明
-
-- `back/requirements.txt` 是开发机的完整环境快照，其中少数条目是 `@ file:///C:/...` 形式的 conda 本地构建路径，**换机器直接** **`pip install -r`** **会失败**，请按上面的最小依赖清单安装，或先删掉这些行。
-
-- `huggingface-hub` 必须 `<1.0`，否则 `transformers` 直接 `ImportError`，本地 SD 整体不可用。
-
-- 上传与生成的素材（`back/app/static/*`）、模型权重、`.env` 均被忽略，克隆后是干净的空环境。
-

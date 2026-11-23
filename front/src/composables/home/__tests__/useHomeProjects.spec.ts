@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElMessage } from 'element-plus'
-import { confirmAction } from '@/utils/confirm'
+import { confirmAction, confirmDanger } from '@/utils/confirm'
 import * as projectApi from '@/api/project'
 import type { Project } from '@/api/project'
 import { useHomeProjects } from '@/composables/home/useHomeProjects'
@@ -18,6 +18,9 @@ vi.mock('@/api/project', () => ({
   getProjects: vi.fn(),
   getPublicProjects: vi.fn(),
   deleteProject: vi.fn(),
+  getTrashProjects: vi.fn(),
+  restoreProject: vi.fn(),
+  purgeProject: vi.fn(),
   importProject: vi.fn(),
 }))
 
@@ -37,10 +40,15 @@ const makeProject = (projectId: number, title = `项目${projectId}`): Project =
 
 describe('useHomeProjects', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     vi.mocked(projectApi.getProjects).mockResolvedValue([])
     vi.mocked(projectApi.getPublicProjects).mockResolvedValue([])
     vi.mocked(projectApi.deleteProject).mockResolvedValue(undefined)
+    vi.mocked(projectApi.getTrashProjects).mockResolvedValue([])
+    vi.mocked(projectApi.restoreProject).mockResolvedValue(undefined)
+    vi.mocked(projectApi.purgeProject).mockResolvedValue(undefined)
     vi.mocked(confirmAction).mockResolvedValue(false)
+    vi.mocked(confirmDanger).mockResolvedValue(false)
   })
 
   it('确认删除后从列表中移除该项目', async () => {
@@ -57,7 +65,7 @@ describe('useHomeProjects', () => {
 
     expect(projectApi.deleteProject).toHaveBeenCalledWith(2)
     expect(projects.value.map(p => p.project_id)).toEqual([1])
-    expect(ElMessage.success).toHaveBeenCalledWith('项目已删除')
+    expect(ElMessage.success).toHaveBeenCalledWith('项目已移入回收站')
   })
 
   it('取消确认时不调用删除接口，列表保持不变', async () => {
@@ -93,5 +101,99 @@ describe('useHomeProjects', () => {
     expect(ElMessage.error).toHaveBeenCalledWith('网络异常')
     expect(projectApi.getProjects).toHaveBeenCalledTimes(1)
     expect(projects.value.map(p => p.project_id)).toEqual([1])
+  })
+
+  it('关键词为空时返回全部项目', async () => {
+    vi.mocked(projectApi.getProjects).mockResolvedValue([
+      makeProject(1, '星海旅人'),
+      makeProject(2, '魔法学院'),
+    ])
+
+    const { fetchProjects, filteredProjects } = useHomeProjects()
+    await fetchProjects()
+
+    expect(filteredProjects.value).toHaveLength(2)
+  })
+
+  it('按标题与体裁过滤，且忽略大小写与首尾空格', async () => {
+    const byTitle = makeProject(1, 'Star Ocean')
+    const byGenre = makeProject(2, '无名')
+    byGenre.genre = 'Science Fiction'
+    const other = makeProject(3, '森林小屋')
+
+    vi.mocked(projectApi.getProjects).mockResolvedValue([byTitle, byGenre, other])
+
+    const { fetchProjects, keyword, filteredProjects } = useHomeProjects()
+    await fetchProjects()
+
+    keyword.value = '  STAR  '
+    expect(filteredProjects.value.map(p => p.project_id)).toEqual([1])
+
+    keyword.value = 'science'
+    expect(filteredProjects.value.map(p => p.project_id)).toEqual([2])
+
+    keyword.value = '不存在的作品'
+    expect(filteredProjects.value).toEqual([])
+  })
+
+  it('打开回收站时拉取已删除项目并展示抽屉', async () => {
+    vi.mocked(projectApi.getTrashProjects).mockResolvedValue([makeProject(9, '旧稿')])
+
+    const { trashVisible, trashLoading, trashProjects, openTrash } = useHomeProjects()
+    openTrash()
+
+    expect(trashVisible.value).toBe(true)
+    await flushPromises()
+
+    expect(projectApi.getTrashProjects).toHaveBeenCalledTimes(1)
+    expect(trashProjects.value.map(p => p.project_id)).toEqual([9])
+    expect(trashLoading.value).toBe(false)
+  })
+
+  it('恢复项目后从回收站移除并重新拉取项目列表', async () => {
+    vi.mocked(projectApi.getTrashProjects).mockResolvedValue([makeProject(9)])
+    vi.mocked(projectApi.getProjects).mockResolvedValue([makeProject(9)])
+
+    const { trashProjects, projects, fetchTrash, fetchProjects, restoreFromTrash } =
+      useHomeProjects()
+    await fetchTrash()
+    await fetchProjects()
+
+    await restoreFromTrash(9)
+    await flushPromises()
+
+    expect(projectApi.restoreProject).toHaveBeenCalledWith(9)
+    expect(trashProjects.value).toEqual([])
+    expect(projects.value.map(p => p.project_id)).toEqual([9])
+    expect(ElMessage.success).toHaveBeenCalledWith('项目已恢复')
+  })
+
+  it('彻底删除需二次确认，取消时不调用接口', async () => {
+    vi.mocked(projectApi.getTrashProjects).mockResolvedValue([makeProject(9)])
+    vi.mocked(confirmDanger).mockResolvedValue(false)
+
+    const { trashProjects, fetchTrash, purgeFromTrash } = useHomeProjects()
+    await fetchTrash()
+
+    await purgeFromTrash(9)
+
+    expect(confirmDanger).toHaveBeenCalled()
+    expect(projectApi.purgeProject).not.toHaveBeenCalled()
+    expect(trashProjects.value.map(p => p.project_id)).toEqual([9])
+  })
+
+  it('确认彻底删除后从回收站移除该项目', async () => {
+    vi.mocked(projectApi.getTrashProjects).mockResolvedValue([makeProject(9), makeProject(10)])
+    vi.mocked(confirmDanger).mockResolvedValue(true)
+
+    const { trashProjects, fetchTrash, purgeFromTrash } = useHomeProjects()
+    await fetchTrash()
+
+    await purgeFromTrash(10)
+    await flushPromises()
+
+    expect(projectApi.purgeProject).toHaveBeenCalledWith(10)
+    expect(trashProjects.value.map(p => p.project_id)).toEqual([9])
+    expect(ElMessage.success).toHaveBeenCalledWith('项目已彻底删除')
   })
 })

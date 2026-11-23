@@ -18,7 +18,8 @@ from flask import jsonify, request
 from .. import db
 from ..models import ContentDirective, ProjectVariable, ScriptContent
 from . import project
-from .save_views import _owned_project
+from .save_views import _owned_project, _readable_project
+from .permissions import ROLE_EDITOR
 
 DIRECTIVE_TYPES = {'avatar', 'background', 'music', 'sound', 'wait', 'effect', 'stage'}
 MAX_DIRECTIVES_PER_NODE = 32
@@ -62,7 +63,7 @@ def _owned_content(project_id, content_id):
 @project.route('/directives/<int:project_id>', methods=['GET'])
 def list_directives(project_id):
     """返回项目下所有演出指令，前端按 content_id 自行分组。"""
-    _, err = _owned_project(project_id)
+    _, err = _readable_project(project_id)
     if err:
         return err
 
@@ -77,7 +78,8 @@ def list_directives(project_id):
 
 @project.route('/directives/<int:project_id>/<int:content_id>', methods=['GET'])
 def list_directives_of_node(project_id, content_id):
-    _, err = _owned_project(project_id)
+    """返回某剧情节点的演出指令。"""
+    _, err = _readable_project(project_id)
     if err:
         return err
     _, err = _owned_content(project_id, content_id)
@@ -94,7 +96,7 @@ def list_directives_of_node(project_id, content_id):
 
 @project.route('/directives/<int:project_id>', methods=['POST'])
 def create_directive(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -148,7 +150,7 @@ def create_directive(project_id):
 
 @project.route('/directives/<int:project_id>/<int:directive_id>', methods=['PUT'])
 def update_directive(project_id, directive_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -186,7 +188,7 @@ def update_directive(project_id, directive_id):
 
 @project.route('/directives/<int:project_id>/<int:directive_id>', methods=['DELETE'])
 def delete_directive(project_id, directive_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

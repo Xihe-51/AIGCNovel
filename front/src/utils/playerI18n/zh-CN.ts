@@ -69,6 +69,7 @@ export const ZH_CN: Dict = {
   'save.autoSaved': '自动存档已更新',
   'save.saveFailed': '保存进度失败，请重试',
   'save.cloudSaveFailed': '云端存档失败，已保存到本地',
+  'save.loginRequired': '登录后可使用云端存档',
 
   'settings.title': '阅读设置',
   'settings.textSpeed': '文字速度',

@@ -6,6 +6,7 @@ from .. import db
 from ..models import MusicUnlock, Scene
 from ..security import current_user_id
 from . import project
+from .save_views import _readable_project
 
 
 def _project_music(project_id):
@@ -60,6 +61,9 @@ def unlock_music(project_id):
     uid = current_user_id()
     if not uid:
         return jsonify({'success': False, 'message': '请先登录'}), 401
+    _, err = _readable_project(project_id)
+    if err:
+        return err
 
     data = request.get_json(silent=True) or {}
     url = str(data.get('music_url') or '').strip()

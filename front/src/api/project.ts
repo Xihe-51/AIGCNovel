@@ -10,8 +10,11 @@ export interface Project {
   word_count: number;
   is_public: boolean;
   ui_theme?: string;
+  role?: 'owner' | 'editor' | 'viewer';
+  can_edit?: boolean;
   created_at: string;
   updated_at: string;
+  deleted_at?: string | null;
 }
 
 interface ProjectCreateParams {
@@ -109,7 +112,7 @@ export const publicExportProject = async (projectId: number): Promise<{ success:
 };
 
 /**
- * 删除项目
+ * 删除项目（移入回收站，可在回收站恢复或彻底删除）
  * @param projectId 项目ID
  */
 export const deleteProject = async (projectId: number): Promise<void> => {
@@ -117,6 +120,45 @@ export const deleteProject = async (projectId: number): Promise<void> => {
     await request.delete(`/project/project/${projectId}`);
   } catch (error) {
     console.error('删除项目失败:', error);
+    throw error;
+  }
+};
+
+/**
+ * 获取回收站中的项目（仅作者本人）
+ */
+export const getTrashProjects = async (): Promise<Project[]> => {
+  try {
+    const response = await request.get('/project/trash');
+    return response.data.data;
+  } catch (error) {
+    console.error('获取回收站列表失败:', error);
+    throw error;
+  }
+};
+
+/**
+ * 从回收站恢复项目
+ * @param projectId 项目ID
+ */
+export const restoreProject = async (projectId: number): Promise<void> => {
+  try {
+    await request.post(`/project/project/${projectId}/restore`);
+  } catch (error) {
+    console.error('恢复项目失败:', error);
+    throw error;
+  }
+};
+
+/**
+ * 彻底删除回收站中的项目（不可恢复）
+ * @param projectId 项目ID
+ */
+export const purgeProject = async (projectId: number): Promise<void> => {
+  try {
+    await request.delete(`/project/project/${projectId}/purge`);
+  } catch (error) {
+    console.error('彻底删除项目失败:', error);
     throw error;
   }
 };

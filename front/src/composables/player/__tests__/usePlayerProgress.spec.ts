@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getSave, putSave } from '@/api/save'
-import { usePlayerProgress } from '@/composables/player/usePlayerProgress'
+import { resolveSavePosition, usePlayerProgress } from '@/composables/player/usePlayerProgress'
 
 vi.mock('element-plus', () => ({
   ElMessage: {
@@ -34,6 +34,8 @@ function createProgress() {
     playthrough: ref(3),
     scene: ref<any>({ scene_id: 9, title: '场景一', background_url: 'bg.png' }),
     dialogue: ref<any>({ content_id: 11, content_text: '第一句台词' }),
+    scenes: ref<any[]>([]),
+    allDialogues: ref<Record<string | number, any[]>>({}),
     cover: ref(''),
     initVariableValues: vi.fn(),
     clearLineSnapshots: vi.fn(),
@@ -63,6 +65,8 @@ function createProgress() {
     playthroughKey: () => 'playthrough_7',
     getScene: () => state.scene.value,
     getDialogue: () => state.dialogue.value,
+    getScenes: () => state.scenes.value,
+    getAllDialogues: () => state.allDialogues.value,
     getCoverUrl: () => state.cover.value,
     sceneTitleOf: (scene) => scene?.title || '',
     textOf: (dialogue) => dialogue?.content_text || '',
@@ -83,6 +87,7 @@ describe('usePlayerProgress', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
+    localStorage.setItem('token', 'test-token')
   })
 
   it('保存进度写入本地存储并提示', () => {
@@ -129,6 +134,16 @@ describe('usePlayerProgress', () => {
     }
   })
 
+  it('匿名访客不发起云端存档请求', async () => {
+    localStorage.removeItem('token')
+    const { api } = createProgress()
+
+    await api.saveToSlot(1)
+
+    expect(putSave).not.toHaveBeenCalled()
+    expect(ElMessage.info).toHaveBeenCalledWith('save.loginRequired')
+  })
+
   it('存档摘要包含场景名与台词片段', async () => {
     const { api } = createProgress()
     vi.mocked(putSave).mockResolvedValue({ slot: 1 } as any)
@@ -170,6 +185,93 @@ describe('usePlayerProgress', () => {
       triggeredEndings: ['end_a'],
       variables: { hp: 5 },
     })
+  })
+
+  it('采集存档状态带上当前台词的 content_id', async () => {
+    const { api } = createProgress()
+    vi.mocked(putSave).mockResolvedValue({ slot: 1 } as any)
+
+    await api.saveToSlot(1)
+
+    const [, , saveState] = vi.mocked(putSave).mock.calls[0]
+    expect(saveState).toMatchObject({ scene_id: 9, content_id: 11 })
+  })
+
+  it('本地进度同时记录 scene_id 与 content_id', () => {
+    const { api } = createProgress()
+
+    api.saveProgress(true)
+
+    const stored = JSON.parse(localStorage.getItem('gameProgress_7') || '{}')
+    expect(stored).toMatchObject({ currentSceneId: 9, currentContentId: 11 })
+  })
+
+  it('读档时作者插过场景也能按 content_id 定位同一句', async () => {
+    const { api, state } = createProgress()
+    state.scenes.value = [{ scene_id: 30 }, { scene_id: 9 }, { scene_id: 31 }]
+    state.allDialogues.value = {
+      30: [{ content_id: 30 }, { content_id: 31 }],
+      9: [{ content_id: 10 }, { content_id: 11 }],
+      31: [{ content_id: 40 }],
+    }
+    vi.mocked(getSave).mockResolvedValue({
+      state: {
+        sceneIndex: 0,
+        dialogueIndex: 1,
+        scene_id: 9,
+        content_id: 11,
+        historyDialogues: [],
+        variables: {},
+      },
+    } as any)
+
+    await api.loadFromSlot(1)
+
+    expect(state.sceneIndex.value).toBe(1)
+    expect(state.dialogueIndex.value).toBe(1)
+  })
+
+  it('存档台词被删时退回 scene_id 并夹住下标', async () => {
+    const { api, state } = createProgress()
+    state.scenes.value = [{ scene_id: 30 }, { scene_id: 9 }]
+    state.allDialogues.value = { 30: [{ content_id: 30 }], 9: [{ content_id: 10 }] }
+    vi.mocked(getSave).mockResolvedValue({
+      state: {
+        sceneIndex: 0,
+        dialogueIndex: 5,
+        scene_id: 9,
+        content_id: 999,
+        historyDialogues: [],
+        variables: {},
+      },
+    } as any)
+
+    await api.loadFromSlot(1)
+
+    expect(state.sceneIndex.value).toBe(1)
+    expect(state.dialogueIndex.value).toBe(0)
+  })
+
+  it('本地进度优先按 content_id 恢复位置', () => {
+    const { api, state } = createProgress()
+    state.scenes.value = [{ scene_id: 30 }, { scene_id: 9 }]
+    state.allDialogues.value = {
+      30: [{ content_id: 30 }],
+      9: [{ content_id: 10 }, { content_id: 11 }],
+    }
+    localStorage.setItem('gameProgress_7', JSON.stringify({
+      currentSceneIndex: 0,
+      currentDialogueIndex: 0,
+      currentSceneId: 9,
+      currentContentId: 11,
+      historyDialogues: [],
+      variables: {},
+    }))
+
+    api.loadProgress()
+
+    expect(state.sceneIndex.value).toBe(1)
+    expect(state.dialogueIndex.value).toBe(1)
   })
 
   it('场景无背景图时缩略图回退到作品封面', async () => {
@@ -324,5 +426,31 @@ describe('usePlayerProgress', () => {
     await vi.waitFor(() => expect(ElMessage.info).toHaveBeenCalledWith('toast.exitCancelled'))
     expect(state.stopBackgroundMusic).not.toHaveBeenCalled()
     expect(state.exitToHome).not.toHaveBeenCalled()
+  })
+})
+
+describe('resolveSavePosition', () => {
+  const scenes = [{ scene_id: 30 }, { scene_id: 9 }]
+  const allDialogues = {
+    30: [{ content_id: 30 }, { content_id: 31 }],
+    9: [{ content_id: 10 }, { content_id: 11 }],
+  }
+
+  it('content_id 命中优先于原始下标', () => {
+    expect(resolveSavePosition({
+      contentId: 11, sceneId: 9, sceneIndex: 0, dialogueIndex: 0, scenes, allDialogues,
+    })).toEqual({ sceneIndex: 1, dialogueIndex: 1 })
+  })
+
+  it('content_id 失效时按 scene_id 定位并夹住台词下标', () => {
+    expect(resolveSavePosition({
+      contentId: 999, sceneId: 9, sceneIndex: 0, dialogueIndex: 9, scenes, allDialogues,
+    })).toEqual({ sceneIndex: 1, dialogueIndex: 1 })
+  })
+
+  it('没有任何 ID 的老存档退回原始下标', () => {
+    expect(resolveSavePosition({
+      sceneIndex: 1, dialogueIndex: 0, scenes, allDialogues,
+    })).toEqual({ sceneIndex: 1, dialogueIndex: 0 })
   })
 })

@@ -8,6 +8,7 @@ from sqlalchemy import or_
 from .. import db
 from ..models import BranchPath, Character, Scene, ScriptContent
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
 MAX_TEXT_RESULTS = 60
@@ -141,7 +142,7 @@ def replace_project_text(project_id):
 
     dry_run=true 时只统计命中数量，不写库，供前端二次确认。
     """
-    row, err = _owned_project(project_id)
+    row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 

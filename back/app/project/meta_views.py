@@ -5,6 +5,7 @@ from .. import db
 from ..models import Project, ProjectMeta, ProjectVariable
 from ..security import current_user_id
 from . import project
+from .permissions import resolve_project_role
 
 
 def _clamp(variable, value):
@@ -27,11 +28,12 @@ def _persist_variables(project_id):
 
 
 def _guard_project(project_id):
+    """项目可见性：项目成员（作者或协作者）都可读写自己的玩家变量；公开项目任意登录用户可读。"""
     row = db.session.get(Project, project_id)
-    if not row:
+    if not row or row.deleted_at is not None:
         return None, (jsonify({'success': False, 'message': '项目不存在'}), 404)
     uid = current_user_id()
-    if not bool(row.is_public) and int(row.user_id) != int(uid):
+    if resolve_project_role(row, uid) is None and not bool(row.is_public):
         return None, (jsonify({'success': False, 'message': '项目未公开'}), 403)
     return row, None
 

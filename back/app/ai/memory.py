@@ -19,6 +19,7 @@ langchain 不可用 / Redis 不可用时：无状态模式仍可工作（内存�
 有状态模式退化为进程内字典存储（不跨进程，但功能不报错）。
 """
 import json
+import re
 import threading
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -251,6 +252,22 @@ def make_session_id(project_id, user_id, session_id: Optional[str] = None) -> st
     if session_id:
         return str(session_id)
     return f'p{project_id or 0}_u{user_id or 0}'
+
+
+_SESSION_OWNER_RE = re.compile(r'^p-?\d+_u(\d+)$')
+
+
+def session_owned_by(session_id: str, user_id) -> bool:
+    """判断标准会话标识 ``p<project>_u<user>`` 是否属于该用户。"""
+    m = _SESSION_OWNER_RE.match(str(session_id or ''))
+    return bool(m) and int(m.group(1)) == int(user_id or 0)
+
+
+def scoped_session_id(user_id, session_id: str) -> str:
+    """把非标准会话标识收进用户命名空间，避免跨用户读写同一段记忆（幂等）。"""
+    sid = str(session_id or '')
+    prefix = f'u{int(user_id or 0)}:'
+    return sid if sid.startswith(prefix) else prefix + sid
 
 
 # ==================== 历史消息转换 ====================

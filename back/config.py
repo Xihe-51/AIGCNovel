@@ -58,6 +58,29 @@ class Config:
         f"@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
     )
 
+    # 连接池：本地生图单次可能占住连接十几分钟（见 SD_TIMEOUT），
+    # 默认 pool_size=5 会被几张并发图压满，导致登录等其他请求排队超时。
+    # pre_ping + recycle 兜住 MySQL 空闲 8 小时断连（MySQL server has gone away）。
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        'pool_pre_ping': True,
+        'pool_recycle': 280,
+        'pool_size': _env_int('DB_POOL_SIZE', 10),
+        'max_overflow': _env_int('DB_MAX_OVERFLOW', 20),
+        'pool_timeout': _env_int('DB_POOL_TIMEOUT', 30),
+    }
+
+    # 全局请求体上限：超大上传在进入业务逻辑前就被拒绝，避免直接打爆进程内存。
+    # 具体格式/大小校验仍由各上传视图负责（如用户素材库限制 10MB）。
+    MAX_CONTENT_LENGTH = _env_int('MAX_UPLOAD_MB', 100) * 1024 * 1024
+
+    # 跨域来源：默认放开（本地开发/局域网访问），生产建议收敛为具体域名，逗号分隔
+    CORS_ORIGINS = _env('CORS_ORIGINS', '*')
+
+    # 是否在启动时用 create_all 兜底建缺失表。
+    # 开发/测试保留 True（开箱即用）；生产置 False，表结构一律交给 Alembic 迁移，
+    # 否则 create_all 抢先建表会让 `flask db upgrade` 报「table already exists」。
+    AUTO_CREATE_TABLES = _env_bool('AUTO_CREATE_TABLES', True)
+
     # ---------- Redis 缓存 ----------
     REDIS_URL = _env('REDIS_URL', 'redis://127.0.0.1:6379/0')
     CACHE_ENABLED = _env_bool('CACHE_ENABLED', False)
@@ -136,10 +159,33 @@ class DevelopmentConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
+    # 生产环境的表结构只由 Alembic 迁移维护，不再用 create_all 兜底
+    AUTO_CREATE_TABLES = _env_bool('AUTO_CREATE_TABLES', False)
+
+
+class TestingConfig(Config):
+    """单元测试与 CI 用配置：SQLite + 关闭缓存/异步/预热。
+
+    不依赖 MySQL / Redis / Ollama，`python -m pytest` 可在任意机器直接跑。
+    默认内存库即可支撑单次测试；需要跨连接复用数据时用 TEST_DATABASE_URI 指定文件库。
+    """
+    TESTING = True
+    DEBUG = True
+    SQLALCHEMY_DATABASE_URI = _env('TEST_DATABASE_URI', 'sqlite:///:memory:')
+    # SQLite（尤其内存库）用的是 SingletonThreadPool，不接受 pool_size / max_overflow，
+    # 必须清空连接池参数，否则 create_engine 直接抛 TypeError。
+    SQLALCHEMY_ENGINE_OPTIONS = {}
+    CACHE_ENABLED = False
+    ASYNC_ENABLED = False
+    MEMORY_ENABLED = False
+    RAG_ENABLED = False
+    HEALTH_WARMUP = False
+    SECRET_KEY = _env('TEST_SECRET_KEY', 'test-secret-key')
 
 
 config = {
     'default': DevelopmentConfig,
     'development': DevelopmentConfig,
     'production': ProductionConfig,
+    'testing': TestingConfig,
 }

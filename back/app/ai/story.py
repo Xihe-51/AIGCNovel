@@ -30,7 +30,9 @@ from .services import (
 
 def _scene_context(project_id: int, scene_id: Optional[int]) -> Tuple[str, List[Dict[str, Any]]]:
     """取项目/场景背景，以及该场景已写好的最近若干条剧情，作为即时上下文。"""
-    project = Project.query.get(project_id) if project_id else None
+    project = db.session.get(Project, project_id) if project_id else None
+    if project is not None and project.deleted_at is not None:
+        project = None
     lines: List[str] = []
     recent: List[Dict[str, Any]] = []
 
@@ -38,7 +40,7 @@ def _scene_context(project_id: int, scene_id: Optional[int]) -> Tuple[str, List[
         lines.append(f'作品：《{project.title}》（题材：{project.genre}）')
 
     if scene_id:
-        scene = Scene.query.get(scene_id)
+        scene = db.session.get(Scene, scene_id)
         if scene:
             lines.append(f'当前场景：{scene.title}')
             if scene.description:

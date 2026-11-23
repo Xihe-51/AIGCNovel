@@ -7,6 +7,7 @@ from flask import jsonify, request
 from .. import db
 from ..models import ProjectVersion
 from . import project
+from .permissions import ROLE_EDITOR, ROLE_OWNER
 from .save_views import _owned_project
 from .version_service import (create_version, diff_snapshot, restore_snapshot,
                               version_to_dict)
@@ -41,7 +42,7 @@ def list_project_versions(project_id):
 
 @project.route('/versions/<int:project_id>', methods=['POST'])
 def create_project_version(project_id):
-    row, err = _owned_project(project_id)
+    row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -87,7 +88,7 @@ def diff_project_version(project_id, version_id):
 
 @project.route('/versions/<int:project_id>/<int:version_id>/restore', methods=['POST'])
 def restore_project_version(project_id, version_id):
-    owner, err = _owned_project(project_id)
+    owner, err = _owned_project(project_id, ROLE_OWNER)
     if err:
         return err
     row = _owned_version(project_id, version_id)

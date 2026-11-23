@@ -33,6 +33,8 @@ function createVariables(showNotices = true) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  localStorage.setItem('token', 'test-token')
   listVariables.mockReset()
   listEffects.mockReset()
   getProjectMeta.mockReset()
@@ -98,6 +100,15 @@ describe('usePlayerVariables / 跨周目持久化', () => {
     const { result } = createVariables()
     result.projectVariables.value = [{ name: 'temp', initial_value: 1 }]
     result.variableValues.value = { temp: 3 }
+    result.syncProjectMeta(true)
+    expect(saveProjectMeta).not.toHaveBeenCalled()
+  })
+
+  it('匿名访客不写回云端跨周目变量', () => {
+    localStorage.removeItem('token')
+    const { result } = createVariables()
+    result.projectVariables.value = [{ name: 'keep', persist: true, initial_value: 0 }]
+    result.variableValues.value = { keep: 4 }
     result.syncProjectMeta(true)
     expect(saveProjectMeta).not.toHaveBeenCalled()
   })

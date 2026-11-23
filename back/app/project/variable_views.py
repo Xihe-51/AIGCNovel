@@ -14,6 +14,7 @@ from .. import db
 from ..models import ContentEffect, ProjectVariable, ScriptContent, BranchPath, Character
 from ..security import current_user_id
 from . import project
+from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
 NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,49}$')
@@ -109,7 +110,7 @@ def list_variables(project_id):
 
 @project.route('/variables/<int:project_id>', methods=['POST'])
 def create_variable(project_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -151,7 +152,7 @@ def create_variable(project_id):
 
 @project.route('/variables/<int:project_id>/<int:variable_id>', methods=['PUT'])
 def update_variable(project_id, variable_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -207,7 +208,7 @@ def update_variable(project_id, variable_id):
 
 @project.route('/variables/<int:project_id>/<int:variable_id>', methods=['DELETE'])
 def delete_variable(project_id, variable_id):
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -272,7 +273,7 @@ def get_content_effects(project_id, content_id):
 @project.route('/effects/<int:project_id>/<int:content_id>', methods=['PUT'])
 def replace_content_effects(project_id, content_id):
     """整条替换某节点的数值变化。body: { effects: [{variable_id, delta}] }"""
-    _, err = _owned_project(project_id)
+    _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
