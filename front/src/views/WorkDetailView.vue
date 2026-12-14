@@ -29,8 +29,8 @@
           <h1 class="work-title">{{ project.title }}</h1>
 
           <div class="work-tags">
-            <el-tag :type="genreTagType" size="small">{{ project.genre || '未分类' }}</el-tag>
-            <el-tag v-if="project.template_type" :type="templateTagType" size="small">
+            <el-tag :type="genreTagType || undefined" size="small">{{ project.genre || '未分类' }}</el-tag>
+            <el-tag v-if="project.template_type" :type="templateTagType || undefined" size="small">
               {{ project.template_type }}
             </el-tag>
             <el-tag :type="project.is_public ? 'success' : 'info'" size="small">

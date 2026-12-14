@@ -103,7 +103,7 @@ const thumbSrc = (url: string) => {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #f3d6df;
+  border: 1px solid #f1e2d4;
   border-radius: 10px;
   margin-bottom: 10px;
   background: #fff8fa;
@@ -137,7 +137,7 @@ const thumbSrc = (url: string) => {
   justify-content: center;
   height: 100%;
   font-size: 10px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .save-slot-thumb-title {
@@ -156,7 +156,7 @@ const thumbSrc = (url: string) => {
 
 .save-slot-title {
   font-weight: 600;
-  color: #b3244a;
+  color: #ba674c;
   font-size: 14px;
 }
 

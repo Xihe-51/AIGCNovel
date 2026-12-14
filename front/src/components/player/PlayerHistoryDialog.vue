@@ -122,7 +122,7 @@ const t = (key: string) => playerText(props.language, key)
 .history-chosen {
   margin-top: 4px;
   font-size: 13px;
-  color: #ffd1dc;
+  color: #f8e2d8;
 }
 
 .history-text {

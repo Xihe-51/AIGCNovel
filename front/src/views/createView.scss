@@ -1,3 +1,5 @@
+@use './home/homeVars' as *;
+
 	.cv-guard {
 		height: 100vh;
 		display: flex;
@@ -5,8 +7,8 @@
 		align-items: center;
 		justify-content: center;
 		gap: 12px;
-		background: #fff;
-		color: #a84463;
+		background: $w-paper;
+		color: $w-ink-2;
 		font-size: 13px;
 	}
 
@@ -15,7 +17,9 @@
 		flex-direction: column;
 		height: 100vh;
 		overflow: hidden;
-		background: #fff;
+		background: $w-shell-2;
+		font-family: $w-font;
+		color: $w-ink;
 	}
 
 	/* ---------- 顶栏 ---------- */
@@ -26,8 +30,8 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 0 14px;
-		background: linear-gradient(90deg, #fff6f9 0%, #ffffff 55%);
-		border-bottom: 1px solid #f5dbe4;
+		background: linear-gradient(90deg, $w-accent-soft 0%, $w-shell 55%);
+		border-bottom: 1px solid $w-line-2;
 	}
 
 	.cv-side {
@@ -43,37 +47,47 @@
 	}
 
 	.cv-debug {
-		border: 1px solid #d9d9e3;
-		background: #fff;
-		color: #6b7280;
+		border: 1px solid $w-line;
+		background: $w-shell;
+		color: $w-ink-2;
+		font-family: $w-font;
 		font-size: 12px;
-		padding: 5px 10px;
-		border-radius: 8px;
+		padding: 5px 12px;
+		border-radius: $w-r-s;
 		cursor: pointer;
 		white-space: nowrap;
+		transition: all 0.18s ease;
+	}
+
+	.cv-debug:hover {
+		border-color: var(--mk-accent-a35, rgba(201, 85, 63, 0.35));
+		color: $w-accent-2;
 	}
 
 	.cv-debug.is-active {
-		border-color: #7c6cf0;
-		background: #f2f0ff;
-		color: #5b4bd6;
+		border-color: $w-accent;
+		background: $w-accent-soft;
+		color: $w-accent-2;
 		font-weight: 600;
 	}
 
 	.cv-publish-btn {
-		border: 1px solid #f0c8d6;
-		background: #fff2f6;
-		color: #c81f4a;
+		border: 1px solid $w-line;
+		background: $w-shell-2;
+		color: $w-ink-2;
+		font-family: $w-font;
 		font-size: 12px;
-		padding: 5px 10px;
-		border-radius: 8px;
+		padding: 5px 12px;
+		border-radius: $w-r-s;
 		cursor: pointer;
 		white-space: nowrap;
+		transition: all 0.18s ease;
 	}
 
 	.cv-publish-btn:hover {
-		border-color: #e8467c;
-		background: #fdeef3;
+		border-color: $w-accent;
+		background: $w-accent-soft;
+		color: $w-accent-2;
 	}
 
 	.cv-back,
@@ -81,47 +95,51 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
-		padding: 6px 11px;
-		border-radius: 8px;
+		padding: 6px 14px;
+		border-radius: $w-r-s;
+		font-family: $w-font;
 		font-size: 12px;
 		cursor: pointer;
-		transition: all 0.15s;
+		transition: all 0.18s ease;
 		white-space: nowrap;
 	}
 
 	.cv-back {
-		border: 1px solid #f0cfdc;
-		background: #fff;
-		color: #a84463;
+		border: 1px solid $w-line;
+		background: $w-shell;
+		color: $w-ink-2;
 	}
 
 	.cv-back:hover {
-		background: #fdeef3;
-		border-color: #e8467c;
-		color: #c81f4a;
+		background: $w-accent-soft;
+		border-color: $w-accent;
+		color: $w-accent-2;
 	}
 
 	.cv-play {
-		border: 1px solid #e8467c;
-		background: #e8467c;
+		border: 1px solid $w-accent;
+		background: $w-accent;
 		color: #fff;
+		font-weight: 600;
+		box-shadow: 0 4px 14px var(--mk-accent-a24, rgba(201, 85, 63, 0.24));
 	}
 
 	.cv-play:hover {
-		background: #d33a6c;
-		border-color: #d33a6c;
+		background: $w-accent-2;
+		border-color: $w-accent-2;
+		transform: translateY(-1px);
 	}
 
 	.cv-divider {
 		width: 1px;
 		height: 16px;
-		background: #f0d4df;
+		background: $w-line;
 	}
 
 	.cv-project {
 		font-size: 13px;
-		font-weight: 600;
-		color: #3d2b32;
+		font-weight: 700;
+		color: $w-ink;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -130,11 +148,11 @@
 	.cv-mode-pill {
 		flex-shrink: 0;
 		font-size: 10px;
-		color: #c81f4a;
-		background: #fdeef3;
-		border: 1px solid #f6d6e2;
-		padding: 1px 7px;
-		border-radius: 8px;
+		color: $w-accent-2;
+		background: $w-accent-soft;
+		border: 1px solid $w-line;
+		padding: 1px 8px;
+		border-radius: $w-r-s;
 		line-height: 1.5;
 	}
 
@@ -142,28 +160,35 @@
 	.cv-switch {
 		display: flex;
 		gap: 4px;
-		background: #fdeef3;
+		background: $w-shell-2;
+		border: 1px solid $w-line-2;
 		padding: 3px;
-		border-radius: 9px;
+		border-radius: $w-r-s;
 		flex-shrink: 0;
 	}
 
 	.cv-tab {
 		padding: 5px 18px;
 		border: none;
-		border-radius: 7px;
+		border-radius: $w-r-s;
 		background: transparent;
-		color: #a84463;
+		color: $w-ink-2;
+		font-family: $w-font;
 		font-size: 12px;
+		font-weight: 500;
 		cursor: pointer;
-		transition: all 0.15s;
+		transition: all 0.18s ease;
+	}
+
+	.cv-tab:hover {
+		color: $w-accent-2;
 	}
 
 	.cv-tab.is-active {
-		background: #fff;
-		color: #c81f4a;
+		background: $w-accent;
+		color: #fff;
 		font-weight: 600;
-		box-shadow: 0 1px 3px rgba(200, 31, 74, 0.12);
+		box-shadow: 0 4px 12px var(--mk-accent-a26, rgba(201, 85, 63, 0.26));
 	}
 
 	/* ---------- 三栏 ---------- */
@@ -184,7 +209,7 @@
 		min-width: 0;
 		position: relative;
 		overflow: hidden;
-		background: #fdf2f8;
+		@include mk-paper-bg($w-shell-2);
 	}
 
 	.cv-pane {
@@ -198,7 +223,7 @@
 		align-items: center;
 		justify-content: center;
 		font-size: 13px;
-		color: #b37d8f;
+		color: $w-ink-3;
 	}
 
 	.cv-right {
@@ -207,8 +232,8 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		background: #ffffff;
-		border-left: 1px solid #f2e3e9;
+		background: $w-shell;
+		border-left: 1px solid $w-line-2;
 	}
 
 	/* 剧情图组件自带 520px 最小高度，嵌进中栏时去掉，避免上下溢出 */
@@ -224,14 +249,16 @@
 		z-index: 20;
 		align-items: center;
 		gap: 5px;
-		padding: 9px 14px;
-		border: none;
-		border-radius: 22px;
-		background: #e8467c;
+		padding: 9px 16px;
+		border: 1px solid $w-accent;
+		border-radius: $w-r-s;
+		background: $w-accent;
 		color: #fff;
+		font-family: $w-font;
 		font-size: 13px;
+		font-weight: 600;
 		cursor: pointer;
-		box-shadow: 0 6px 18px rgba(232, 70, 124, 0.35);
+		box-shadow: 0 6px 18px var(--mk-accent-a32, rgba(201, 85, 63, 0.32));
 	}
 
 	.cv-tool-fab:active {
@@ -246,14 +273,15 @@
 		z-index: 20;
 		align-items: center;
 		gap: 5px;
-		padding: 9px 14px;
-		border: 1px solid #f3c3d2;
-		border-radius: 22px;
-		background: #fff;
-		color: #c81f4a;
+		padding: 9px 16px;
+		border: 1px solid $w-line;
+		border-radius: $w-r-s;
+		background: $w-shell;
+		color: $w-accent-2;
+		font-family: $w-font;
 		font-size: 13px;
 		cursor: pointer;
-		box-shadow: 0 6px 18px rgba(232, 70, 124, 0.22);
+		box-shadow: $w-sh-2;
 	}
 
 	.cv-scene-fab:active {

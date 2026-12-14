@@ -73,7 +73,7 @@ const t = (key: string, params?: Record<string, string | number>) =>
   gap: 16px;
   margin-bottom: 12px;
   font-size: 12px;
-  color: #8a7f92;
+  color: #9c9187;
 }
 
 .chapter-list {
@@ -91,15 +91,15 @@ const t = (key: string, params?: Record<string, string | number>) =>
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #f0e3e8;
-  background: #fffafc;
+  background: #faf6f0;
   cursor: pointer;
   text-align: left;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .chapter-item:hover:not(.is-locked) {
-  border-color: #e8467c;
-  background: #fff3f7;
+  border-color: #e8815f;
+  background: #fdf2ef;
 }
 
 .chapter-item.is-locked {
@@ -115,35 +115,35 @@ const t = (key: string, params?: Record<string, string | number>) =>
   height: 22px;
   border-radius: 50%;
   background: #ffe3ec;
-  color: #e8467c;
+  color: #e8815f;
   font-size: 12px;
 }
 
 .chapter-title {
   flex: 1;
   font-size: 14px;
-  color: #5b4b55;
+  color: #6d635b;
 }
 
 .chapter-progress {
   font-size: 12px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .chapter-action {
   font-size: 12px;
-  color: #e8467c;
+  color: #e8815f;
 }
 
 .chapter-item.is-locked .chapter-action {
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .chapter-section-title {
   margin: 16px 0 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #5b4b55;
+  color: #6d635b;
 }
 
 .route-endings {
@@ -162,18 +162,18 @@ const t = (key: string, params?: Record<string, string | number>) =>
   border-radius: 8px;
   background: #faf7f9;
   font-size: 13px;
-  color: #8a7f92;
+  color: #9c9187;
 }
 
 .route-ending.is-unlocked {
-  background: #fff3f7;
-  color: #5b4b55;
+  background: #fdf2ef;
+  color: #6d635b;
 }
 
 .chapter-empty {
   padding: 16px;
   text-align: center;
   font-size: 12px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 </style>

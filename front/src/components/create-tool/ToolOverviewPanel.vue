@@ -33,7 +33,7 @@
 			<el-progress
 				:percentage="overview.completion_percent || 0"
 				:stroke-width="8"
-				color="#e8467c"
+				color="#c9553f"
 			/>
 		</div>
 
@@ -53,7 +53,7 @@
 						:percentage="ch.completion_percent || 0"
 						:stroke-width="5"
 						:show-text="false"
-						color="#e8467c"
+						color="#c9553f"
 					/>
 					<span>{{ ch.completion_percent }}% · 目标 {{ ch.target_words }} 字 · 约 {{ ch.reading_minutes }} 分钟</span>
 				</div>

@@ -98,7 +98,7 @@ const submit = () => {
 /* 批量导入剧本 */
 .import-hint {
   font-size: 12px;
-  color: #8a6a76;
+  color: var(--mk-ink-2, #5d6a7b);
   line-height: 1.7;
   margin-bottom: 10px;
 }
@@ -106,10 +106,10 @@ const submit = () => {
 .import-example {
   margin-top: 4px;
   padding: 4px 8px;
-  background: #fdf3f7;
-  border: 1px dashed #f0cfdc;
+  background: var(--mk-accent-7, #fbeeeb);
+  border: 1px dashed var(--mk-border-2, #e6e2d8);
   border-radius: 6px;
-  color: #a84463;
+  color: var(--mk-accent-2, #b3462f);
   font-family: Consolas, Monaco, monospace;
   font-size: 12px;
 }
@@ -120,11 +120,11 @@ const submit = () => {
   gap: 14px;
   margin-top: 10px;
   font-size: 12px;
-  color: #8a6a76;
+  color: var(--mk-ink-2, #5d6a7b);
 }
 
 .import-mode-label {
-  color: #a84463;
+  color: var(--mk-accent-2, #b3462f);
 }
 
 .import-radio {
@@ -135,6 +135,6 @@ const submit = () => {
 }
 
 .import-radio input {
-  accent-color: #e8467c;
+  accent-color: var(--mk-accent, #c9553f);
 }
 </style>

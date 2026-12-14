@@ -14,9 +14,9 @@
 .ai-question-section h4,
 .ai-answer-section h4 {
   margin: 0 0 12px 0;
-  color: #c81f4a;
+  color: var(--mk-accent-2, #b3462f);
   font-size: 15px;
-  border-left: 4px solid #ff7b9c;
+  border-left: 4px solid var(--mk-accent-4, #e5a193);
   padding-left: 10px;
   font-weight: 600;
 }
@@ -31,27 +31,27 @@
 
 .ai-refs-label {
   font-size: 13px;
-  color: #64748b;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 .ai-ref-tag {
-  --el-tag-bg-color: #fff1f5;
-  --el-tag-border-color: #ffc7d8;
-  --el-tag-text-color: #c81f4a;
+  --el-tag-bg-color: var(--mk-c-fff1f5, #fff1f5);
+  --el-tag-border-color: var(--mk-c-ffc7d8, #ffc7d8);
+  --el-tag-text-color: var(--mk-accent-2, #b3462f);
 }
 
 .answer-box {
-  background: linear-gradient(135deg, #f0fdf4 0%, #f0fbf7 100%);
+  background: linear-gradient(135deg, var(--mk-sage-soft, #e7efe4) 0%, var(--mk-sage-soft, #e7efe4) 100%);
   padding: 20px;
   border-radius: 12px;
-  border: 1px solid #d1fae5;
+  border: 1px solid var(--mk-sage-soft-2, #cfe3d4);
   margin-bottom: 16px;
   min-height: 100px;
 }
 
 .answer-box p {
   margin: 0;
-  color: #1e293b;
+  color: var(--mk-c-1e293b, #1e293b);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -68,7 +68,7 @@
   align-items: center;
   justify-content: center;
   padding: 36px;
-  color: #947a83;
+  color: var(--mk-c-947a83, #947a83);
 }
 
 .ai-loading p {

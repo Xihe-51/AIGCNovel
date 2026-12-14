@@ -32,7 +32,20 @@
         <el-icon class="header-icon"><MagicStick /></el-icon>
         {{ isPublicMode ? '公开项目' : '我的创作项目' }}
       </h1> -->
-      <div class="header-actions">
+      <!-- 列表搜索 -->
+      <div class="project-toolbar" v-if="projects.length > 0 || keyword">
+        <el-input
+          v-model="keyword"
+          class="project-search"
+          placeholder="搜索作品名称或体裁"
+          clearable
+          :prefix-icon="Search"
+        />
+        <span class="search-count" v-if="keyword.trim()">
+          找到 {{ filteredProjects.length }} 个作品
+        </span>
+      </div>
+      <div class="header-actions" v-if="!isGuest">
         <!-- 切换滑块：匿名访客只有公开项目可看，不提供切换 -->
         <el-switch
           v-if="!isGuest"
@@ -82,23 +95,14 @@
       </div>
   
     </div>
-    <!-- 列表搜索 -->
-    <div class="project-toolbar" v-if="projects.length > 0 || keyword">
-      <el-input
-        v-model="keyword"
-        class="project-search"
-        placeholder="搜索作品名称或体裁"
-        clearable
-        :prefix-icon="Search"
-      />
-      <span class="search-count" v-if="keyword.trim()">
-        找到 {{ filteredProjects.length }} 个作品
-      </span>
-    </div>
 
     <!-- 项目列表 -->
      
-    <div class="project-list" v-if="filteredProjects.length > 0">
+    <div
+      class="project-list"
+      :class="{ 'is-sparse': filteredProjects.length === 1 }"
+      v-if="filteredProjects.length > 0"
+    >
   
       <el-card 
         v-for="project in filteredProjects" 
@@ -107,7 +111,8 @@
         shadow="hover"
         @click="goToProjectDetail(project.project_id)"
       >
-        <div class="card-cover" :style="coverStyle(project)">
+        <div class="card-cover" :style="project.cover_url ? coverStyle(project) : undefined">
+          <span v-if="!project.cover_url" class="cover-initial">{{ project.title.charAt(0) }}</span>
           <!-- 项目公开状态标识 -->
           <div class="public-status-badge" v-if="!isPublicMode">
             <el-tag :type="project.is_public ? 'success' : 'info'" size="small">
@@ -163,21 +168,27 @@
           </div>
         </div>
         <div class="card-content">
-          <h3>{{ project.title }}</h3>
-          <div class="card-meta">
-            <el-tag :type="getGenreTagType(project.genre)" size="small">
-              {{ project.genre }}
-            </el-tag>
+          <div class="card-title-row">
+            <h3>{{ project.title }}</h3>
+            <el-tag size="small" class="genre-chip">{{ project.genre }}</el-tag>
           </div>
+          <p class="card-desc">
+            <el-icon><Clock /></el-icon>
+            更新于 {{ formatDate(project.updated_at) }}
+          </p>
           <div class="card-footer">
             <span class="word-count">
               <el-icon><Document /></el-icon>
               {{ project.word_count }}字
             </span>
-            <span class="update-time">
-              <el-icon><Clock /></el-icon>
-              {{ formatDate(project.updated_at) }}
-            </span>
+            <el-button
+              class="open-btn"
+              size="small"
+              round
+              @click.stop="goToProjectDetail(project.project_id)"
+            >
+              打开
+            </el-button>
           </div>
         </div>
       </el-card>
@@ -192,13 +203,13 @@
       <template #image>
         <div class="empty-svg">
           <svg viewBox="0 0 200 120" xmlns="http://www.w3.org/2000/svg">
-            <rect x="20" y="40" width="160" height="80" rx="5" fill="#f8e1e7" />
-            <rect x="30" y="50" width="140" height="60" rx="3" fill="white" />
-            <circle cx="60" cy="80" r="8" fill="#ff9a9e" />
-            <rect x="80" y="75" width="80" height="10" rx="5" fill="#fad0c4" />
-            <circle cx="60" cy="110" r="8" fill="#ff9a9e" />
-            <rect x="80" y="105" width="60" height="10" rx="5" fill="#fad0c4" />
-            <path d="M20,40 Q30,20 50,30 L60,20 Q70,10 80,20 L90,10 Q100,0 110,10 L120,0 Q130,-10 140,0 L150,10 Q160,20 170,10 L180,20 Q190,30 180,40 Z" fill="#ff9a9e" />
+            <rect x="20" y="40" width="160" height="80" rx="5" fill="#f5f2ea" />
+            <rect x="30" y="50" width="140" height="60" rx="3" fill="#fffdf8" />
+            <circle cx="60" cy="80" r="8" fill="#c9553f" />
+            <rect x="80" y="75" width="80" height="10" rx="5" fill="#f3d9c2" />
+            <circle cx="60" cy="110" r="8" fill="#c9553f" />
+            <rect x="80" y="105" width="60" height="10" rx="5" fill="#f3d9c2" />
+            <path d="M20,40 Q30,20 50,30 L60,20 Q70,10 80,20 L90,10 Q100,0 110,10 L120,0 Q130,-10 140,0 L150,10 Q160,20 170,10 L180,20 Q190,30 180,40 Z" fill="#f2c4a8" />
           </svg>
         </div>
       </template>
@@ -293,7 +304,7 @@
 
     <!-- 多形态导出：选择结局/路线 -->
     <el-dialog v-model="exportDialogVisible" title="导出多形态作品" width="460px" append-to-body>
-      <div style="font-size:12px;color:#8b6b78;line-height:1.7;margin-bottom:10px">
+      <div style="font-size:12px;color:#5d6a7b;line-height:1.7;margin-bottom:10px">
         {{ exportFormat === 'novel'
           ? '按选定路线展开成线性小说。'
           : exportFormat === 'audio'
@@ -387,7 +398,7 @@ import {
 } from '@element-plus/icons-vue'
 import type { Project } from '@/api/project'
 import { BASE_URL } from '@/utils/request'
-import { buildCoverStyle, formatHomeDate as formatDate, getGenreTagType } from '@/utils/homeStats'
+import { buildCoverStyle, formatHomeDate as formatDate } from '@/utils/homeStats'
 import { useHomeBackground } from '@/composables/home/useHomeBackground'
 import { useHomeCharts } from '@/composables/home/useHomeCharts'
 import { useHomeProjects } from '@/composables/home/useHomeProjects'

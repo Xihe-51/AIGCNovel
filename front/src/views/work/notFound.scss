@@ -11,20 +11,30 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, $bg-primary 0%, $bg-secondary 100%);
+  font-family: $w-font;
+  color: $w-ink;
+  @include mk-paper-bg;
+  background-attachment: fixed;
 }
 
 .not-found-box {
+  width: 100%;
+  max-width: 460px;
+  padding: 48px 36px 40px;
   text-align: center;
-  color: rgba(255, 255, 255, 0.88);
+  background: $w-shell;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-xl;
+  box-shadow: $w-sh-2;
 }
 
 .code {
+  font-family: $w-serif;
   font-size: 96px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   letter-spacing: 4px;
-  background: linear-gradient(90deg, $pink 0%, $purple 100%);
+  background: linear-gradient(90deg, $w-accent 0%, $w-gold 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -32,14 +42,18 @@
 
 .title {
   margin: 16px 0 8px;
-  font-size: 24px;
-  color: #fff;
+  font-family: $w-serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: $w-ink;
 }
 
 .desc {
   margin: 0 0 28px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.55);
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: $w-ink-3;
 }
 
 .actions {
@@ -48,10 +62,34 @@
   gap: 12px;
   justify-content: center;
 
+  :deep(.el-button) {
+    border-radius: $w-r-s;
+    margin: 0;
+  }
+
   .home-btn {
-    background: linear-gradient(90deg, $pink 0%, $purple 100%);
+    background: $w-accent;
     border: none;
-    color: #2b2b40;
+    color: #fff;
     font-weight: 600;
+    box-shadow: 0 6px 18px var(--mk-accent-a26, rgba(201, 85, 63, 0.26));
+
+    &:hover,
+    &:focus {
+      background: $w-accent-2;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .not-found-box {
+    padding: 40px 22px 32px;
+    border-radius: $w-r-l;
+  }
+
+  .code {
+    font-size: 72px;
   }
 }

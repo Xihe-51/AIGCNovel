@@ -32,7 +32,7 @@
 }
 
 .debug-pos {
-  color: #cbd5e1;
+  color: #ece2d6;
   font-size: 11px;
   margin-bottom: 8px;
 }
@@ -79,7 +79,7 @@
 }
 
 .debug-var-key {
-  color: #94a3b8;
+  color: #9c9187;
   font-size: 10px;
 }
 
@@ -94,7 +94,7 @@
 }
 
 .debug-empty {
-  color: #94a3b8;
+  color: #9c9187;
   font-size: 11px;
 }
 
@@ -115,7 +115,7 @@
 .debug-mini-btn {
   border: none;
   background: rgba(255, 255, 255, 0.14);
-  color: #e2e8f0;
+  color: #ece2d6;
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 6px;
@@ -123,7 +123,7 @@
 }
 
 .debug-mini-btn.is-on {
-  background: #22c55e;
+  background: #5c8a68;
   color: #052e16;
 }
 
@@ -174,17 +174,17 @@
   gap: 6px;
   align-items: baseline;
   font-size: 11px;
-  color: #cbd5e1;
+  color: #ece2d6;
 }
 
-.debug-history-time { color: #64748b; }
+.debug-history-time { color: #9c9187; }
 .debug-history-text {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.debug-history-reason { color: #93c5fd; }
+.debug-history-reason { color: #9dc0e0; }
 
 .debug-snapshots {
   display: flex;
@@ -197,7 +197,7 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #cbd5e1;
+  color: #ece2d6;
 }
 
 .debug-snapshot-title {
@@ -224,7 +224,7 @@
 .debug-coverage-reset {
   border: none;
   background: transparent;
-  color: #93c5fd;
+  color: #9dc0e0;
   font-size: 11px;
   cursor: pointer;
 }
@@ -232,7 +232,7 @@
 .debug-coverage-row {
   display: flex;
   justify-content: space-between;
-  color: #cbd5e1;
+  color: #ece2d6;
   font-size: 11px;
   margin: 4px 0 3px;
 }
@@ -252,11 +252,11 @@
 }
 
 .debug-bar-fill.nodes {
-  background: linear-gradient(90deg, #e8467c, #ff9db5);
+  background: linear-gradient(90deg, #e8815f, #f3b09a);
 }
 
 .debug-bar-fill.edges {
-  background: linear-gradient(90deg, #5b8def, #93c5fd);
+  background: linear-gradient(90deg, #7d9cbb, #9dc0e0);
 }
 
 .debug-uncovered {
@@ -264,7 +264,7 @@
 }
 
 .debug-uncovered-title {
-  color: #cbd5e1;
+  color: #ece2d6;
   font-size: 11px;
   margin-bottom: 5px;
 }
@@ -294,7 +294,7 @@
 }
 
 .debug-uncovered-scene {
-  color: #94a3b8;
+  color: #9c9187;
   font-size: 10px;
   flex-shrink: 0;
   max-width: 64px;
@@ -304,7 +304,7 @@
 }
 
 .debug-uncovered-text {
-  color: #e2e8f0;
+  color: #ece2d6;
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;

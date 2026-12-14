@@ -192,7 +192,7 @@
 			</div>
 
 			<div v-if="error" class="error-message">
-				<el-icon color="#F56C6C" size="24"><WarningFilled /></el-icon>
+				<el-icon color="#d9584f" size="24"><WarningFilled /></el-icon>
 				<p>错误: {{ error }}</p>
 			</div>
 

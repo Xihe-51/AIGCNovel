@@ -40,7 +40,7 @@
 				<div v-else-if="flowNodes.length === 0" class="canvas-status">
 					<el-icon :size="32"><WarningFilled /></el-icon>
 					<p>当前项目暂无场景</p>
-					<p style="font-size: 12px; color: #999; margin-top: 8px;">请先在“场景编辑”中创建场景，再打开此预览</p>
+					<p style="font-size: 12px; color: #94a0ae; margin-top: 8px;">请先在“场景编辑”中创建场景，再打开此预览</p>
 				</div>
 
 				<!-- 画布内容 -->
@@ -58,7 +58,7 @@
 							<line
 								:x1="edge.x1" :y1="edge.y1"
 								:x2="edge.x2" :y2="edge.y2"
-								:stroke="edge.kind === 'branch' ? '#ff8fab' : '#cbd5e1'"
+								:stroke="edge.kind === 'branch' ? '#c9553f' : '#d8d2c4'"
 								:stroke-width="edge.kind === 'branch' ? 2.5 : 1.5"
 								:stroke-dasharray="edge.kind === 'branch' ? '' : '6 4'"
 								:marker-end="edge.kind === 'branch' ? 'url(#arrowhead)' : 'url(#arrowhead-seq)'"
@@ -71,15 +71,15 @@
 								:y="(edge.y1 + edge.y2) / 2 - 4"
 								text-anchor="middle"
 								font-size="11"
-								fill="#c81f4a"
+								fill="#b3462f"
 							>{{ edge.choice.length > 12 ? edge.choice.slice(0, 12) + '…' : edge.choice }}</text>
 						</g>
 						<defs>
 							<marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-								<polygon points="0 0, 8 3, 0 6" fill="#ff8fab"/>
+								<polygon points="0 0, 8 3, 0 6" fill="#e5a193"/>
 							</marker>
 							<marker id="arrowhead-seq" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-								<polygon points="0 0, 8 3, 0 6" fill="#cbd5e1"/>
+								<polygon points="0 0, 8 3, 0 6" fill="#d8d2c4"/>
 							</marker>
 						</defs>
 					</svg>

@@ -5,12 +5,23 @@ import request from '@/utils/request';
  * 注意：根据实际后端返回字段修改此接口
  */
 export interface Resource {
-  id?: number;          // 资源ID
-  name?: string;        // 资源名称
-  type?: string;        // 资源类型
-  price?: number;       // 资源价格
-  description?: string; // 资源描述
-  [key: string]: any;   // 扩展字段
+  id?: number;            // 资源ID
+  resource_id?: number;   // 资源ID（后端字段）
+  name?: string;          // 资源名称
+  title?: string;         // 资源标题（后端字段）
+  type?: string;          // 资源类型
+  resource_type?: string; // 资源类型（后端字段）
+  price?: number;         // 资源价格
+  description?: string;   // 资源描述
+  file_url?: string;      // 素材文件相对路径
+  uploader_id?: number;   // 上传者用户ID
+  username?: string;      // 上传者用户名
+  avatar_url?: string;    // 上传者头像相对路径（需拼 BASE_URL）
+  license_type?: string;  // 授权类型
+  download_count?: number;   // 下载次数
+  reference_count?: number;  // 被引用次数
+  created_at?: string;    // 创建时间
+  [key: string]: any;     // 扩展字段
 }
 
 /**

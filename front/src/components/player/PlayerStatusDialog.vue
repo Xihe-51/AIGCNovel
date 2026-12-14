@@ -98,7 +98,7 @@ const affinityPercent = (v: any) => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 4px;
-  border-bottom: 1px dashed #f3d6df;
+  border-bottom: 1px dashed #f1e2d4;
 }
 
 .status-label {
@@ -107,7 +107,7 @@ const affinityPercent = (v: any) => {
 }
 
 .status-value {
-  color: #c81f4a;
+  color: #d96a45;
   font-weight: 600;
   font-size: 16px;
 }
@@ -124,13 +124,13 @@ const affinityPercent = (v: any) => {
   padding: 4px 2px;
   font-size: 12px;
   font-weight: 600;
-  color: #b07d8d;
+  color: #9c9187;
   letter-spacing: 0.5px;
 }
 
 .affinity-item {
   padding: 8px 4px 10px;
-  border-bottom: 1px dashed #f3d6df;
+  border-bottom: 1px dashed #f1e2d4;
 }
 
 .affinity-head {
@@ -141,13 +141,13 @@ const affinityPercent = (v: any) => {
 }
 
 .affinity-name {
-  color: #3d2b32;
+  color: #3b332e;
   font-size: 14px;
   font-weight: 600;
 }
 
 .affinity-num {
-  color: #c81f4a;
+  color: #d96a45;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -156,7 +156,7 @@ const affinityPercent = (v: any) => {
   margin-top: 6px;
   height: 8px;
   border-radius: 4px;
-  background: #fbe7ee;
+  background: #fdf2ef;
   overflow: hidden;
 }
 
@@ -164,14 +164,14 @@ const affinityPercent = (v: any) => {
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #ff9fba 0%, #e8467c 100%);
+  background: linear-gradient(90deg, #f3b09a 0%, #e8815f 100%);
   transition: width 0.3s ease;
 }
 
 .affinity-label {
   margin-top: 4px;
   font-size: 11px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .persist-badge {

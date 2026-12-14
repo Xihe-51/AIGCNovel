@@ -17,7 +17,7 @@
 	.al-title {
 		font-size: 12px;
 		font-weight: 600;
-		color: #c81f4a;
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	.al-stats {
@@ -27,20 +27,20 @@
 		font-size: 10px;
 	}
 
-	.al-ok { color: #1f9d76; }
-	.al-missing { color: #d9534f; }
+	.al-ok { color: var(--mk-sage, #6f9577); }
+	.al-missing { color: var(--mk-danger, #d9584f); }
 
 	.al-refresh {
-		border: 1px solid #f0cfdc;
-		background: #fff;
-		color: #a84463;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 11px;
 		padding: 2px 7px;
 		border-radius: 6px;
 		cursor: pointer;
 	}
 
-	.al-refresh:hover { background: #fdeef3; }
+	.al-refresh:hover { background: var(--mk-accent-7, #fbeeeb); }
 
 	.al-search {
 		margin-bottom: 8px;
@@ -54,9 +54,9 @@
 	}
 
 	.al-cat {
-		border: 1px solid #f2dce5;
-		background: #fff;
-		color: #a6828f;
+		border: 1px solid var(--mk-c-f2dce5, #f2dce5);
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-c-7a6a5e, #7a6a5e);
 		font-size: 11px;
 		padding: 3px 7px;
 		border-radius: 6px;
@@ -64,14 +64,14 @@
 	}
 
 	.al-cat.is-active {
-		background: #fdeef3;
-		border-color: #e8467c;
-		color: #c81f4a;
+		background: var(--mk-accent-7, #fbeeeb);
+		border-color: var(--mk-accent, #c9553f);
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	.al-cat-count {
 		margin-left: 3px;
-		color: #c98aa0;
+		color: var(--mk-ink-3, #94a0ae);
 		font-size: 9px;
 	}
 
@@ -79,7 +79,7 @@
 		padding: 20px 8px;
 		text-align: center;
 		font-size: 12px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.al-list {
@@ -95,9 +95,9 @@
 		align-items: center;
 		gap: 8px;
 		padding: 7px;
-		border: 1px solid #f5e4ea;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 9px;
-		background: #fff;
+		background: var(--mk-white-surface, #fff);
 	}
 
 	.al-thumb {
@@ -105,7 +105,7 @@
 		height: 40px;
 		flex-shrink: 0;
 		border-radius: 6px;
-		background: #f7edf1;
+		background: var(--mk-border-4, #f5f2ea);
 		overflow: hidden;
 		display: flex;
 		align-items: center;
@@ -121,7 +121,7 @@
 
 	.al-thumb-text {
 		font-size: 10px;
-		color: #c98aa0;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.al-thumb.is-clickable {
@@ -133,7 +133,7 @@
 		width: 100%;
 		max-height: 70vh;
 		object-fit: contain;
-		background: #faf5f7;
+		background: var(--mk-c-faf5f7, #faf5f7);
 		border-radius: 8px;
 	}
 
@@ -144,7 +144,7 @@
 
 	.al-where {
 		font-size: 12px;
-		color: #3d2b32;
+		color: var(--mk-ink, #2c3542);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -152,7 +152,7 @@
 
 	.al-url {
 		font-size: 10px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 		font-family: Consolas, Monaco, monospace;
 		white-space: nowrap;
 		overflow: hidden;
@@ -170,33 +170,33 @@
 		font-size: 9px;
 		padding: 0 5px;
 		border-radius: 5px;
-		background: #eafaf3;
-		color: #1f9d76;
-		border: 1px solid #c6f0e0;
+		background: var(--mk-c-eafaf3, #eafaf3);
+		color: var(--mk-sage, #6f9577);
+		border: 1px solid var(--mk-c-c6f0e0, #c6f0e0);
 	}
 
 	.al-status.missing {
-		background: #fdeaea;
-		color: #d9534f;
-		border-color: #f5c6c6;
+		background: var(--mk-c-fdeaea, #fdeaea);
+		color: var(--mk-danger, #d9584f);
+		border-color: var(--mk-c-f5c6c6, #f5c6c6);
 	}
 
 	.al-status.external {
-		background: #f7edf1;
-		color: #a6828f;
-		border-color: #ead6de;
+		background: var(--mk-border-4, #f5f2ea);
+		color: var(--mk-c-7a6a5e, #7a6a5e);
+		border-color: var(--mk-c-ead6de, #ead6de);
 	}
 
 	.al-kind {
 		font-size: 9px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.al-usage {
 		font-size: 9px;
-		color: #1f9d76;
-		background: #eefaf4;
-		border: 1px solid #cdeeda;
+		color: var(--mk-sage, #6f9577);
+		background: var(--mk-sage-soft, #e7efe4);
+		border: 1px solid var(--mk-sage-soft-2, #cfe3d4);
 		border-radius: 5px;
 		padding: 0 4px;
 	}
@@ -209,26 +209,26 @@
 	}
 
 	.al-act {
-		border: 1px solid #f0cfdc;
-		background: #fff;
-		color: #a84463;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 10px;
 		padding: 2px 6px;
 		border-radius: 5px;
 		cursor: pointer;
 	}
 
-	.al-act:hover { background: #fdeef3; }
+	.al-act:hover { background: var(--mk-accent-7, #fbeeeb); }
 
 	.al-act.is-primary {
-		border-color: #e8467c;
-		color: #c81f4a;
+		border-color: var(--mk-accent, #c9553f);
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	/* AI 历史导入弹窗 */
 	.ai-dialog-hint {
 		font-size: 12px;
-		color: #8a6a76;
+		color: var(--mk-ink-2, #5d6a7b);
 		margin-bottom: 10px;
 	}
 
@@ -245,9 +245,9 @@
 		flex-direction: column;
 		align-items: stretch;
 		gap: 4px;
-		border: 1px solid #f2dde5;
+		border: 1px solid var(--mk-c-f2dde5, #f2dde5);
 		border-radius: 8px;
-		background: #fff;
+		background: var(--mk-white-surface, #fff);
 		padding: 6px;
 		cursor: pointer;
 		text-align: left;
@@ -263,7 +263,7 @@
 		height: 90px;
 		object-fit: cover;
 		border-radius: 5px;
-		background: #fdf1f5;
+		background: var(--mk-shell, #fffdf8);
 	}
 
 	.ai-card-icon {
@@ -271,15 +271,15 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background: #fdf1f5;
-		color: #b07a8c;
+		background: var(--mk-shell, #fffdf8);
+		color: var(--mk-ink-3, #94a0ae);
 		border-radius: 5px;
 		font-size: 12px;
 	}
 
 	.ai-card-prompt {
 		font-size: 10px;
-		color: #64748b;
+		color: var(--mk-ink-3, #94a0ae);
 		line-height: 1.35;
 		max-height: 28px;
 		overflow: hidden;
@@ -287,5 +287,5 @@
 
 	.ai-card-status {
 		font-size: 10px;
-		color: #c81f4a;
+		color: var(--mk-accent-2, #b3462f);
 	}

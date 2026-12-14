@@ -14,21 +14,21 @@
 	.sv-title {
 		font-size: 13px;
 		font-weight: 600;
-		color: var(--el-text-color-primary, #303133);
+		color: var(--el-text-color-primary, var(--mk-ink, #2c3542));
 	}
 
 	.sv-sub {
 		margin-top: 2px;
 		font-size: 11px;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}
 
 	.sv-refresh {
 		padding: 4px 10px;
 		font-size: 12px;
-		color: var(--el-color-primary, #409eff);
+		color: var(--el-color-primary, var(--mk-c-409eff, #409eff));
 		background: transparent;
-		border: 1px solid var(--el-color-primary-light-7, #a0cfff);
+		border: 1px solid var(--el-color-primary-light-7, var(--mk-c-a0cfff, #a0cfff));
 		border-radius: 6px;
 		cursor: pointer;
 	}
@@ -46,12 +46,12 @@
 	.sv-state {
 		padding: 10px;
 		font-size: 12px;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 		text-align: center;
 	}
 
 	.sv-error {
-		color: var(--el-color-danger, #f56c6c);
+		color: var(--el-color-danger, var(--mk-danger, #d9584f));
 	}
 
 	.sv-list {
@@ -66,8 +66,8 @@
 
 	.sv-item {
 		padding: 8px 10px;
-		background: var(--el-fill-color-blank, #fff);
-		border: 1px solid var(--el-border-color-lighter, #ebeef5);
+		background: var(--el-fill-color-blank, var(--mk-white-surface, #fff));
+		border: 1px solid var(--el-border-color-lighter, var(--mk-c-ebeef5, #ebeef5));
 		border-radius: 8px;
 	}
 
@@ -81,7 +81,7 @@
 	.sv-user {
 		font-size: 12px;
 		font-weight: 600;
-		color: var(--el-text-color-primary, #303133);
+		color: var(--el-text-color-primary, var(--mk-ink, #2c3542));
 		max-width: 110px;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -90,39 +90,39 @@
 
 	.sv-slot {
 		padding: 1px 6px;
-		border-radius: 999px;
-		color: var(--el-color-primary, #409eff);
-		background: var(--el-color-primary-light-9, #ecf5ff);
+		border-radius: 4px;
+		color: var(--el-color-primary, var(--mk-c-409eff, #409eff));
+		background: var(--el-color-primary-light-9, var(--mk-c-ecf5ff, #ecf5ff));
 		white-space: nowrap;
 	}
 
 	.sv-slot.is-auto {
-		color: var(--el-color-warning-dark-2, #b88230);
-		background: var(--el-color-warning-light-9, #fdf6ec);
+		color: var(--el-color-warning-dark-2, var(--mk-gold-2, #b88230));
+		background: var(--el-color-warning-light-9, var(--mk-c-fdf6ec, #fdf6ec));
 	}
 
 	.sv-time {
 		margin-left: auto;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 		white-space: nowrap;
 	}
 
 	.sv-item-scene {
 		margin-top: 4px;
 		font-size: 12px;
-		color: var(--el-text-color-primary, #303133);
+		color: var(--el-text-color-primary, var(--mk-ink, #2c3542));
 	}
 
 	.sv-scene-order {
 		margin-left: 6px;
 		font-size: 11px;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}
 
 	.sv-item-text {
 		margin-top: 3px;
 		font-size: 11px;
-		color: var(--el-text-color-regular, #606266);
+		color: var(--el-text-color-regular, var(--mk-ink-2, #5d6a7b));
 		overflow: hidden;
 		text-overflow: ellipsis;
 		display: -webkit-box;
@@ -135,7 +135,7 @@
 		gap: 10px;
 		margin-top: 5px;
 		font-size: 11px;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}
 
 	.sv-item-acts {
@@ -148,16 +148,16 @@
 	.sv-act {
 		padding: 2px 9px;
 		font-size: 11px;
-		color: var(--el-text-color-regular, #606266);
-		background: var(--el-fill-color-light, #f5f7fa);
-		border: 1px solid var(--el-border-color-lighter, #ebeef5);
+		color: var(--el-text-color-regular, var(--mk-ink-2, #5d6a7b));
+		background: var(--el-fill-color-light, var(--mk-c-f5f7fa, #f5f7fa));
+		border: 1px solid var(--el-border-color-lighter, var(--mk-c-ebeef5, #ebeef5));
 		border-radius: 5px;
 		cursor: pointer;
 	}
 
 	.sv-act:hover {
-		color: var(--el-color-primary, #409eff);
-		border-color: var(--el-color-primary-light-7, #a0cfff);
+		color: var(--el-color-primary, var(--mk-c-409eff, #409eff));
+		border-color: var(--el-color-primary-light-7, var(--mk-c-a0cfff, #a0cfff));
 	}
 
 	.sv-act:disabled {
@@ -166,7 +166,7 @@
 	}
 
 	.sv-act.is-danger {
-		color: var(--el-color-danger, #f56c6c);
+		color: var(--el-color-danger, var(--mk-danger, #d9584f));
 	}
 
 	.sv-detail-grid {
@@ -179,13 +179,13 @@
 		display: flex;
 		gap: 10px;
 		font-size: 12px;
-		color: var(--el-text-color-regular, #606266);
+		color: var(--el-text-color-regular, var(--mk-ink-2, #5d6a7b));
 	}
 
 	.sv-detail-label {
 		width: 64px;
 		flex: none;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}
 
 	.sv-detail-section {
@@ -196,7 +196,7 @@
 		margin-bottom: 6px;
 		font-size: 12px;
 		font-weight: 600;
-		color: var(--el-text-color-primary, #303133);
+		color: var(--el-text-color-primary, var(--mk-ink, #2c3542));
 	}
 
 	.sv-vars {
@@ -208,8 +208,8 @@
 	.sv-var {
 		padding: 2px 8px;
 		font-size: 11px;
-		color: var(--el-text-color-regular, #606266);
-		background: var(--el-fill-color-light, #f5f7fa);
+		color: var(--el-text-color-regular, var(--mk-ink-2, #5d6a7b));
+		background: var(--el-fill-color-light, var(--mk-c-f5f7fa, #f5f7fa));
 		border-radius: 4px;
 	}
 
@@ -218,7 +218,7 @@
 		gap: 6px;
 		padding: 4px 0;
 		font-size: 11px;
-		border-bottom: 1px dashed var(--el-border-color-lighter, #ebeef5);
+		border-bottom: 1px dashed var(--el-border-color-lighter, var(--mk-c-ebeef5, #ebeef5));
 	}
 
 	.sv-history-where {
@@ -227,11 +227,11 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}
 
 	.sv-history-text {
-		color: var(--el-text-color-regular, #606266);
+		color: var(--el-text-color-regular, var(--mk-ink-2, #5d6a7b));
 		overflow: hidden;
 		text-overflow: ellipsis;
 		display: -webkit-box;
@@ -242,5 +242,5 @@
 	.sv-detail-note {
 		margin-top: 14px;
 		font-size: 11px;
-		color: var(--el-text-color-secondary, #909399);
+		color: var(--el-text-color-secondary, var(--mk-ink-3, #94a0ae));
 	}

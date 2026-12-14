@@ -106,7 +106,7 @@
 
 			<!-- 错误信息 -->
 			<div v-if="error" class="error-message">
-				<el-icon color="#F56C6C" size="24"><WarningFilled /></el-icon>
+				<el-icon color="#d9584f" size="24"><WarningFilled /></el-icon>
 				<p>{{ t('common.error') }}: {{ error }}</p>
 				<el-button type="primary" size="small" @click="emit('back-home')">{{ t('common.backToList') }}</el-button>
 			</div>

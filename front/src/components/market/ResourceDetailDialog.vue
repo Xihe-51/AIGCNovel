@@ -36,7 +36,7 @@
       <div class="detail-info">
         <div class="detail-header">
           <h2>{{ resource.title }}</h2>
-          <span class="detail-type" :style="{ background: getTypeColor(resource.resource_type) }">
+          <span class="detail-type" :style="{ '--type-color': getTypeColor(resource.resource_type) }">
             {{ resource.resource_type }}
           </span>
         </div>
@@ -87,39 +87,41 @@
             {{ resource.price === 0 ? '免费' : '¥' + resource.price }}
           </span>
         </div>
-
-        <div class="detail-actions">
-          <button class="primary-btn download-btn" @click="emit('download')">
-            <el-icon><Download /></el-icon>
-            <span>下载素材</span>
-          </button>
-          <button
-            v-if="isLoggedIn"
-            class="secondary-btn reference-btn"
-            @click="emit('reference')"
-          >
-            <el-icon><Link /></el-icon>
-            <span>引用到项目</span>
-          </button>
-          <button
-            v-if="isLoggedIn"
-            class="secondary-btn reference-btn"
-            @click="emit('import-asset')"
-          >
-            <el-icon><FolderAdd /></el-icon>
-            <span>入库到项目</span>
-          </button>
-          <button
-            v-if="isOwner"
-            class="secondary-btn edit-btn"
-            @click="emit('edit')"
-          >
-            <el-icon><Edit /></el-icon>
-            <span>编辑</span>
-          </button>
-        </div>
       </div>
     </div>
+
+    <template #footer>
+      <div class="detail-actions">
+        <button class="primary-btn download-btn" @click="emit('download')">
+          <el-icon><Download /></el-icon>
+          <span>下载素材</span>
+        </button>
+        <button
+          v-if="isLoggedIn"
+          class="secondary-btn reference-btn"
+          @click="emit('reference')"
+        >
+          <el-icon><Link /></el-icon>
+          <span>引用到项目</span>
+        </button>
+        <button
+          v-if="isLoggedIn"
+          class="secondary-btn reference-btn"
+          @click="emit('import-asset')"
+        >
+          <el-icon><FolderAdd /></el-icon>
+          <span>入库到项目</span>
+        </button>
+        <button
+          v-if="isOwner"
+          class="secondary-btn edit-btn"
+          @click="emit('edit')"
+        >
+          <el-icon><Edit /></el-icon>
+          <span>编辑</span>
+        </button>
+      </div>
+    </template>
   </el-dialog>
 </template>
 

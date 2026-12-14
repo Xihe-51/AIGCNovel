@@ -2,8 +2,8 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		background: #fffafc;
-		border-right: 1px solid #f5dbe4;
+		background: var(--mk-border-4, #f5f2ea);
+		border-right: 1px solid var(--mk-c-f5dbe4, #f5dbe4);
 	}
 
 	.slp-head {
@@ -11,14 +11,14 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 14px 14px 10px;
-		border-bottom: 1px solid #f7e3ea;
+		border-bottom: 1px solid var(--mk-border-2, #e6e2d8);
 		flex-shrink: 0;
 	}
 
 	.slp-head-title {
 		font-size: 13px;
 		font-weight: 600;
-		color: #c81f4a;
+		color: var(--mk-accent-2, #b3462f);
 		letter-spacing: 0.5px;
 	}
 
@@ -30,13 +30,13 @@
 
 	.slp-saving {
 		font-size: 10px;
-		color: #c98aa0;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.slp-head-count {
 		font-size: 11px;
-		color: #b37d8f;
-		background: #fdeef3;
+		color: var(--mk-ink-3, #94a0ae);
+		background: var(--mk-accent-7, #fbeeeb);
 		padding: 1px 7px;
 		border-radius: 9px;
 	}
@@ -45,13 +45,13 @@
 		height: 22px;
 		padding: 0 8px;
 		border-radius: 7px;
-		border: 1px solid #f0d0dc;
-		background: #fff;
-		color: #c81f4a;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 11px;
 		cursor: pointer;
 	}
 
 	.slp-chapter-btn:hover {
-		background: #fff5f8;
+		background: var(--mk-accent-7, #fbeeeb);
 	}

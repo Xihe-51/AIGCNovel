@@ -130,7 +130,7 @@ describe('buildCoverStyle', () => {
 
   it('无封面时使用默认渐变', () => {
     expect(buildCoverStyle({}, '')).toEqual({
-      backgroundImage: 'linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)'
+      backgroundImage: 'linear-gradient(135deg, #f6f0e8 0%, #f0e7db 100%)'
     })
   })
 })

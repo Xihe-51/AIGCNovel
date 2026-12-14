@@ -36,8 +36,8 @@
 	.fx-weather.fx-rain {
 		background-image: repeating-linear-gradient(
 			105deg,
-			rgba(174, 214, 241, 0) 0 7px,
-			rgba(174, 214, 241, 0.5) 7px 9px
+			var(--mk-c-r174_214_241-a00, rgba(174, 214, 241, 0)) 0 7px,
+			var(--mk-c-r174_214_241-a50, rgba(174, 214, 241, 0.5)) 7px 9px
 		);
 		animation: fxRainFall 0.55s linear infinite;
 		opacity: 0.75;
@@ -96,7 +96,7 @@
 		left: 50%;
 		transform: translate(-50%, -50%);
 		text-align: center;
-		background: rgba(247, 91, 91, 0.9);
+		background: var(--mk-c-r247_91_91-a90, rgba(247, 91, 91, 0.9));
 		color: white;
 		padding: 24px 32px;
 		border-radius: 16px;

@@ -1,6 +1,7 @@
-import { ref, onUnmounted, type Ref } from 'vue'
+import { ref, onUnmounted, watch, type Ref } from 'vue'
 import type { ECharts } from 'echarts'
 import type { Project } from '@/api/project'
+import { useThemeMode } from '@/composables/useThemeMode'
 import {
   filterProjectsByTimeRange,
   getGenreDistribution,
@@ -13,22 +14,40 @@ export interface HomeChartsContext {
   statsTimeRange: Ref<string>
 }
 
-const PIE_COLORS = ['#ff9a9e', '#f67280', '#c06c84', '#6c5b7b', '#355c7d', '#ffaaa5', '#fad0c4']
+const PIE_COLORS = ['#f2a596', '#f6cf9a', '#a9cfae', '#c3bfe3', '#f0b8c8', '#8fbfc9', '#e2b98f']
 
-const TOOLTIP_ITEM = {
+/** 读取 <html> 上的主题变量；日间直接用原字面量，保证浅色外观不变 */
+const cssVar = (name: string, fallback: string) => {
+  if (typeof document === 'undefined') return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+  return value || fallback
+}
+const isNight = () =>
+  typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+const pick = (light: string, nightVar: string) => (isNight() ? cssVar(nightVar, light) : light)
+
+/** #rrggbb → rgba(r, g, b, a)；已经是 rgba 的原样返回 */
+const withAlpha = (color: string, alpha: number) => {
+  const m = color.match(/^#([0-9a-f]{6})$/i)
+  if (!m) return color
+  const n = parseInt(m[1], 16)
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`
+}
+
+const tooltipItem = () => ({
   trigger: 'item' as const,
-  backgroundColor: 'rgba(255, 255, 255, 0.9)',
-  borderColor: '#ffccd5',
+  backgroundColor: pick('rgba(255, 253, 251, 0.96)', '--mk-shell'),
+  borderColor: pick('#ece2d6', '--mk-border-2'),
   borderWidth: 1,
-  textStyle: { color: '#333' }
-}
+  textStyle: { color: pick('#3b332e', '--mk-ink') }
+})
 
-const AKIS_STYLE = {
-  axisLine: { lineStyle: { color: '#ffccd5' } },
-  axisLabel: { color: '#666' }
-}
+const axisStyle = () => ({
+  axisLine: { lineStyle: { color: pick('#ece2d6', '--mk-border-2') } },
+  axisLabel: { color: pick('#9c9187', '--mk-ink-3') }
+})
 
-const SPLIT_LINE = { lineStyle: { color: 'rgba(255, 204, 213, 0.2)' } }
+const splitLine = () => ({ lineStyle: { color: pick('rgba(236, 226, 214, 0.6)', '--mk-line') } })
 
 export function useHomeCharts(ctx: HomeChartsContext) {
   const genreChartRef = ref<HTMLDivElement | null>(null)
@@ -48,8 +67,8 @@ export function useHomeCharts(ctx: HomeChartsContext) {
     genreChart = echarts.init(genreChartRef.value)
     genreChart.setOption({
       backgroundColor: 'transparent',
-      tooltip: { ...TOOLTIP_ITEM, formatter: '{a} <br/>{b}: {c} ({d}%)' },
-      legend: { orient: 'vertical', left: 10, textStyle: { color: '#666' } },
+      tooltip: { ...tooltipItem(), formatter: '{a} <br/>{b}: {c} ({d}%)' },
+      legend: { orient: 'vertical', left: 10, textStyle: { color: pick('#6d635b', '--mk-ink-2') } },
       series: [
         {
           name: '项目类型',
@@ -58,14 +77,19 @@ export function useHomeCharts(ctx: HomeChartsContext) {
           avoidLabelOverlap: false,
           itemStyle: {
             borderRadius: 8,
-            borderColor: '#fff',
+            borderColor: pick('#f6f0e8', '--mk-shell'),
             borderWidth: 2,
             color: (params: { dataIndex: number }) =>
               PIE_COLORS[params.dataIndex % PIE_COLORS.length]
           },
           label: { show: false, position: 'center' },
           emphasis: {
-            label: { show: true, fontSize: 16, fontWeight: 'bold', color: '#333' }
+            label: {
+              show: true,
+              fontSize: 16,
+              fontWeight: 'bold',
+              color: pick('#3b332e', '--mk-ink')
+            }
           },
           labelLine: { show: false },
           data: getGenreDistribution(filtered)
@@ -79,16 +103,44 @@ export function useHomeCharts(ctx: HomeChartsContext) {
     wordCountChart?.dispose()
     wordCountChart = echarts.init(wordCountChartRef.value)
     const wordCountData = getWordCountByDate(filtered)
+
+    if (wordCountData.values.length < 2) {
+      wordCountChart.setOption({
+        backgroundColor: 'transparent',
+        xAxis: { show: false },
+        yAxis: { show: false },
+        series: [],
+        graphic: [
+          {
+            type: 'text',
+            left: 'center',
+            top: 'middle',
+            style: {
+              text: '暂无足够数据生成趋势',
+              fill: pick('#9c9187', '--mk-ink-3'),
+              fontSize: 12,
+              fontWeight: 500
+            }
+          }
+        ]
+      })
+      return
+    }
+
+    const accent = pick('#c9553f', '--mk-accent')
+    const gold = pick('#b8823a', '--mk-gold')
+
     wordCountChart.setOption({
       backgroundColor: 'transparent',
-      tooltip: { ...TOOLTIP_ITEM, trigger: 'axis' },
+      tooltip: { ...tooltipItem(), trigger: 'axis' },
       grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'category', boundaryGap: false, ...AKIS_STYLE },
+      xAxis: { type: 'category', boundaryGap: false, ...axisStyle() },
       yAxis: {
         type: 'value',
-        ...AKIS_STYLE,
-        axisLabel: { color: '#666', formatter: '{value} 字' },
-        splitLine: SPLIT_LINE
+        scale: true,
+        ...axisStyle(),
+        axisLabel: { color: pick('#9c9187', '--mk-ink-3'), formatter: '{value} 字' },
+        splitLine: splitLine()
       },
       series: [
         {
@@ -100,26 +152,26 @@ export function useHomeCharts(ctx: HomeChartsContext) {
           lineStyle: {
             width: 3,
             color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-              { offset: 0, color: '#ff9a9e' },
-              { offset: 1, color: '#fad0c4' }
+              { offset: 0, color: accent },
+              { offset: 1, color: gold }
             ])
           },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(255, 154, 158, 0.4)' },
-              { offset: 1, color: 'rgba(250, 208, 196, 0.1)' }
+              { offset: 0, color: withAlpha(accent, 0.22) },
+              { offset: 1, color: withAlpha(gold, 0.04) }
             ])
           },
           symbol: 'circle',
           symbolSize: 6,
-          itemStyle: { color: '#ff9a9e' },
+          itemStyle: { color: accent },
           emphasis: {
             itemStyle: {
               color: '#fff',
-              borderColor: '#ff9a9e',
+              borderColor: accent,
               borderWidth: 2,
               shadowBlur: 10,
-              shadowColor: 'rgba(255, 154, 158, 0.5)'
+              shadowColor: withAlpha(accent, 0.35)
             }
           }
         }
@@ -132,33 +184,44 @@ export function useHomeCharts(ctx: HomeChartsContext) {
     statusChart?.dispose()
     statusChart = echarts.init(statusChartRef.value)
     const statusData = getStatusDistribution(filtered)
+    const accent = pick('#c9553f', '--mk-accent')
+    const gold = pick('#b8823a', '--mk-gold')
+    const sage = pick('#7fae8b', '--mk-sage')
+    const sageSoft = pick('#b9d9c0', '--mk-sage-soft-2')
     statusChart.setOption({
       backgroundColor: 'transparent',
-      tooltip: TOOLTIP_ITEM,
+      tooltip: tooltipItem(),
       grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'category', data: statusData.labels, ...AKIS_STYLE },
-      yAxis: { type: 'value', ...AKIS_STYLE, splitLine: SPLIT_LINE },
+      xAxis: { type: 'category', data: statusData.labels, ...axisStyle() },
+      yAxis: { type: 'value', min: 0, minInterval: 1, ...axisStyle(), splitLine: splitLine() },
       series: [
         {
           data: statusData.values,
           type: 'bar',
-          barWidth: '60%',
+          barWidth: '42%',
+          label: {
+            show: true,
+            position: 'top',
+            color: pick('#6d635b', '--mk-ink-2'),
+            fontSize: 11,
+            fontWeight: 600
+          },
           itemStyle: {
             color: (params: { dataIndex: number }) =>
               [
                 new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                  { offset: 0, color: '#67c23a' },
-                  { offset: 1, color: '#b3e19d' }
+                  { offset: 0, color: sage },
+                  { offset: 1, color: sageSoft }
                 ]),
                 new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                  { offset: 0, color: '#ff9a9e' },
-                  { offset: 1, color: '#fad0c4' }
+                  { offset: 0, color: accent },
+                  { offset: 1, color: gold }
                 ])
               ][params.dataIndex],
             borderRadius: [4, 4, 0, 0]
           },
           emphasis: {
-            itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.1)' }
+            itemStyle: { shadowBlur: 10, shadowColor: 'rgba(96, 74, 52, 0.16)' }
           }
         }
       ]
@@ -173,6 +236,12 @@ export function useHomeCharts(ctx: HomeChartsContext) {
     renderWordCountChart(echarts, filtered)
     renderStatusChart(echarts, filtered)
   }
+
+  // 主题切换后重建图表：ECharts 画在 canvas 上，读不到 CSS 变量，只能重新取色
+  const { version } = useThemeMode()
+  watch(version, () => {
+    void initCharts()
+  })
 
   const handleChartResize = () => {
     genreChart?.resize()

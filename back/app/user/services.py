@@ -375,6 +375,18 @@ def _reference_count_map(resource_ids):
     return {rid: cnt for rid, cnt in rows}
 
 
+def _uploader_map(uploader_ids):
+    """批量取上传者信息（uploader_id → {'username', 'avatar_url'}），避免逐条查询。"""
+    ids = {uid for uid in uploader_ids if uid is not None}
+    if not ids:
+        return {}
+    rows = User.query.filter(User.user_id.in_(ids)).all()
+    return {
+        u.user_id: {'username': u.username, 'avatar_url': u.avatar_url}
+        for u in rows
+    }
+
+
 def get_market_resources(page=1, per_page=10):
     """
     获取市场资源列表（分页）
@@ -387,13 +399,16 @@ def get_market_resources(page=1, per_page=10):
     ).paginate(page=page, per_page=per_page, error_out=False)
 
     ref_map = _reference_count_map([r.resource_id for r in resources.items])
+    uploader_map = _uploader_map([r.uploader_id for r in resources.items])
 
     resources_list = []
     for resource in resources.items:
+        uploader = uploader_map.get(resource.uploader_id) or {}
         resources_list.append({
             'resource_id': resource.resource_id,
             'uploader_id': resource.uploader_id,
-            'username': User.query.filter_by(user_id=resource.uploader_id).first().username,
+            'username': uploader.get('username'),
+            'avatar_url': uploader.get('avatar_url'),
             'title': resource.title,
             'description': resource.description,
             'resource_type': resource.resource_type,
@@ -428,6 +443,7 @@ def get_market_resource_detail(resource_id):
         return {'code': 404, 'message': '资源不存在'}, 404
 
     reference_count = ResourceReference.query.filter_by(resource_id=resource_id).count()
+    uploader = _uploader_map([resource.uploader_id]).get(resource.uploader_id) or {}
 
     return {
         'code': 200,
@@ -438,7 +454,8 @@ def get_market_resource_detail(resource_id):
             'title': resource.title,
             'description': resource.description,
             'resource_type': resource.resource_type,
-            'username': User.query.filter_by(user_id=resource.uploader_id).first().username,
+            'username': uploader.get('username'),
+            'avatar_url': uploader.get('avatar_url'),
             'file_url': resource.file_url,
             'price': float(resource.price) if resource.price else 0,
             'license_type': resource.license_type,
@@ -680,16 +697,19 @@ def search_market_resources(keyword, resource_type=None, min_price=None, max_pri
     ).paginate(page=page, per_page=per_page, error_out=False)
 
     ref_map = _reference_count_map([r.resource_id for r in resources.items])
+    uploader_map = _uploader_map([r.uploader_id for r in resources.items])
 
     resources_list = []
     for resource in resources.items:
+        uploader = uploader_map.get(resource.uploader_id) or {}
         resources_list.append({
             'resource_id': resource.resource_id,
             'uploader_id': resource.uploader_id,
             'title': resource.title,
             'description': resource.description,
             'resource_type': resource.resource_type,
-            'username': User.query.filter_by(user_id=resource.uploader_id).first().username,
+            'username': uploader.get('username'),
+            'avatar_url': uploader.get('avatar_url'),
             'file_url': resource.file_url,
             'price': float(resource.price) if resource.price else 0,
             'license_type': resource.license_type,

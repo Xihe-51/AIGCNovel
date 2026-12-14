@@ -295,10 +295,10 @@ const {
 
 const getGenreColor = (genre?: string) => {
   const colors: Record<string, string> = {
-    '悬疑': '#6c5b7b', '恋爱': '#ff8fab', '科幻': '#5d5fef',
-    '奇幻': '#c9a9e8', '历史': '#c49a6c', '现代': '#a8e6cf', '其他': '#b8b8b8'
+    '悬疑': '#6c5b7b', '恋爱': '#c9553f', '科幻': '#5d5fef',
+    '奇幻': '#b08bc9', '历史': '#b8823a', '现代': '#7fae8b', '其他': '#94a0ae'
   }
-  return colors[genre || ''] || '#ff8fab'
+  return colors[genre || ''] || '#c9553f'
 }
 
 const fetchProjectDetails = async (projectId: number) => {

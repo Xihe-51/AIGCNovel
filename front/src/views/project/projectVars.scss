@@ -1,8 +1,11 @@
-$cg-pink: #ff8fab;
-$cg-light-pink: #ffd1dc;
-$cg-purple: #e2c3f2;
-$cg-bg: #fff9fc;
-$cg-card: #ffffff;
-$cg-border: #f5d6e6;
-$cg-text: #555555;
-$cg-text-light: #999999;
+@use '../home/homeVars' as *;
+
+// 项目页 token：保留 $cg-* 名字，值统一映射到暖纸体系
+$cg-pink: $w-accent;
+$cg-light-pink: $w-accent-soft;
+$cg-purple: $w-card-2;
+$cg-bg: $w-paper;
+$cg-card: $w-shell;
+$cg-border: $w-line;
+$cg-text: $w-ink;
+$cg-text-light: $w-ink-3;

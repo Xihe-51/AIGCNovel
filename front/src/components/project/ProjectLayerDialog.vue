@@ -191,6 +191,8 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
 <style src="./projectDialog.css"></style>
 
 <style scoped lang="scss">
+@use '../../views/home/homeVars' as *;
+
 .layer-panel {
   display: flex;
   flex-direction: column;
@@ -202,16 +204,16 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
   gap: 12px;
   align-items: center;
   padding: 10px;
-  background: #fdf3f7;
-  border: 1px solid #f6d6e2;
-  border-radius: 10px;
+  background: $w-shell-2;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-m;
 
   img {
     width: 56px;
     height: 72px;
     object-fit: contain;
-    background: #fff;
-    border-radius: 6px;
+    background: $w-shell;
+    border-radius: $w-r-s;
   }
 }
 
@@ -224,14 +226,14 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
   margin: 0 0 4px;
   font-size: 13px;
   font-weight: 600;
-  color: #3d2b32;
+  color: $w-ink;
 }
 
 .layer-base-desc {
   margin: 0;
   font-size: 11px;
   line-height: 1.6;
-  color: #8a6a76;
+  color: $w-ink-2;
 }
 
 .layer-list {
@@ -247,16 +249,16 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
   align-items: center;
   gap: 8px;
   padding: 8px;
-  border: 1px solid #f0dfe6;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-s;
+  background: $w-shell;
 }
 
 .layer-thumb {
   width: 40px;
   height: 52px;
   object-fit: contain;
-  background: #faf6f8;
+  background: $w-shell-2;
   border-radius: 4px;
   flex: none;
 }
@@ -281,10 +283,10 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
   padding: 14px;
   text-align: center;
   font-size: 12px;
-  color: #b99aa5;
-  background: #faf6f8;
-  border: 1px dashed #e8d3dd;
-  border-radius: 8px;
+  color: $w-ink-3;
+  background: $w-shell-2;
+  border: 1px dashed $w-line;
+  border-radius: $w-r-s;
 }
 
 .layer-upload {
@@ -304,12 +306,12 @@ const removeAvatarLayer = async (layer: CharacterAvatarLayer) => {
 .upload-area {
   padding: 30px;
   text-align: center;
-  color: #999999;
+  color: $w-ink-3;
 
   .el-icon {
     font-size: 40px;
     margin-bottom: 12px;
-    color: #ff8fab;
+    color: $w-accent;
   }
 
   p {

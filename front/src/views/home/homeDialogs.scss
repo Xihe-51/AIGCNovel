@@ -3,143 +3,142 @@
 // ========== 对话框样式 ==========
 .project-dialog {
   :deep(.el-dialog) {
-    background: $bg-primary;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid $border-light;
-    border-radius: 24px;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    background: $w-shell;
+    border: 1px solid $w-line-2;
+    border-radius: $w-r-xl;
+    box-shadow: $w-sh-3;
   }
-  
+
   :deep(.el-dialog__header) {
-    background: linear-gradient(135deg, rgba(255, 183, 197, 0.15), rgba(201, 169, 232, 0.15));
-    border-radius: 24px 24px 0 0;
-    border-bottom: 1px solid $border-light;
+    background: $w-shell;
+    border-radius: $w-r-xl $w-r-xl 0 0;
+    border-bottom: 1px solid $w-line-2;
     padding: 20px 24px;
     margin: 0;
-    
+
     .el-dialog__title {
-      color: white;
-      font-size: 20px;
+      color: $w-ink;
+      font-size: 19px;
       font-weight: 600;
     }
-    
+
     .el-dialog__headerbtn {
       top: 20px;
       right: 20px;
-      
+
       .el-dialog__close {
-        color: #9ca3af;
+        color: $w-ink-3;
         font-size: 18px;
-        
+
         &:hover {
-          color: $pink;
+          color: $w-accent;
         }
       }
     }
   }
-  
+
   :deep(.el-dialog__body) {
     padding: 24px;
   }
-  
+
   :deep(.el-form-item__label) {
-    color: $pink;
+    color: $w-ink-2;
     font-weight: 500;
     font-size: 14px;
   }
-  
+
   :deep(.el-input__wrapper) {
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid $border-light;
-    border-radius: 12px;
+    background: $w-shell-2;
+    border: 1px solid $w-line;
+    border-radius: $w-r-m;
     box-shadow: none;
     padding: 8px 16px;
-    
+
     .el-input__inner {
-      color: white;
-      
+      color: $w-ink;
+
       &::placeholder {
-        color: #6b7280;
+        color: $w-ink-3;
       }
     }
-    
-    &:hover, &.is-focus {
-      border-color: $pink;
-      background: rgba(255, 255, 255, 0.08);
+
+    &:hover,
+    &.is-focus {
+      border-color: $w-accent;
+      background: $w-shell;
     }
   }
-  
+
   :deep(.el-select) {
     width: 100%;
-    
+
     .el-input__wrapper {
-      background: rgba(255, 255, 255, 0.05);
+      background: $w-shell-2;
     }
   }
-  
+
   .template-cards {
     display: flex;
     flex-direction: column;
     gap: 10px;
     width: 100%;
   }
-  
+
   .template-card {
     padding: 12px 14px;
-    border-radius: 14px;
-    border: 1px solid #f0d4de;
-    background: #ffffff;
+    border-radius: $w-r-l;
+    border: 1px solid $w-line;
+    background: $w-shell;
     cursor: pointer;
-    transition: $transition-smooth;
-    
+    transition: all 0.25s ease;
+
     &:hover {
-      border-color: #f3a8bf;
-      background: #fffafc;
+      border-color: $w-accent;
+      background: $w-shell-2;
     }
-    
+
     &.active {
-      border-color: #e8467c;
-      background: #fdeef3;
-      box-shadow: 0 4px 14px rgba(232, 70, 124, 0.14);
+      border-color: $w-accent;
+      background: $w-accent-soft;
+      box-shadow: 0 4px 14px var(--mk-accent-a14, rgba(201, 85, 63, 0.14));
     }
-    
+
     .template-card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      
+
       .template-name {
-        color: #3d2b32;
+        color: $w-ink;
         font-size: 15px;
         font-weight: 600;
       }
-      
+
       .template-check {
-        color: #e8467c;
+        color: $w-accent;
         font-size: 16px;
       }
     }
-    
+
     .template-desc {
       margin: 6px 0 8px;
-      color: #8a6a76;
+      color: $w-ink-2;
       font-size: 12px;
       line-height: 1.5;
     }
-    
+
     .template-features {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      
+
       .feature-tag {
         padding: 2px 10px;
-        border-radius: 20px;
+        border-radius: $w-r-s;
         font-size: 11px;
-        color: #b4446a;
-        background: #fdeef3;
-        border: 1px solid #f6d6e2;
+        color: $w-accent-2;
+        background: $w-accent-soft;
+        border: 1px solid var(--mk-c-f8ddd0, #f8ddd0);
       }
     }
 
@@ -154,20 +153,20 @@
 
       .skeleton-label {
         flex-shrink: 0;
-        color: #b99aa5;
+        color: $w-ink-3;
       }
 
       .skeleton-scenes {
-        color: #5d4550;
+        color: $w-ink-2;
         word-break: break-all;
       }
 
       .var-chip {
         padding: 0 8px;
-        border-radius: 10px;
-        color: #7a4a5c;
-        background: #fff5f8;
-        border: 1px solid #f6e2ea;
+        border-radius: $w-r-s;
+        color: $w-ink-2;
+        background: $w-card;
+        border: 1px solid $w-line-2;
       }
     }
   }
@@ -175,47 +174,47 @@
   .template-tip {
     margin-top: 8px;
     font-size: 11px;
-    color: #b99aa5;
+    color: $w-ink-3;
     line-height: 1.6;
   }
-  
+
   :deep(.el-upload__tip) {
-    color: #9ca3af;
+    color: $w-ink-3;
   }
-  
+
   :deep(.el-dialog__footer) {
     padding: 16px 24px 24px;
-    border-top: 1px solid $border-light;
-    
+    border-top: 1px solid $w-line-2;
+
     .el-button {
       padding: 9px 22px;
-      border-radius: 30px;
+      border-radius: $w-r-s;
       font-weight: 500;
-      
+
       &:not(.el-button--primary) {
-        background: transparent;
-        border: 1px solid $border-light;
-        color: #9ca3af;
-        
+        background: $w-shell-2;
+        border: 1px solid $w-line;
+        color: $w-ink-2;
+
         &:hover {
-          background: rgba(255, 255, 255, 0.05);
-          color: white;
-          border-color: rgba(255, 255, 255, 0.2);
+          background: $w-card;
+          color: $w-ink;
+          border-color: $w-accent;
         }
       }
-      
+
       &.el-button--primary {
-        background: linear-gradient(135deg, $pink, $purple);
-        border: none;
-        color: white;
-        
+        background: $w-accent;
+        border: 1px solid $w-accent;
+        color: #fff;
+
         &:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 20px rgba(255, 183, 197, 0.4);
+          background: $w-accent-2;
+          border-color: $w-accent-2;
+          transform: translateY(-1px);
+          box-shadow: 0 6px 18px var(--mk-accent-a30, rgba(201, 85, 63, 0.3));
         }
       }
     }
   }
 }
-
-

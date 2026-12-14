@@ -1,21 +1,21 @@
 /* 对话卡片：随 DialogueEditorCard 走，scoped（卡片内无 append-to-body 弹窗） */
 .dialogue-editor-item {
-  border: 1px solid #f5e4ea;
+  border: 1px solid var(--mk-border-2, #e6e2d8);
   border-radius: 12px;
   overflow: hidden;
   transition: all 0.25s ease;
-  background: #ffffff;
+  background: var(--mk-white-surface, #ffffff);
 }
 
 .dialogue-editor-item:hover {
-  box-shadow: 0 4px 15px rgba(232, 70, 124, 0.08);
-  border-color: #f3b9cc;
+  box-shadow: 0 4px 15px var(--mk-c-r232_70_124-a08, rgba(232, 70, 124, 0.08));
+  border-color: var(--mk-c-f3b9cc, #f3b9cc);
 }
 
 /* 全项目搜索定位后的短暂高亮 */
 .dialogue-editor-item.is-focused {
-  border-color: #ff8fb0;
-  box-shadow: 0 0 0 3px rgba(255, 123, 156, 0.18);
+  border-color: var(--mk-accent-4, #e5a193);
+  box-shadow: 0 0 0 3px var(--mk-c-r255_123_156-a18, rgba(255, 123, 156, 0.18));
 }
 
 /* 卡片内表单：纯 CSS 把标签移到上方，不依赖模板里的 label-position */
@@ -34,7 +34,7 @@
   padding: 0 0 2px !important;
   font-size: 11px;
   line-height: 1.4;
-  color: #8a6a76;
+  color: var(--mk-ink-2, #5d6a7b);
   text-align: left !important;
   justify-content: flex-start;
 }
@@ -76,14 +76,14 @@
 .dialogue-form :deep(.el-input__wrapper),
 .dialogue-form :deep(.el-textarea__inner) {
   border-radius: 8px;
-  box-shadow: 0 0 0 1px #f2e3e9 inset;
-  background: #fffdfe;
+  box-shadow: 0 0 0 1px var(--mk-border-2, #e6e2d8) inset;
+  background: var(--mk-shell, #fffdf8);
 }
 
 .dialogue-form :deep(.el-input__wrapper.is-focus),
 .dialogue-form :deep(.el-textarea__inner:focus) {
-  box-shadow: 0 0 0 1px #e8467c inset;
-  background: #ffffff;
+  box-shadow: 0 0 0 1px var(--mk-accent, #c9553f) inset;
+  background: var(--mk-white-surface, #ffffff);
 }
 
 .dialogue-form :deep(.el-textarea__inner) {
@@ -95,7 +95,7 @@
 .rich-markup-tip {
   margin-top: 4px;
   font-size: 11px;
-  color: #b99aa5;
+  color: var(--mk-ink-3, #94a0ae);
   line-height: 1.5;
 }
 
@@ -117,7 +117,7 @@
   margin-left: 4px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #ff8fab;
+  background: var(--mk-accent-4, #e5a193);
   color: #fff;
   font-size: 10px;
   line-height: 1;
@@ -126,16 +126,16 @@
 .dlg-translation-tag {
   padding: 2px 7px;
   border-radius: 9px;
-  background: #fff0f5;
-  border: 1px solid #ffd3e0;
-  color: #c2185b;
+  background: var(--mk-accent-7, #fbeeeb);
+  border: 1px solid var(--mk-c-f8e2d8, #f8e2d8);
+  color: var(--mk-accent-2, #b3462f);
   font-size: 11px;
   line-height: 1.4;
 }
 
 .dlg-translation-hint {
   font-size: 11px;
-  color: #b99aa5;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 /* 非「选择」节点的自动跳转 */
@@ -153,7 +153,7 @@
 
 .condition-tip {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 /* AI 入口按钮（弹窗本体样式随 AiAssistDialog 走） */

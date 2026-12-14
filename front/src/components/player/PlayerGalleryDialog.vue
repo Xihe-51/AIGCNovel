@@ -159,7 +159,7 @@ const tabs = computed(() => [
 .gallery-tab {
   border: 1px solid transparent;
   background: transparent;
-  color: #b07d8d;
+  color: #9c9187;
   font-size: 14px;
   padding: 5px 10px;
   border-radius: 8px;
@@ -167,14 +167,14 @@ const tabs = computed(() => [
 }
 
 .gallery-tab:hover {
-  color: #c81f4a;
+  color: #d96a45;
 }
 
 .gallery-tab.is-active {
-  color: #c81f4a;
+  color: #d96a45;
   font-weight: 600;
-  border-color: #f3d6df;
-  background: #fff5f8;
+  border-color: #f1e2d4;
+  background: #fdf2ef;
 }
 
 /* BGM 鉴赏 */
@@ -191,7 +191,7 @@ const tabs = computed(() => [
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #f3d6df;
+  border: 1px solid #f1e2d4;
   border-radius: 10px;
 }
 
@@ -210,7 +210,7 @@ const tabs = computed(() => [
 
 .music-gallery-title {
   font-size: 14px;
-  color: #3d2b32;
+  color: #3b332e;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -218,7 +218,7 @@ const tabs = computed(() => [
 
 .music-gallery-sub {
   font-size: 11px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .music-gallery-audio {
@@ -228,7 +228,7 @@ const tabs = computed(() => [
 
 .music-gallery-lock {
   font-size: 12px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 /* 成就收藏 */
@@ -245,7 +245,7 @@ const tabs = computed(() => [
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #f3d6df;
+  border: 1px solid #f1e2d4;
   border-radius: 10px;
 }
 
@@ -278,12 +278,12 @@ const tabs = computed(() => [
 .achievement-gallery-title {
   font-size: 14px;
   font-weight: 600;
-  color: #3d2b32;
+  color: #3b332e;
 }
 
 .achievement-gallery-desc {
   font-size: 12px;
-  color: #8a6a76;
+  color: #6d635b;
 }
 
 /* 结局收藏 */
@@ -300,7 +300,7 @@ const tabs = computed(() => [
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #f3d6df;
+  border: 1px solid #f1e2d4;
   border-radius: 10px;
 }
 
@@ -320,7 +320,7 @@ const tabs = computed(() => [
   font-size: 11px;
   font-weight: 700;
   color: #fff;
-  background: linear-gradient(135deg, #ff9fba, #e8467c);
+  background: linear-gradient(135deg, #f3b09a, #e8815f);
 }
 
 .ending-gallery-item.is-locked .ending-gallery-badge {
@@ -337,16 +337,16 @@ const tabs = computed(() => [
 
 .ending-gallery-title {
   font-size: 14px;
-  color: #3d2b32;
+  color: #3b332e;
 }
 
 .ending-gallery-desc {
   font-size: 11px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .gallery-count {
-  color: #ff8fab;
+  color: #f0a888;
   font-size: 13px;
 }
 
@@ -359,7 +359,7 @@ const tabs = computed(() => [
 }
 
 .gallery-item {
-  border: 1px solid #f3d6df;
+  border: 1px solid #f1e2d4;
   border-radius: 10px;
   background: #fff9fc;
   padding: 8px;

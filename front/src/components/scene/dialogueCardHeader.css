@@ -3,9 +3,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: linear-gradient(90deg, #fff0f5 0%, #fff5f9 100%);
+  background: linear-gradient(90deg, var(--mk-accent-7, #fbeeeb) 0%, var(--mk-c-fff5f9, #fff5f9) 100%);
   padding: 10px 16px;
-  border-bottom: 1px solid #f8e1e8;
+  border-bottom: 1px solid var(--mk-c-f8e1e8, #f8e1e8);
 }
 
 .dialogue-header-left {
@@ -19,16 +19,16 @@
 }
 
 .dlg-select :deep(.el-checkbox__inner) {
-  border-color: #eab6c9;
+  border-color: var(--mk-c-f4c0af, #f4c0af);
 }
 
 .dlg-select :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
-  background-color: #e8467c;
-  border-color: #e8467c;
+  background-color: var(--mk-accent, #c9553f);
+  border-color: var(--mk-accent, #c9553f);
 }
 
 .dialogue-index {
-  background: linear-gradient(135deg, #ff7b9c, #ff9ebb);
+  background: linear-gradient(135deg, var(--mk-accent-4, #e5a193), var(--mk-c-ff9ebb, #ff9ebb));
   color: #fff;
   width: 24px;
   height: 24px;
@@ -38,7 +38,7 @@
   align-items: center;
   font-size: 12px;
   font-weight: bold;
-  box-shadow: 0 2px 4px rgba(255, 123, 156, 0.3);
+  box-shadow: 0 2px 4px var(--mk-c-r255_123_156-a30, rgba(255, 123, 156, 0.3));
 }
 
 /* FSM 状态机徽标 */
@@ -58,55 +58,55 @@
 .fsm-badge:hover { transform: scale(1.05); }
 
 .fsm-badge.draft {
-  background: #f5f5f5;
-  color: #999;
-  border: 1px solid #e0e0e0;
+  background: var(--mk-c-f5f5f5, #f5f5f5);
+  color: var(--mk-c-999, #999);
+  border: 1px solid var(--mk-c-e0e0e0, #e0e0e0);
 }
 
 .fsm-badge.ai_generated {
-  background: #fff3e0;
-  color: #e65100;
-  border: 1px solid #ffcc80;
+  background: var(--mk-c-fff3e0, #fff3e0);
+  color: var(--mk-c-e65100, #e65100);
+  border: 1px solid var(--mk-c-ffcc80, #ffcc80);
 }
 
 .fsm-badge.reviewed {
-  background: #e8f5e9;
-  color: #2e7d32;
-  border: 1px solid #a5d6a7;
+  background: var(--mk-sage-soft, #e7efe4);
+  color: var(--mk-sage, #6f9577);
+  border: 1px solid var(--mk-c-a9c9b0, #a9c9b0);
 }
 
 .fsm-badge.published {
-  background: #e3f2fd;
-  color: #1565c0;
-  border: 1px solid #90caf9;
+  background: var(--mk-sky-soft, #eef3f8);
+  color: var(--mk-indigo-2, #3f5a7a);
+  border: 1px solid var(--mk-sky, #9fb3d1);
 }
 
 .dialogue-actions { display: flex; gap: 6px; }
 
 /* ===== 卡片头部按钮 ===== */
 .directive-btn {
-  border-color: #f0cfdc !important;
-  color: #c81f4a !important;
-  background: #fffafc !important;
+  border-color: var(--mk-border-2, #e6e2d8) !important;
+  color: var(--mk-accent-2, #b3462f) !important;
+  background: var(--mk-border-4, #f5f2ea) !important;
   padding: 5px 9px !important;
   font-size: 11px !important;
 }
 
 .directive-btn:hover {
-  background: #fdeef3 !important;
-  border-color: #e8467c !important;
+  background: var(--mk-accent-7, #fbeeeb) !important;
+  border-color: var(--mk-accent, #c9553f) !important;
 }
 
 .condition-btn {
-  border-color: #e6d6c8 !important;
-  color: #8a6a4b !important;
-  background: #fffdf8 !important;
+  border-color: var(--mk-c-e6d6c8, #e6d6c8) !important;
+  color: var(--mk-c-8a6a4b, #8a6a4b) !important;
+  background: var(--mk-shell, #fffdf8) !important;
   padding: 5px 9px !important;
   font-size: 11px !important;
 }
 
 .condition-btn.has-condition {
-  border-color: #e6a23c !important;
-  color: #b88230 !important;
-  background: #fdf6ec !important;
+  border-color: var(--mk-c-e6a23c, #e6a23c) !important;
+  color: var(--mk-gold-2, #b88230) !important;
+  background: var(--mk-c-fdf6ec, #fdf6ec) !important;
 }

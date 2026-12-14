@@ -13,14 +13,17 @@
   inset: 0;
   overflow-y: auto;
   padding: 80px 24px 40px;
-  background: linear-gradient(135deg, $bg-primary 0%, $bg-secondary 100%);
+  font-family: $w-font;
+  color: $w-ink;
+  @include mk-paper-bg;
+  background-attachment: fixed;
 
   &::-webkit-scrollbar {
     width: 6px;
   }
 
   &::-webkit-scrollbar-thumb {
-    background: linear-gradient(135deg, $pink, $purple);
+    background: $w-accent;
     border-radius: 10px;
   }
 }
@@ -37,34 +40,37 @@
   gap: 6px;
   margin-bottom: 18px;
   padding: 8px 16px;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid $border-light;
-  border-radius: 999px;
+  color: $w-ink-2;
+  font-size: 13.5px;
+  background: $w-shell;
+  border: 1px solid $w-line;
+  border-radius: $w-r-s;
   cursor: pointer;
-  transition: $transition-smooth;
+  box-shadow: $w-sh-1;
+  transition: all 0.15s;
 
   &:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.12);
+    color: $w-accent-2;
+    background: $w-accent-soft;
+    border-color: $w-line-2;
   }
 }
 
 .work-skeleton,
 .work-error {
   margin-top: 40px;
-  background: rgba(255, 255, 255, 0.04);
-  border-radius: 18px;
+  background: $w-shell;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-l;
+  box-shadow: $w-sh-1;
 }
 
 .work-card {
   padding: 24px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid $border-light;
-  border-radius: 20px;
-  box-shadow: $shadow-soft;
-  backdrop-filter: blur(8px);
+  background: $w-shell;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-xl;
+  box-shadow: $w-sh-2;
 
   :deep(.el-card__body) {
     display: flex;
@@ -77,10 +83,11 @@
 .work-cover {
   flex: 0 0 260px;
   height: 340px;
-  border-radius: 14px;
+  border-radius: $w-r-m;
+  background-color: $w-card;
   background-size: cover;
   background-position: center;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: $w-sh-2;
 }
 
 .work-info {
@@ -89,14 +96,17 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: rgba(255, 255, 255, 0.9);
+  color: $w-ink;
 }
 
 .work-title {
   margin: 0;
-  font-size: 28px;
+  font-family: $w-serif;
+  font-size: 26px;
   line-height: 1.35;
-  color: #fff;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: $w-ink;
   word-break: break-word;
 }
 
@@ -104,14 +114,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+
+  :deep(.el-tag) {
+    border-radius: $w-r-s;
+    border: none;
+    font-weight: 600;
+  }
 }
 
 .work-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.65);
+  font-size: 13.5px;
+  color: $w-ink-3;
 
   span {
     display: inline-flex;
@@ -127,21 +143,40 @@
   margin-top: 8px;
 
   .read-btn {
-    background: linear-gradient(90deg, $pink 0%, $purple 100%);
+    background: $w-accent;
     border: none;
-    color: #2b2b40;
+    color: #fff;
     font-weight: 600;
+    box-shadow: 0 6px 18px var(--mk-accent-a26, rgba(201, 85, 63, 0.26));
+
+    &:hover,
+    &:focus {
+      background: $w-accent-2;
+      color: #fff;
+      transform: translateY(-1px);
+    }
+  }
+
+  :deep(.el-button) {
+    border-radius: $w-r-s;
   }
 }
 
 .work-guest-tip {
   margin: 4px 0 0;
+  padding: 10px 14px;
   font-size: 13px;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.5);
+  color: $w-ink-2;
+  background: $w-card;
+  border-radius: $w-r-m;
 }
 
 @media (max-width: 720px) {
+  .work-detail {
+    padding: 72px 16px 32px;
+  }
+
   .work-card,
   .work-card :deep(.el-card__body) {
     flex-direction: column;

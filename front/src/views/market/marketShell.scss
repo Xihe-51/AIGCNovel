@@ -1,9 +1,33 @@
-@use './marketVars' as *;
+@use '../home/homeVars' as *;
 
+// ========== 本页专属口径：日系轻小说 / 同人工作台 ==========
+$mk-paper: var(--mk-paper, #f7f2e7);    // 生成り和紙 · 页面底
+$mk-sheet: var(--mk-shell, #fffdf8);    // 白紙 · 纸片/卡片
+$mk-ink: var(--mk-ink, #2c3542);      // 藍墨 · 主文字与结构线
+$mk-ink-2: var(--mk-ink-2, #5d6a7b);
+$mk-ink-3: var(--mk-ink-3, #94a0ae);
+$mk-indigo: var(--mk-indigo, #2f3f57);   // 濃藍 · 表紙
+$mk-shu: var(--mk-accent, #c9553f);      // 朱 · 印章与强调
+$mk-shu-2: var(--mk-accent-2, #b3462f);
+$mk-sakura: var(--mk-sakura, #eecdd2);   // 桜 · 和紙マスキングテープ
+$mk-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Serif SC',
+  'Songti SC', 'STSong', 'SimSun', serif;
+
+// 页面底：和纸 + 原稿用紙方眼 + 漫画网点 + 两团梦幻光
 .orange-market {
   min-height: 100vh;
-  background: linear-gradient(135deg, $bg-primary 0%, $bg-secondary 100%);
   padding: 80px 24px 40px;
+  background-color: $mk-paper;
+  background-image:
+    radial-gradient(680px 420px at 10% -6%, rgba($mk-sakura, 0.55) 0%, transparent 68%),
+    radial-gradient(560px 400px at 92% -2%, var(--mk-c-9fb3d1-a42, rgba(159, 179, 209, 0.42)) 0%, transparent 70%),
+    radial-gradient(circle, rgba($mk-ink, 0.055) 0.9px, transparent 1.5px),
+    linear-gradient(rgba($mk-ink, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba($mk-ink, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 9px 9px, 28px 28px, 28px 28px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat, repeat;
+  font-family: $w-font;
+  color: $mk-ink;
 }
 
 .market-container {
@@ -11,157 +35,420 @@
   margin: 0 auto;
 }
 
-// 头部
-.market-header {
+// ========== 表紙：白紙一张，压在作业台上 ==========
+.market-deck {
+  position: relative;
+  container-type: inline-size;
+  container-name: market-deck;
+  margin-bottom: 26px;
+  overflow: hidden;
+  border: 1px solid rgba($mk-ink, 0.16);
+  border-radius: 6px;
+  background: $mk-sheet;
+  box-shadow: 0 1px 2px rgba($mk-ink, 0.05), 0 22px 44px -32px rgba($mk-ink, 0.75);
+
+  // 和紙テープ：斜纹胶带，横跨表紙左右的拼缝
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 34%;
+    z-index: 3;
+    width: 108px;
+    height: 19px;
+    background-color: rgba($mk-sakura, 0.66);
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.42) 0 3px,
+      rgba(255, 255, 255, 0) 3px 8px
+    );
+    box-shadow: 0 1px 5px rgba(0, 0, 0, 0.22);
+    transform: rotate(-2.5deg);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 4%, #000 96%, transparent 100%);
+    pointer-events: none;
+  }
+}
+
+// 封面：布纹濃藍，左侧打一层高光，全文铺漫画网点
+.market-deck-header {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(440px, 1.2fr);
+  background-color: $mk-indigo;
+  background-image:
+    radial-gradient(120% 96% at 6% -18%, rgba(255, 255, 255, 0.18) 0%, transparent 58%),
+    radial-gradient(circle, rgba($mk-sheet, 0.09) 0.9px, transparent 1.4px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.028) 0 1px, transparent 1px 7px);
+  background-size: 100% 100%, 7px 7px, auto;
+  background-repeat: no-repeat, repeat, repeat;
+  color: $mk-sheet;
+}
+
+.deck-heading {
+  position: relative;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 32px;
-  
-  .header-left {
-    .market-title {
-      display: flex;
-      align-items: baseline;
-      gap: 16px;
-      margin: 0 0 8px;
-      
-      .title-main {
-        font-size: 42px;
-        font-weight: 700;
-        background: linear-gradient(135deg, $pink, $purple);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-      
-      .title-sub {
-        font-size: 20px;
-        color: $mint;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 30px;
+  overflow: hidden;
+  border-right: 1px solid rgba($mk-sheet, 0.14);
+
+  // 和紙マスキングテープ：左上角斜貼一小段
+  &::before {
+    content: '';
+    position: absolute;
+    top: 12px;
+    left: -28px;
+    width: 118px;
+    height: 20px;
+    transform: rotate(-32deg);
+    background: rgba($mk-sakura, 0.58);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  }
+
+  // 装飾罫：右下角三道细横线
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 18px;
+    width: 74px;
+    height: 25px;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba($mk-sheet, 0.22) 0 1px,
+      transparent 1px 8px
+    );
+  }
+
+  .deck-brand {
+    position: relative;
+    z-index: 1;
+
+    .deck-kicker {
+      display: block;
+      color: rgba($mk-sheet, 0.6);
+      font-family: monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 9px 0 9px;
+      color: $mk-sheet;
+      font-family: $mk-serif;
+      font-size: clamp(38px, 4.2vw, 56px);
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.12em;
+      text-shadow:
+        0 2px 10px rgba(0, 0, 0, 0.3),
+        0 0 28px rgba($mk-sakura, 0.38);
+
+      > span {
+        display: inline-block;
+        margin-left: 10px;
+        color: $mk-sakura;
+        font-size: 0.6em;
         font-weight: 400;
+        letter-spacing: 0.04em;
+        vertical-align: 0.28em;
       }
     }
-    
-    .market-desc {
-      margin: 0;
-      color: $text-secondary;
-      font-size: 15px;
-      letter-spacing: 1px;
+
+    .deck-caption {
+      display: block;
+      color: rgba($mk-sheet, 0.66);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+
+      // 颜文字：不让明朝体把它拉散
+      .deck-face {
+        margin-left: 5px;
+        color: $mk-sakura;
+        font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+        font-style: normal;
+        font-size: 12.5px;
+        letter-spacing: 0;
+        text-shadow: 0 0 12px rgba($mk-sakura, 0.6);
+      }
     }
   }
-  
-  .upload-work-btn {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 28px;
-    background: linear-gradient(135deg, $pink, $purple);
-    border: none;
-    border-radius: 50px;
-    color: white;
-    font-size: 16px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s;
-    box-shadow: 0 4px 20px rgba(255, 183, 197, 0.3);
-    
-    &:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 8px 30px rgba(255, 183, 197, 0.4);
+
+  // 朱印：新刊判子
+  .deck-sticker {
+    position: absolute;
+    top: 32px;
+    right: 22px;
+    display: grid;
+    place-content: center;
+    width: 74px;
+    height: 74px;
+    border-radius: 3px;
+    background-color: $mk-shu;
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.07) 0 2px,
+      transparent 2px 5px
+    );
+    color: $mk-sheet;
+    font-family: $mk-serif;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-align: center;
+    transform: rotate(-6deg);
+    box-shadow:
+      0 3px 10px rgba(0, 0, 0, 0.3),
+      0 0 0 3px rgba($mk-sheet, 0.92),
+      0 0 30px rgba($mk-shu, 0.38),
+      inset 0 0 0 2px rgba($mk-sheet, 0.55);
+
+    > span {
+      position: absolute;
+      top: -14px;
+      right: -12px;
+      color: $mk-sakura;
+      font-size: 21px;
+      line-height: 1;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
     }
   }
 }
 
-// 搜索区域
-.search-section {
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(12px);
-  border: 1px solid $border-light;
-  border-radius: 60px;
-  padding: 8px 8px 8px 24px;
-  margin-bottom: 40px;
-  
-  .search-wrapper {
+// 濃藍 console：频道提示 + 白紙検索框
+.deck-console {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 22px 24px 18px;
+  color: $mk-sheet;
+
+  .console-topline {
     display: flex;
     align-items: center;
-    gap: 16px;
-    
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .console-label {
+    color: rgba($mk-sheet, 0.86);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+
+    > span {
+      padding-right: 6px;
+      color: $mk-sakura;
+      font-size: 11px;
+    }
+  }
+
+  .console-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 3px 3px 12px;
+    border: 1px solid rgba($mk-ink, 0.16);
+    border-radius: 4px;
+    background: $mk-sheet;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: box-shadow 0.18s ease;
+
+    &:focus-within {
+      box-shadow: 0 0 0 3px rgba($mk-shu, 0.32);
+    }
+
     .search-input {
       flex: 1;
-      
+      min-width: 0;
+
       :deep(.el-input__wrapper) {
+        padding: 2px 0;
         background: transparent;
-        border: none;
         box-shadow: none;
-        padding: 12px 0;
-        
+
         .el-input__inner {
-          color: $text-primary;
-          font-size: 15px;
-          
+          height: 30px;
+          color: $mk-ink;
+          font-size: 13.5px;
+          font-weight: 400;
+          letter-spacing: 0.02em;
+
           &::placeholder {
-            color: $text-secondary;
+            color: $mk-ink-3;
+            letter-spacing: 0.06em;
           }
         }
-        
+
         .el-input__prefix {
-          color: $pink;
+          color: $mk-ink-3;
         }
       }
     }
-    
-    .filter-group {
+
+    .search-btn {
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
-      gap: 12px;
-      
-      .type-select {
-        width: 140px;
-        
-        :deep(.el-input__wrapper) {
-          background: rgba(255, 255, 255, 0.05);
-          border: 1px solid $border-light;
-          border-radius: 40px;
-          box-shadow: none;
-          
-          .el-input__inner {
-            color: $text-primary;
-          }
-        }
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 3px;
+      background: $mk-shu;
+      color: $mk-sheet;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.16s ease, transform 0.12s ease;
+
+      &:hover {
+        background: $mk-shu-2;
       }
-      
-      .search-btn {
-        width: 52px;
-        height: 52px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, $pink, $purple);
-        border: none;
-        color: white;
-        font-size: 20px;
-        cursor: pointer;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        transition: all 0.3s;
-        
-        &:hover {
-          transform: scale(1.05);
-        }
+
+      &:active {
+        transform: scale(0.95);
       }
     }
   }
-  
-  .stats-info {
-    padding: 8px 0 0;
-    
-    .stat-item {
-      color: $text-secondary;
-      font-size: 13px;
-      
-      .stat-value {
-        color: $pink;
-        font-weight: 600;
-        margin-right: 4px;
-      }
+
+  .console-foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: rgba($mk-sheet, 0.55);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+
+    .foot-face {
+      margin-left: 5px;
+      color: $mk-sakura;
+      font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      font-style: normal;
+      letter-spacing: 0;
+    }
+
+    .console-rule {
+      flex: 1;
+      height: 0;
+      border-top: 1px dashed rgba($mk-sheet, 0.28);
+    }
+  }
+}
+
+// 上传：封面上的描边小钮
+.upload-work-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 15px;
+  border: 1px solid rgba($mk-sheet, 0.34);
+  border-radius: 4px;
+  background: rgba($mk-sheet, 0.08);
+  color: $mk-sheet;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+
+  &:hover {
+    background: rgba($mk-sheet, 0.16);
+    border-color: rgba($mk-sheet, 0.5);
+    box-shadow: 0 0 20px rgba($mk-sakura, 0.28);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+}
+
+// 频道条：一排等宽频道签，铺满整行
+.deck-channels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid rgba($mk-ink, 0.12);
+  border-bottom: 1px solid rgba($mk-ink, 0.14);
+  background-color: $mk-sheet;
+  background-image: radial-gradient(circle, rgba($mk-ink, 0.05) 0.8px, transparent 1.3px);
+  background-size: 8px 8px;
+
+  .channel-label {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid rgba($mk-ink, 0.16);
+    border-radius: 3px;
+    background: rgba($mk-ink, 0.05);
+    color: $mk-ink-2;
+    font-family: $mk-serif;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0.18em;
+    white-space: nowrap;
+  }
+
+  .channel-tabs {
+    flex: 1;
+    min-width: 0;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .channel-tab {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 14px;
+    border: 1px solid rgba($mk-ink, 0.16);
+    border-radius: 3px;
+    background: $mk-sheet;
+    color: $mk-ink-2;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease,
+      box-shadow 0.16s ease;
+
+    &:hover {
+      background: rgba($mk-ink, 0.06);
+      border-color: rgba($mk-ink, 0.26);
+      color: $mk-ink;
+    }
+
+    &.is-active {
+      background: $mk-shu;
+      border-color: $mk-shu-2;
+      color: $mk-sheet;
+      font-weight: 700;
+      box-shadow:
+        0 2px 6px rgba($mk-shu, 0.32),
+        inset 0 0 0 1px rgba($mk-sheet, 0.22);
     }
   }
 }

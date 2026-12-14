@@ -6,7 +6,7 @@
   /* 创作工作台里由中栏容器给定高度，不再写死 85vh */
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(135deg, #fdf2f8 0%, #fef7ff 100%);
+  background: linear-gradient(135deg, var(--mk-accent-7, #fbeeeb) 0%, var(--mk-c-fef7ff, #fef7ff) 100%);
 }
 
 /* 编辑面板 */
@@ -16,7 +16,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  background: #ffffff;
+  background: var(--mk-white-surface, #ffffff);
   box-shadow: 3px 0 20px rgba(0, 0, 0, 0.08);
   transition: transform 0.32s cubic-bezier(0.25, 0.8, 0.25, 1);
   overflow-y: auto;
@@ -32,8 +32,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 13px 18px;
-  background: #ffffff;
-  border-bottom: 1px solid #f2e3e9;
+  background: var(--mk-white-surface, #ffffff);
+  border-bottom: 1px solid var(--mk-border-2, #e6e2d8);
   position: sticky;
   top: 0;
   z-index: 101;
@@ -41,7 +41,7 @@
 
 .panel-title {
   margin: 0;
-  color: #3d2b32;
+  color: var(--mk-ink, #2c3542);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -50,7 +50,7 @@
 .panel-tabs {
   display: flex;
   gap: 4px;
-  background: #fdeef3;
+  background: var(--mk-accent-7, #fbeeeb);
   padding: 3px;
   border-radius: 9px;
 }
@@ -58,7 +58,7 @@
 .panel-tab {
   border: none;
   background: transparent;
-  color: #a84463;
+  color: var(--mk-accent-2, #b3462f);
   font-size: 12px;
   padding: 6px 14px;
   border-radius: 7px;
@@ -67,16 +67,16 @@
 }
 
 .panel-tab.is-active {
-  background: #fff;
-  color: #c81f4a;
+  background: var(--mk-white-surface, #fff);
+  color: var(--mk-accent-2, #b3462f);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(200, 31, 74, 0.12);
+  box-shadow: 0 1px 3px var(--mk-c-r200_31_74-a12, rgba(200, 31, 74, 0.12));
 }
 
 .toggle-btn {
   background: rgba(255, 255, 255, 0.3);
   border: none;
-  color: #c81f4a;
+  color: var(--mk-accent-2, #b3462f);
   cursor: pointer;
   width: 32px;
   height: 32px;
@@ -92,13 +92,13 @@
   transform: scale(1.08);
 }
 
-.panel-section { padding: 16px 18px; border-bottom: 1px solid #f7e6ec; }
+.panel-section { padding: 16px 18px; border-bottom: 1px solid var(--mk-c-f7e6ec, #f7e6ec); }
 
 .section-title {
   margin-top: 0;
-  color: #3d2b32;
+  color: var(--mk-ink, #2c3542);
   font-size: 14px;
-  border-left: 3px solid #e8467c;
+  border-left: 3px solid var(--mk-accent, #c9553f);
   padding-left: 9px;
   margin-bottom: 14px;
   font-weight: 600;

@@ -73,6 +73,6 @@ export function buildCoverStyle(project: Pick<Project, 'cover_url'>, baseUrl: st
   return {
     backgroundImage: project.cover_url
       ? `url(${baseUrl}${project.cover_url})`
-      : 'linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%)'
+      : 'linear-gradient(135deg, #f6f0e8 0%, #f0e7db 100%)'
   }
 }

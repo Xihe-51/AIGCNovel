@@ -1,0 +1,238 @@
+/* ==========================================================================
+   主题变量层：和紙（日间） / 星空夜（夜间）
+   - 所有页面样式只引用这里的变量，切换主题时不需要重新编译 SCSS
+   - 变量一律带 fallback：静态网页包播放器不加载本文件也能保持浅色外观
+   - 夜间标记：<html class="dark" data-mk-theme="night">
+   ========================================================================== */
+
+:root {
+	/* ===== 纸面 ===== */
+	--mk-paper: #f7f2e7;
+	--mk-shell: #fffdf8;
+	--mk-shell-2: #f8f3e9;
+	--mk-card: #f1e9d8;
+	--mk-card-2: #e9dfcb;
+	--mk-white-surface: #ffffff;
+
+	/* ===== 墨（文字层级） ===== */
+	--mk-ink: #2c3542;
+	--mk-ink-2: #5d6a7b;
+	--mk-ink-3: #94a0ae;
+	--mk-ink-4: #a9b4c0;
+	--mk-ink-5: #c3ccd6;
+
+	/* ===== 线 ===== */
+	--mk-line: rgba(44, 53, 66, 0.14);
+	--mk-line-2: rgba(44, 53, 66, 0.1);
+	--mk-border: #d8d2c4;
+	--mk-border-2: #e6e2d8;
+	--mk-border-3: #eeeae2;
+	--mk-border-4: #f5f2ea;
+
+	/* ===== 朱（强调） ===== */
+	--mk-accent: #c9553f;
+	--mk-accent-2: #b3462f;
+	--mk-accent-3: #d97a66;
+	--mk-accent-4: #e5a193;
+	--mk-accent-5: #efc4bb;
+	--mk-accent-6: #f4d6d0;
+	--mk-accent-7: #fbeeeb;
+	--mk-accent-soft: #f6e3de;
+	--mk-accent-soft-2: #f2d3d0;
+
+	/* ===== 语义色 ===== */
+	--mk-sage: #6f9577;
+	--mk-sage-soft: #e7efe4;
+	--mk-sage-soft-2: #cfe3d4;
+	--mk-gold: #b8823a;
+	--mk-gold-2: #b88230;
+	--mk-danger: #d9584f;
+	--mk-sakura: #eecdd2;
+	--mk-indigo: #2f3f57;
+	--mk-indigo-2: #3f5a7a;
+	--mk-sky: #9fb3d1;
+	--mk-sky-soft: #eef3f8;
+	--mk-warn-soft: #f9efdc;
+
+	/* ===== rgb 三元组：给 rgb(var(--x-rgb) / a) 用 ===== */
+	--mk-ink-rgb: 44 53 66;
+	--mk-accent-rgb: 201 85 63;
+	--mk-shell-rgb: 255 253 248;
+	--mk-danger-rgb: 217 88 79;
+	--mk-sage-rgb: 111 149 119;
+	--mk-indigo-2-rgb: 74 122 168;
+	--mk-sakura-rgb: 238 205 210;
+	--mk-sky-rgb: 159 179 209;
+	--mk-white-rgb: 255 255 255;
+
+	/* ===== 阴影 ===== */
+	--mk-sh-1: 0 1px 2px rgba(44, 53, 66, 0.06);
+	--mk-sh-2: 0 12px 30px -18px rgba(44, 53, 66, 0.45);
+	--mk-sh-3: 0 26px 64px rgba(44, 53, 66, 0.22);
+
+	/* ===== 页面底纹：生成り和紙 + 方眼 + 网点 + 樱/蓝两团光 ===== */
+	--mk-paper-bg-image:
+		radial-gradient(680px 420px at 10% -6%, rgba(238, 205, 210, 0.5) 0%, transparent 68%),
+		radial-gradient(560px 400px at 92% -2%, rgba(159, 179, 209, 0.38) 0%, transparent 70%),
+		radial-gradient(circle, rgba(44, 53, 66, 0.055) 0.9px, transparent 1.5px),
+		linear-gradient(rgba(44, 53, 66, 0.045) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(44, 53, 66, 0.045) 1px, transparent 1px);
+	--mk-paper-bg-size: 100% 100%, 100% 100%, 9px 9px, 28px 28px, 28px 28px;
+	--mk-paper-bg-repeat: no-repeat, no-repeat, repeat, repeat, repeat;
+}
+
+/* ==========================================================================
+   星空夜：深藍底 + 星点 + 星云光晕
+   ========================================================================== */
+html.dark {
+	color-scheme: dark;
+
+	--mk-paper: #0a1020;
+	--mk-shell: #111a2e;
+	--mk-shell-2: #0e1628;
+	--mk-card: #152036;
+	--mk-card-2: #1b2942;
+	--mk-white-surface: #131d33;
+
+	--mk-ink: #e8eefc;
+	--mk-ink-2: #a9b8d6;
+	--mk-ink-3: #7d8dab;
+	--mk-ink-4: #65748f;
+	--mk-ink-5: #55637d;
+
+	--mk-line: rgba(150, 180, 240, 0.16);
+	--mk-line-2: rgba(150, 180, 240, 0.1);
+	--mk-border: #24324d;
+	--mk-border-2: #1e2a42;
+	--mk-border-3: #1a2439;
+	--mk-border-4: #162033;
+
+	--mk-accent: #e8705a;
+	--mk-accent-2: #cf5a44;
+	--mk-accent-3: #f08d78;
+	--mk-accent-4: #6b332d;
+	--mk-accent-5: #43231f;
+	--mk-accent-6: #2c1a1e;
+	--mk-accent-7: #1f1620;
+	--mk-accent-soft: #261a21;
+	--mk-accent-soft-2: #2d1c22;
+
+	--mk-sage: #7fb08a;
+	--mk-sage-soft: #18272a;
+	--mk-sage-soft-2: #1f332f;
+	--mk-sage-deep: #93c49d;
+	--mk-card-2-deep: #22314d;
+	--mk-gold: #e0b565;
+	--mk-gold-2: #d4a654;
+	--mk-danger: #ef6f66;
+	--mk-sakura: #b98fa6;
+	--mk-indigo: #c3d2f2;
+	--mk-indigo-2: #9db6e0;
+	--mk-sky: #8fb0e0;
+	--mk-sky-soft: #17233a;
+	--mk-warn-soft: #2b2416;
+
+	--mk-ink-rgb: 232 238 252;
+	--mk-accent-rgb: 232 112 90;
+	--mk-shell-rgb: 17 26 46;
+	--mk-danger-rgb: 239 111 102;
+	--mk-sage-rgb: 127 176 138;
+	--mk-indigo-2-rgb: 157 182 224;
+	--mk-sakura-rgb: 185 143 166;
+	--mk-sky-rgb: 143 176 224;
+	--mk-white-rgb: 19 29 51;
+
+	--mk-sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+	--mk-sh-2: 0 14px 34px -18px rgba(0, 0, 0, 0.85);
+	--mk-sh-3: 0 26px 64px rgba(0, 0, 0, 0.55);
+
+	/* 星点（9 颗手工定位的大星）+ 两层平铺细星 + 两团星云 + 夜空底色 */
+	--mk-paper-bg-image:
+		radial-gradient(1.8px 1.8px at 14% 12%, rgba(255, 255, 255, 0.95) 50%, transparent 100%),
+		radial-gradient(1.3px 1.3px at 37% 26%, rgba(200, 225, 255, 0.85) 50%, transparent 100%),
+		radial-gradient(2px 2px at 72% 9%, rgba(255, 240, 205, 0.95) 50%, transparent 100%),
+		radial-gradient(1.2px 1.2px at 88% 31%, rgba(210, 230, 255, 0.8) 50%, transparent 100%),
+		radial-gradient(1.5px 1.5px at 56% 44%, rgba(255, 255, 255, 0.75) 50%, transparent 100%),
+		radial-gradient(1.1px 1.1px at 23% 62%, rgba(190, 215, 255, 0.75) 50%, transparent 100%),
+		radial-gradient(1.6px 1.6px at 79% 66%, rgba(255, 232, 195, 0.9) 50%, transparent 100%),
+		radial-gradient(1.1px 1.1px at 44% 83%, rgba(255, 255, 255, 0.7) 50%, transparent 100%),
+		radial-gradient(1.3px 1.3px at 9% 88%, rgba(200, 225, 255, 0.75) 50%, transparent 100%),
+		radial-gradient(circle, rgba(255, 255, 255, 0.55) 0.7px, transparent 1.3px),
+		radial-gradient(circle, rgba(190, 215, 255, 0.35) 0.6px, transparent 1.2px),
+		radial-gradient(900px 520px at 12% -8%, rgba(86, 120, 230, 0.3) 0%, transparent 70%),
+		radial-gradient(760px 460px at 92% 2%, rgba(150, 110, 230, 0.22) 0%, transparent 72%),
+		linear-gradient(180deg, #070c18 0%, #0a1020 48%, #0d1528 100%);
+	--mk-paper-bg-size:
+		100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+		100% 100%, 100% 100%, 100% 100%, 100% 100%,
+		190px 190px, 260px 260px,
+		100% 100%, 100% 100%, 100% 100%;
+	--mk-paper-bg-repeat:
+		no-repeat, no-repeat, no-repeat, no-repeat, no-repeat,
+		no-repeat, no-repeat, no-repeat, no-repeat,
+		repeat, repeat,
+		no-repeat, no-repeat, no-repeat;
+}
+
+/* 夜间页面底色：覆盖 App.vue 的 body{background:white} 与 base.css 的系统暗色 */
+html.dark body {
+	background: var(--mk-paper);
+	color: var(--mk-ink);
+}
+
+html.dark {
+	--color-background: var(--mk-paper);
+	--color-background-soft: var(--mk-shell-2);
+	--color-background-mute: var(--mk-card);
+	--color-text: var(--mk-ink);
+	--color-heading: var(--mk-ink);
+	--color-border: var(--mk-border-2);
+	--color-border-hover: var(--mk-border);
+}
+
+/* ==========================================================================
+   Element Plus 夜间口径：沿用官方暗色结构，但整体偏藍而不是官方那套灰黑
+   ========================================================================== */
+html.dark {
+	--el-color-primary: #e8705a;
+	--el-color-primary-light-3: #d96652;
+	--el-color-primary-light-5: #b5513f;
+	--el-color-primary-light-7: #7a3a30;
+	--el-color-primary-light-8: #552b25;
+	--el-color-primary-light-9: #33201f;
+	--el-color-primary-dark-2: #f08d78;
+
+	--el-bg-color: #111a2e;
+	--el-bg-color-page: #0a1020;
+	--el-bg-color-overlay: #152036;
+
+	--el-text-color-primary: #e8eefc;
+	--el-text-color-regular: #a9b8d6;
+	--el-text-color-secondary: #7d8dab;
+	--el-text-color-placeholder: #65748f;
+	--el-text-color-disabled: #55637d;
+
+	--el-border-color: #24324d;
+	--el-border-color-light: #1e2a42;
+	--el-border-color-lighter: #1a2439;
+	--el-border-color-extra-light: #162033;
+	--el-border-color-dark: #2c3c5a;
+	--el-border-color-darker: #364868;
+
+	--el-fill-color: #1b2942;
+	--el-fill-color-light: #172238;
+	--el-fill-color-lighter: #141d31;
+	--el-fill-color-extra-light: #111a2c;
+	--el-fill-color-dark: #1f2e4a;
+	--el-fill-color-darker: #24344f;
+	--el-fill-color-blank: transparent;
+
+	--el-mask-color: rgba(4, 8, 18, 0.72);
+	--el-mask-color-extra-light: rgba(4, 8, 18, 0.5);
+
+	--el-box-shadow: 0 12px 32px 4px rgba(0, 0, 0, 0.5), 0 8px 20px rgba(0, 0, 0, 0.6);
+	--el-box-shadow-light: 0 0 12px rgba(0, 0, 0, 0.6);
+	--el-box-shadow-lighter: 0 0 6px rgba(0, 0, 0, 0.6);
+	--el-box-shadow-dark: 0 16px 48px 16px rgba(0, 0, 0, 0.7), 0 12px 32px #000000,
+		0 8px 16px -8px #000000;
+}

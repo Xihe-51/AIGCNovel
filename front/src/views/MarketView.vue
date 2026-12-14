@@ -3,86 +3,98 @@
     <TechNavCircle />
     
     <div class="market-container">
-      <!-- 头部区域 -->
-      <div class="market-header">
-        <div class="header-left">
-          <h1 class="market-title">
-            <span class="title-main">资源市场</span>
-            <span class="title-sub">素材工坊</span>
-          </h1>
-          <p class="market-desc">发现高质量创作素材，让你的故事更精彩</p>
-        </div>
-        
-        <button 
-          class="upload-work-btn" 
-          @click="showUploadDialog"
-          v-if="userId"
-        >
-          <el-icon><Upload /></el-icon>
-          <span>上传素材</span>
-        </button>
-      </div>
+      <!-- 媒体台：报头 + 频道 -->
+      <div class="market-deck">
+        <div class="market-deck-header">
+          <div class="deck-heading">
+            <div class="deck-brand">
+              <span class="deck-kicker">素材情报站 / ASSET SIGNAL</span>
+              <h1>
+                资源市场
+                <span>!!</span>
+              </h1>
+              <span class="deck-caption">
+                发现高质量创作素材，让你的故事更精彩
+                <em class="deck-face" aria-hidden="true">(・ω・)ﾉ</em>
+              </span>
+            </div>
+            <span class="deck-sticker" aria-hidden="true">
+              素材
+              <br />
+              新鲜事
+              <span>✦</span>
+            </span>
+          </div>
 
-      <!-- 搜索栏 -->
-      <div class="search-section">
-        <div class="search-wrapper">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索你想要的素材..."
-            class="search-input"
-            clearable
-            @clear="handleSearch"
-            @keyup.enter="handleSearch"
-          >
-            <template #prefix>
-              <el-icon><Search /></el-icon>
-            </template>
-          </el-input>
-          
-          <div class="filter-group">
-            <el-select
-              v-model="searchType"
-              placeholder="全部类型"
-              class="type-select"
-              clearable
-              @change="handleSearch"
+          <div class="deck-console">
+            <div class="console-topline">
+              <span class="console-label">
+                <span aria-hidden="true">◈</span>
+                选择你的素材频道
+              </span>
+              <button
+                v-if="userId"
+                class="upload-work-btn"
+                @click="showUploadDialog"
+              >
+                <el-icon><Upload /></el-icon>
+                <span>上传素材</span>
+              </button>
+            </div>
+
+            <div class="console-search">
+              <el-input
+                v-model="searchKeyword"
+                placeholder="搜索你想要的素材..."
+                class="search-input"
+                clearable
+                @clear="handleSearch"
+                @keyup.enter="handleSearch"
+              >
+                <template #prefix>
+                  <el-icon><Search /></el-icon>
+                </template>
+              </el-input>
+              <button class="search-btn" @click="handleSearch">
+                <el-icon><Search /></el-icon>
+              </button>
+            </div>
+
+            <div class="console-foot">
+              <span>
+                共 {{ totalResources }} 个素材在架
+                <em class="foot-face" aria-hidden="true">(*´▽｀*)</em>
+              </span>
+              <span class="console-rule" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="deck-channels">
+          <span class="channel-label">素材频道</span>
+          <div class="channel-tabs">
+            <button
+              v-for="option in typeOptions"
+              :key="option.value"
+              class="channel-tab"
+              :class="{ 'is-active': searchType === option.value }"
+              type="button"
+              @click="selectType(option.value)"
             >
-              <el-option label="全部" value="" />
-              <el-option label="角色" value="角色">
-                <div class="select-option">
-                  <span>👤 角色</span>
-                </div>
-              </el-option>
-              <el-option label="背景" value="背景">
-                <div class="select-option">
-                  <span>🏞️ 背景</span>
-                </div>
-              </el-option>
-              <el-option label="CG" value="CG">
-                <div class="select-option">
-                  <span>🎨 CG</span>
-                </div>
-              </el-option>
-              <el-option label="其他" value="其他">
-                <div class="select-option">
-                  <span>📦 其他</span>
-                </div>
-              </el-option>
-            </el-select>
-            
-            <button class="search-btn" @click="handleSearch">
-              <el-icon><Search /></el-icon>
+              {{ option.label }}
             </button>
           </div>
         </div>
-        
-        <!-- 统计信息 -->
-        <div class="stats-info">
-          <span class="stat-item">
-            <span class="stat-value">{{ totalResources }}</span>
-            <span class="stat-label">个素材</span>
-          </span>
-        </div>
+      </div>
+
+      <!-- 分区条 -->
+      <div class="list-toolbar">
+        <h2 class="toolbar-heading">{{ searchType || '全部素材' }}</h2>
+        <span class="toolbar-count">
+          <b>{{ totalResources }}</b>
+          件
+        </span>
+        <span class="toolbar-rule" aria-hidden="true"></span>
       </div>
 
       <!-- 资源网格 -->
@@ -103,14 +115,18 @@
       <div class="empty-state" v-if="resources.length === 0">
         <div class="empty-illustration">
           <svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg">
-            <rect x="30" y="40" width="60" height="70" rx="8" fill="#ffb7c540" />
-            <rect x="110" y="30" width="60" height="80" rx="8" fill="#c9a9e840" />
-            <circle cx="60" cy="75" r="12" fill="#ffb7c5" />
-            <rect x="130" y="55" width="20" height="30" rx="4" fill="#c9a9e8" />
-            <path d="M60,120 L100,105 L140,120" fill="none" stroke="#a8e6cf" stroke-width="2" />
+            <rect x="30" y="40" width="60" height="70" rx="6" fill="#eecdd299" />
+            <rect x="110" y="30" width="60" height="80" rx="6" fill="#2c35421f" />
+            <circle cx="60" cy="75" r="12" fill="#c9553f" />
+            <rect x="130" y="55" width="20" height="30" rx="3" fill="#2f3f57" />
+            <path d="M60,120 L100,105 L140,120" fill="none" stroke="#94a0ae" stroke-width="2" />
           </svg>
         </div>
-        <p class="empty-text">暂无素材，快来上传第一个吧 ✨</p>
+        <p class="empty-text">
+          暂无素材
+          <em class="empty-face" aria-hidden="true">(´･ω･｀)</em>
+          快来上传第一个吧 ✨
+        </p>
       </div>
 
       <!-- 分页 -->
@@ -213,6 +229,14 @@ const totalResources = ref(0)
 const searchKeyword = ref('')
 const searchType = ref('')
 
+const typeOptions = [
+  { label: '全部', value: '' },
+  { label: '角色', value: '角色' },
+  { label: '背景', value: '背景' },
+  { label: 'CG', value: 'CG' },
+  { label: '其他', value: '其他' }
+]
+
 const currentResource = ref<Resource>({})
 const detailDialogVisible = ref(false)
 
@@ -255,9 +279,17 @@ const handleSearch = () => {
   fetchResources()
 }
 
+const selectType = (value: string) => {
+  if (searchType.value === value) return
+  searchType.value = value
+  handleSearch()
+}
+
 const showResourceDetail = async (resource: Resource) => {
+  const resourceId = resource.resource_id
+  if (!resourceId) return
   try {
-    const detail: any = await getResourceDetail(resource.resource_id)
+    const detail: any = await getResourceDetail(resourceId)
     currentResource.value = detail?.data?.data ?? resource
     detailDialogVisible.value = true
   } catch (error) {
@@ -294,9 +326,11 @@ const openReferenceDialog = async (resource: Resource) => {
 }
 
 const submitReference = async (projectId: number) => {
+  const resourceId = currentResource.value.resource_id
+  if (!resourceId) return
   referencing.value = true
   try {
-    await referenceResource(currentResource.value.resource_id, projectId)
+    await referenceResource(resourceId, projectId)
     ElMessage.success('已引用到项目')
     referenceDialogVisible.value = false
     await refreshCurrentResource()
@@ -339,12 +373,14 @@ const submitImport = async (projectId: number) => {
 }
 
 const proceedDownload = async (resource: Resource) => {
+  const resourceId = resource.resource_id
+  if (!resourceId) return
   try {
-    await incrementDownloadCount(resource.resource_id)
+    await incrementDownloadCount(resourceId)
     fetchResources()
     const link = document.createElement('a')
-    link.href = `${BASE_URL}${resource.file_url}`
-    link.download = resource.title
+    link.href = `${BASE_URL}${resource.file_url ?? ''}`
+    link.download = resource.title || 'resource'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
@@ -379,13 +415,15 @@ const editResource = (resource: Resource) => {
 }
 
 const confirmDelete = async (resource: Resource) => {
+  const resourceId = resource.resource_id
+  if (!resourceId) return
   const confirmed = await confirmAction(`确定要删除"${resource.title}"吗？`, {
     title: '删除确认',
     confirmButtonText: '删除',
   })
   if (!confirmed) return
   try {
-    await deleteResource(resource.resource_id)
+    await deleteResource(resourceId)
     ElMessage.success('删除成功')
     fetchResources()
   } catch (error: any) {

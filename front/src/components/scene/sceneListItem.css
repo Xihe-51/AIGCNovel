@@ -4,13 +4,13 @@
 		align-items: center;
 		justify-content: center;
 		font-size: 12px;
-		color: #b37d8f;
+		color: var(--mk-ink-3, #94a0ae);
 		padding: 16px;
 		text-align: center;
 	}
 
 	.slp-error {
-		color: #d9534f;
+		color: var(--mk-danger, #d9584f);
 	}
 
 	.slp-list {
@@ -33,12 +33,12 @@
 	}
 
 	.slp-item:hover {
-		background: #fdf1f5;
+		background: var(--mk-shell, #fffdf8);
 	}
 
 	.slp-item.is-active {
-		background: #fde3eb;
-		border-left-color: #e8467c;
+		background: var(--mk-c-fde3eb, #fde3eb);
+		border-left-color: var(--mk-accent, #c9553f);
 	}
 
 	.slp-item.is-dragging {
@@ -46,12 +46,12 @@
 	}
 
 	.slp-item.is-drag-over {
-		background: #fdeef3;
-		box-shadow: inset 0 2px 0 #e8467c;
+		background: var(--mk-accent-7, #fbeeeb);
+		box-shadow: inset 0 2px 0 var(--mk-accent, #c9553f);
 	}
 
 	.slp-item.is-drag-over.is-drag-over-after {
-		box-shadow: inset 0 -2px 0 #e8467c;
+		box-shadow: inset 0 -2px 0 var(--mk-accent, #c9553f);
 	}
 
 	.slp-grip {
@@ -59,7 +59,7 @@
 		width: 12px;
 		font-size: 11px;
 		line-height: 1;
-		color: #d9b6c2;
+		color: var(--mk-c-d9b6c2, #d9b6c2);
 		cursor: grab;
 		text-align: center;
 	}
@@ -69,7 +69,7 @@
 	}
 
 	.slp-item:hover .slp-grip {
-		color: #c81f4a;
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	.slp-thumb {
@@ -78,7 +78,7 @@
 		border-radius: 6px;
 		overflow: hidden;
 		flex-shrink: 0;
-		background: #f4e3e9;
+		background: var(--mk-c-f4e3e9, #f4e3e9);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -94,7 +94,7 @@
 	.slp-thumb-idx {
 		font-size: 12px;
 		font-weight: 600;
-		color: #c98aa0;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.slp-meta {
@@ -104,20 +104,20 @@
 
 	.slp-name {
 		font-size: 13px;
-		color: #3d2b32;
+		color: var(--mk-ink, #2c3542);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 
 	.slp-item.is-active .slp-name {
-		color: #a3163c;
+		color: var(--mk-accent-2, #b3462f);
 		font-weight: 600;
 	}
 
 	.slp-sub {
 		font-size: 11px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 		margin-top: 1px;
 	}
 
@@ -130,7 +130,7 @@
 		border: none;
 		border-radius: 5px;
 		background: transparent;
-		color: #c9a2ae;
+		color: var(--mk-ink-3, #94a0ae);
 		font-size: 12px;
 		line-height: 1;
 		cursor: pointer;
@@ -144,8 +144,8 @@
 	}
 
 	.slp-dup:hover {
-		background: #fdeef3;
-		color: #c81f4a;
+		background: var(--mk-accent-7, #fbeeeb);
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	.slp-del {
@@ -153,8 +153,8 @@
 	}
 
 	.slp-del:hover {
-		background: #fbe3e6;
-		color: #d9534f;
+		background: var(--mk-c-fbe3e6, #fbe3e6);
+		color: var(--mk-danger, #d9584f);
 	}
 
 	.slp-add {
@@ -165,18 +165,18 @@
 		gap: 5px;
 		margin: 8px;
 		padding: 9px;
-		border: 1px dashed #f0b8ca;
+		border: 1px dashed var(--mk-c-f0b8ca, #f0b8ca);
 		border-radius: 9px;
-		background: #fff;
-		color: #c81f4a;
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 12px;
 		cursor: pointer;
 		transition: all 0.15s;
 	}
 
 	.slp-add:hover:not(:disabled) {
-		background: #fdeef3;
-		border-color: #e8467c;
+		background: var(--mk-accent-7, #fbeeeb);
+		border-color: var(--mk-accent, #c9553f);
 	}
 
 	.slp-add:disabled {

@@ -2,16 +2,16 @@
 	.hp-note {
 		margin-top: 10px;
 		font-size: 12px;
-		color: #1f9d55;
-		background: #f4fbf6;
-		border: 1px solid #cdebd8;
+		color: var(--mk-sage, #6f9577);
+		background: var(--mk-sage-soft, #e7efe4);
+		border: 1px solid var(--mk-sage-soft-2, #cfe3d4);
 		border-radius: 8px;
 		padding: 8px 10px;
 	}
 
 	.hp-error {
 		font-size: 12px;
-		color: #d33;
+		color: var(--mk-danger, #d9584f);
 		padding: 8px;
 	}
 
@@ -28,61 +28,61 @@
 		gap: 2px;
 		padding: 8px 10px;
 		border-radius: 9px;
-		border: 1px solid #f5e4ea;
-		background: #fffafc;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
+		background: var(--mk-border-4, #f5f2ea);
 	}
 
 	.pt-stat.is-good {
-		border-color: #cdeeda;
-		background: #eefaf4;
+		border-color: var(--mk-sage-soft-2, #cfe3d4);
+		background: var(--mk-sage-soft, #e7efe4);
 	}
 
 	.pt-stat.is-bad {
-		border-color: #f3c9d3;
-		background: #fff5f7;
+		border-color: var(--mk-card-2, #e9dfcb);
+		background: var(--mk-accent-7, #fbeeeb);
 	}
 
 	.pt-stat.is-warn {
-		border-color: #f6dfc8;
-		background: #fff8f0;
+		border-color: var(--mk-card, #f1e9d8);
+		background: var(--mk-shell, #fffdf8);
 	}
 
 	.pt-stat-num {
 		font-size: 18px;
 		font-weight: 600;
-		color: #3d2b32;
+		color: var(--mk-ink, #2c3542);
 	}
 
 	.pt-stat-label {
 		font-size: 10px;
-		color: #8a6a76;
+		color: var(--mk-ink-2, #5d6a7b);
 	}
 
 	.pt-note {
 		font-size: 11px;
-		color: #a8562a;
+		color: var(--mk-accent-2, #b3462f);
 		margin-bottom: 8px;
 	}
 
 	.pt-section-title {
 		font-size: 12px;
 		font-weight: 600;
-		color: #8a6a76;
+		color: var(--mk-ink-2, #5d6a7b);
 		margin: 12px 0 6px;
 	}
 
 	.pt-path-list {
 		max-height: 300px;
 		overflow-y: auto;
-		border: 1px solid #f5e4ea;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 9px;
 		padding: 6px 8px;
-		background: #fffafc;
+		background: var(--mk-border-4, #f5f2ea);
 	}
 
 	.pt-path {
 		padding: 6px 0;
-		border-bottom: 1px dashed #f7e3ea;
+		border-bottom: 1px dashed var(--mk-border-2, #e6e2d8);
 	}
 
 	.pt-path:last-child {
@@ -98,7 +98,7 @@
 
 	.pt-path-idx {
 		font-size: 10px;
-		color: #b07a8c;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.pt-end {
@@ -108,24 +108,24 @@
 	}
 
 	.pt-end.ending {
-		color: #1f9d76;
-		background: #eefaf4;
+		color: var(--mk-sage, #6f9577);
+		background: var(--mk-sage-soft, #e7efe4);
 	}
 
 	.pt-end.dead {
-		color: #c0392b;
-		background: #fff0f2;
+		color: var(--mk-danger, #d9584f);
+		background: var(--mk-c-fff0f2, #fff0f2);
 	}
 
 	.pt-end.loop {
-		color: #a8562a;
-		background: #fff6ec;
+		color: var(--mk-accent-2, #b3462f);
+		background: var(--mk-c-fff6ec, #fff6ec);
 	}
 
 	.pt-path-len {
 		margin-left: auto;
 		font-size: 10px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.pt-path-flow {
@@ -134,7 +134,7 @@
 		align-items: center;
 		gap: 3px;
 		font-size: 11px;
-		color: #475569;
+		color: var(--mk-ink-2, #5d6a7b);
 	}
 
 	.pt-path-node {
@@ -142,17 +142,17 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		background: #fdf3f7;
+		background: var(--mk-accent-7, #fbeeeb);
 		border-radius: 5px;
 		padding: 1px 5px;
 	}
 
 	.pt-path-arrow {
-		color: #c9a2ae;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.pt-path-more {
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.pt-path-choices {
@@ -164,9 +164,9 @@
 
 	.pt-path-choice {
 		font-size: 10px;
-		color: #a84463;
-		background: #fff;
-		border: 1px solid #f6d6e2;
+		color: var(--mk-accent-2, #b3462f);
+		background: var(--mk-white-surface, #fff);
+		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 5px;
 		padding: 0 5px;
 	}
@@ -181,14 +181,14 @@
 	}
 
 	.pt-dead:hover {
-		background: #fff5f8;
+		background: var(--mk-accent-7, #fbeeeb);
 	}
 
 	.pt-dead-text {
 		flex: 1;
 		min-width: 0;
 		font-size: 11px;
-		color: #475569;
+		color: var(--mk-ink-2, #5d6a7b);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -197,14 +197,14 @@
 	.pt-dead-count {
 		flex-shrink: 0;
 		font-size: 10px;
-		color: #b07a8c;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.pt-cycle {
 		font-size: 11px;
-		color: #a8562a;
-		background: #fff8f0;
-		border: 1px solid #f6dfc8;
+		color: var(--mk-accent-2, #b3462f);
+		background: var(--mk-shell, #fffdf8);
+		border: 1px solid var(--mk-card, #f1e9d8);
 		border-radius: 7px;
 		padding: 6px 8px;
 		margin-bottom: 6px;

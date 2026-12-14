@@ -76,7 +76,7 @@
 					:rows="2"
 				/>
 				<div class="rich-markup-tip">
-					支持 **加粗**、[color=#e8467c]彩色[/color]、[ruby=zhùyīn]注音[/ruby]
+					支持 **加粗**、[color=#c9553f]彩色[/color]、[ruby=zhùyīn]注音[/ruby]
 				</div>
 				<div class="dlg-translation-bar">
 					<el-button

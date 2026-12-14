@@ -3,81 +3,87 @@
 // ========== 响应式调整 ==========
 @media (max-width: 1400px) {
   .project-container {
-    padding: 70px 24px 24px;
+    padding: 24px;
   }
-  
+
   .left-section-title h2 {
-    font-size: 40px;
+    font-size: 32px;
   }
-  
+
   .left-section-title .subtitle {
-    font-size: 20px;
+    font-size: 13px;
   }
 }
 
 @media (max-width: 1200px) {
   .project-container {
     flex-wrap: wrap;
+    padding: 20px;
+    height: auto;
+    max-height: none;
+    overflow-y: auto;
   }
-  
+
   .stats-container {
     width: 100%;
     min-width: auto;
     height: auto;
     max-height: 400px;
   }
-  
+
   .left {
     min-width: auto;
+    width: 100%;
     height: auto;
+    overflow: visible;
   }
-  
+
   .charts-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .project-list {
+    overflow-y: visible;
   }
 }
 
 @media (max-width: 768px) {
   .project-container {
-    padding: 60px 16px 16px;
+    padding: 16px;
   }
-  
+
   .charts-grid {
     grid-template-columns: 1fr;
   }
-  
+
   .project-list {
     grid-template-columns: 1fr;
   }
 
-  .project-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-
-    .project-search {
-      width: 100%;
-    }
-  }
-  
   .project-header {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 12px;
-    
+
     .header-actions {
       width: 100%;
       min-width: auto;
+      margin-left: 0;
       justify-content: space-between;
-      padding: 6px 6px 6px 16px;
+      padding: 5px 5px 5px 14px;
     }
   }
-  
-  .left-section-title h2 {
-    font-size: 32px;
+
+  .project-toolbar {
+    flex-basis: auto;
+    max-width: 100%;
   }
-  
+
+  .left-section-title h2 {
+    font-size: 28px;
+  }
+
   .left-section-title .subtitle {
-    font-size: 18px;
+    font-size: 13px;
   }
 }

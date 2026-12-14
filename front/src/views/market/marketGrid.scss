@@ -1,65 +1,163 @@
-@use './marketVars' as *;
+@use '../home/homeVars' as *;
+
+// ========== 本页专属口径：日系轻小说 / 同人工作台 ==========
+$mk-paper: var(--mk-paper, #f7f2e7);
+$mk-sheet: var(--mk-shell, #fffdf8);
+$mk-ink: var(--mk-ink, #2c3542);
+$mk-ink-2: var(--mk-ink-2, #5d6a7b);
+$mk-ink-3: var(--mk-ink-3, #94a0ae);
+$mk-indigo: var(--mk-indigo, #2f3f57);
+$mk-shu: var(--mk-accent, #c9553f);
+$mk-shu-2: var(--mk-accent-2, #b3462f);
+$mk-sakura: var(--mk-sakura, #eecdd2);
+$mk-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Serif SC',
+  'Songti SC', 'STSong', 'SimSun', serif;
+
+// 目次条：明朝見出し + 件数 + 一条通到底的細罫
+.list-toolbar {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 2px 12px;
+}
+
+.toolbar-heading {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  color: $mk-ink;
+  font-family: $mk-serif;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+}
+
+// 件数：与見出し同基线，数字用明朝体放大、单位缩小
+.toolbar-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  flex-shrink: 0;
+  color: $mk-ink-3;
+  font-family: $mk-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.1em;
+
+  b {
+    color: $mk-ink;
+    font-family: $mk-serif;
+    font-size: 21px;
+    font-weight: 600;
+    font-style: normal;
+    letter-spacing: 0.02em;
+  }
+}
+
+// 细罫：从件数后一直拉到行尾
+.toolbar-rule {
+  flex: 1;
+  min-width: 24px;
+  height: 0;
+  margin: 0 2px 3px;
+  border-top: 1px solid rgba($mk-ink, 0.3);
+}
 
 // 资源网格
 .resource-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 24px;
-  margin-bottom: 40px;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
 }
 
-// 空状态
+// 空状态：白紙一页
 .empty-state {
+  padding: 52px 20px 56px;
   text-align: center;
-  padding: 60px 20px;
-  
+
   .empty-illustration {
-    width: 200px;
-    margin: 0 auto 24px;
-    opacity: 0.7;
+    width: 176px;
+    margin: 0 auto 18px;
+    filter: drop-shadow(0 10px 18px rgba($mk-ink, 0.12));
   }
-  
+
   .empty-text {
-    color: $text-secondary;
-    font-size: 16px;
+    margin: 0;
+    color: $mk-ink-2;
+    font-family: $mk-serif;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+  }
+
+  // 颜文字：表情比正文更亮一点
+  .empty-face {
+    margin: 0 5px;
+    color: $mk-shu;
+    font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    font-style: normal;
+    font-size: 14px;
+    letter-spacing: 0;
+    text-shadow: 0 0 12px rgba($mk-shu, 0.28);
   }
 }
 
-// 分页
+// 分页：纸片帖
 .pagination-wrapper {
   display: flex;
   justify-content: center;
-  
+  padding-bottom: 8px;
+
   :deep(.el-pagination) {
     --el-pagination-bg-color: transparent;
-    --el-pagination-button-bg-color: rgba(255, 255, 255, 0.05);
-    --el-pagination-text-color: #{$text-secondary};
-    --el-pagination-hover-color: #{$pink};
-    
+    --el-pagination-button-bg-color: #{$mk-sheet};
+    --el-pagination-button-disabled-bg-color: #{rgba($mk-ink, 0.05)};
+    --el-pagination-text-color: #{$mk-ink-2};
+    --el-pagination-hover-color: #{$mk-shu};
+
     .el-pager li {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid $border-light;
-      border-radius: 12px;
-      
+      min-width: 32px;
+      height: 32px;
+      margin: 0 2px;
+      border: 1px solid rgba($mk-ink, 0.18);
+      border-radius: 4px;
+      background: $mk-sheet;
+      color: $mk-ink-2;
+      font-family: $mk-serif;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba($mk-ink, 0.06);
+      transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+
       &:hover {
-        color: $pink;
+        color: $mk-shu;
+        border-color: rgba($mk-shu, 0.5);
       }
-      
+
       &.is-active {
-        background: linear-gradient(135deg, $pink, $purple);
-        border-color: transparent;
-        color: white;
+        border-color: $mk-shu;
+        background: $mk-shu;
+        color: $mk-sheet;
+        box-shadow: 0 3px 8px -4px rgba($mk-shu, 0.9);
       }
     }
-    
-    .btn-prev, .btn-next {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid $border-light;
-      border-radius: 12px;
-      color: $text-secondary;
-      
+
+    .btn-prev,
+    .btn-next {
+      height: 32px;
+      border: 1px solid rgba($mk-ink, 0.18);
+      border-radius: 4px;
+      background: $mk-sheet;
+      color: $mk-ink-2;
+      box-shadow: 0 1px 2px rgba($mk-ink, 0.06);
+
       &:hover {
-        color: $pink;
+        color: $mk-shu;
+        border-color: rgba($mk-shu, 0.5);
       }
     }
   }

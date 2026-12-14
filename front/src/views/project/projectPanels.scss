@@ -1,8 +1,10 @@
+@use '../home/homeVars' as *;
 @use './projectVars' as *;
 
-/* 项目变量 */
+/* 项目变量 / 结局 / CG 图鉴面板 */
+
 .variables-panel {
-  padding: 8px 4px;
+  padding: 6px 2px;
 }
 
 .variables-header {
@@ -10,12 +12,27 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  margin-bottom: 16px;
-}
+  margin-bottom: 18px;
 
-.variables-header h3 {
-  margin: 0 0 6px;
-  color: #c81f4a;
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid $w-line-2;
+    color: $w-ink;
+    font-size: 15px;
+    font-weight: 700;
+
+    &::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: $w-accent;
+    }
+  }
 }
 
 .variables-actions {
@@ -25,8 +42,45 @@
   flex: none;
 }
 
-.behavior-btn {
-  background: #2aa37b;
+/* 本页模板里的主按钮：原先只靠角色面板的局部样式，离开面板就掉样式 */
+.primary-btn {
+  padding: 9px 20px;
+  border: 1px solid $w-accent;
+  border-radius: $w-r-s;
+  background: $w-accent;
+  color: #fff;
+  font-family: $w-font;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.24s ease;
+  box-shadow: 0 4px 14px var(--mk-accent-a24, rgba(201, 85, 63, 0.24));
+
+  &:hover {
+    background: $w-accent-2;
+    border-color: $w-accent-2;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px var(--mk-accent-a30, rgba(201, 85, 63, 0.3));
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  &.behavior-btn {
+    background: $w-sage;
+    border-color: $w-sage;
+    box-shadow: 0 4px 14px var(--mk-c-r127_174_139-a26, rgba(127, 174, 139, 0.26));
+
+    &:hover {
+      background: var(--mk-sage-deep, #{darken(#6f9577, 6%)});
+      border-color: var(--mk-sage-deep, #{darken(#6f9577, 6%)});
+      box-shadow: 0 6px 18px var(--mk-c-r127_174_139-a32, rgba(127, 174, 139, 0.32));
+    }
+  }
 }
 
 .behavior-tag {
@@ -34,23 +88,44 @@
 }
 
 .variables-tip {
-  margin: 0;
-  color: #888;
-  font-size: 13px;
+  margin: 0 0 4px;
+  color: $w-ink-3;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .variables-table {
-  background: #fff;
-  border-radius: 12px;
+  background: transparent;
+  border: 1px solid $w-line-2;
+  border-radius: $w-r-l;
   overflow: hidden;
+
+  :deep(.el-table__header) th {
+    background: $w-shell-2;
+    border-bottom: 1px solid $w-line-2;
+    color: $w-ink-3;
+    font-weight: 600;
+  }
+
+  :deep(.el-table__body) td {
+    border-bottom: 1px solid $w-line-2;
+    background: $w-shell;
+    color: $w-ink-2;
+  }
+
+  :deep(.el-table__row:hover > td) {
+    background: $w-shell-2;
+  }
 }
 
 .variables-empty {
   padding: 40px;
+  border: 1px dashed $w-line;
+  border-radius: $w-r-l;
+  background: $w-shell-2;
+  color: $w-ink-3;
+  font-size: 13px;
   text-align: center;
-  color: #999;
-  background: #fff8fa;
-  border-radius: 12px;
 }
 
 /* CG 图鉴 */
@@ -59,12 +134,12 @@
   width: 96px;
   height: 60px;
   object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid #f0d5e2;
-  background: #fff;
+  border-radius: $w-r-s;
+  border: 1px solid $w-line;
+  background: $w-shell;
 }
 
 .cg-thumb-empty {
-  color: #bbb;
+  color: $w-ink-3;
   font-size: 12px;
 }

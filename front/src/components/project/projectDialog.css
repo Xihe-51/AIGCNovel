@@ -1,99 +1,131 @@
 /* 项目页弹窗通用外观：组件内弹窗被 teleport 到 body，父页面的 scoped 样式不再命中，
-   这些类改成全局样式，供 ProjectView 与拆分后的编辑弹窗共用。 */
+   这些类改成全局样式，供 ProjectView 与拆分后的编辑弹窗共用。
+   配色对齐全站暖纸体系（$w-* in views/home/homeVars.scss）。 */
 
 .custom-dialog.el-dialog,
 .custom-dialog .el-dialog {
-  background: #ffffff;
-  border: 1px solid #f5d6e6;
-  border-radius: 20px;
-  box-shadow: 0 10px 40px rgba(255, 143, 171, 0.15);
+  background: var(--mk-white-surface, #ffffff);
+  border: 1px solid var(--mk-border-2, #e6e2d8);
+  border-radius: 26px;
+  box-shadow: 0 26px 64px var(--mk-c-r96_74_52-a20, rgba(96, 74, 52, 0.2));
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
 }
 
 .custom-dialog .el-dialog__header,
 .custom-dialog.el-dialog .el-dialog__header {
-  padding: 20px 24px 0;
-  border-bottom: none;
+  padding: 20px 24px 14px;
+  border-bottom: 1px solid var(--mk-border-2, #e6e2d8);
 }
 
 .custom-dialog .el-dialog__title,
 .custom-dialog.el-dialog .el-dialog__title {
-  color: #d65a99;
-  font-size: 20px;
-  font-weight: 600;
+  color: var(--mk-ink, #2c3542);
+  font-size: 17px;
+  font-weight: 700;
 }
 
 .custom-dialog .el-dialog__headerbtn .el-dialog__close,
 .custom-dialog.el-dialog .el-dialog__headerbtn .el-dialog__close {
-  color: #999999;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 .custom-dialog .el-dialog__headerbtn .el-dialog__close:hover,
 .custom-dialog.el-dialog .el-dialog__headerbtn .el-dialog__close:hover {
-  color: #ff8fab;
+  color: var(--mk-accent, #c9553f);
 }
 
 .custom-dialog .el-dialog__body,
 .custom-dialog.el-dialog .el-dialog__body {
-  padding: 24px;
+  padding: 18px 24px 6px;
+  color: var(--mk-ink, #2c3542);
 }
 
 .custom-dialog .el-dialog__footer,
 .custom-dialog.el-dialog .el-dialog__footer {
-  padding: 0 24px 24px;
+  padding: 8px 24px 22px;
 }
 
 .custom-dialog .el-form-item__label,
 .custom-dialog.el-dialog .el-form-item__label {
-  color: #999999;
+  color: var(--mk-ink-2, #5d6a7b);
 }
 
 .custom-dialog .el-input__wrapper,
 .custom-dialog.el-dialog .el-input__wrapper {
-  background: #fff;
-  border: 1px solid #f5d6e6;
+  background: var(--mk-border-4, #f5f2ea);
   border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--mk-border, #d8d2c4) inset;
+}
+
+.custom-dialog .el-input__wrapper:hover,
+.custom-dialog .el-input__wrapper.is-focus,
+.custom-dialog.el-dialog .el-input__wrapper:hover,
+.custom-dialog.el-dialog .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 1px var(--mk-accent, #c9553f) inset;
 }
 
 .custom-dialog .el-input__wrapper .el-input__inner,
 .custom-dialog.el-dialog .el-input__wrapper .el-input__inner {
-  color: #555555;
+  color: var(--mk-ink, #2c3542);
+}
+
+.custom-dialog .el-textarea__inner,
+.custom-dialog.el-dialog .el-textarea__inner {
+  background: var(--mk-border-4, #f5f2ea);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--mk-border, #d8d2c4) inset;
+  color: var(--mk-ink, #2c3542);
+  font-family: inherit;
+}
+
+.custom-dialog .el-textarea__inner:hover,
+.custom-dialog .el-textarea__inner:focus,
+.custom-dialog.el-dialog .el-textarea__inner:hover,
+.custom-dialog.el-dialog .el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--mk-accent, #c9553f) inset;
 }
 
 /* 弹窗底部按钮 */
 .dialog-btn {
-  padding: 10px 24px;
-  border-radius: 30px;
-  font-size: 14px;
+  padding: 9px 24px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s;
-  border: none;
+  transition: all 0.24s ease;
 }
 
 .dialog-btn.cancel {
-  background: transparent;
-  border: 1px solid #f5d6e6;
-  color: #999999;
+  background: var(--mk-white-surface, #ffffff);
+  border-color: var(--mk-border, #d8d2c4);
+  color: var(--mk-ink-2, #5d6a7b);
 }
 
 .dialog-btn.cancel:hover {
-  background: #fff5f8;
-  color: #555555;
+  background: var(--mk-border-4, #f5f2ea);
+  color: var(--mk-ink, #2c3542);
 }
 
 .dialog-btn.confirm {
-  background: #ff8fab;
-  color: white;
-  margin-left: 12px;
+  background: var(--mk-accent, #c9553f);
+  border-color: var(--mk-accent, #c9553f);
+  color: #ffffff;
+  margin-left: 10px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px var(--mk-accent-a22, rgba(201, 85, 63, 0.22));
 }
 
 .dialog-btn.confirm:hover {
-  background: #ff7ba0;
-  box-shadow: 0 4px 15px rgba(255, 143, 171, 0.3);
+  background: var(--mk-accent-2, #b3462f);
+  border-color: var(--mk-accent-2, #b3462f);
+  box-shadow: 0 6px 16px var(--mk-accent-a30, rgba(201, 85, 63, 0.3));
 }
 
 .dialog-btn.confirm:disabled {
-  opacity: 0.5;
+  opacity: 0.55;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
@@ -102,27 +134,28 @@
 /* 行内小按钮（弹窗内） */
 .action-btn {
   padding: 4px 12px;
-  border-radius: 20px;
+  border: none;
+  border-radius: 4px;
+  background: var(--mk-accent-7, #fbeeeb);
+  color: var(--mk-accent-2, #b3462f);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.2s;
-  border: none;
+  transition: all 0.2s ease;
   margin-right: 8px;
-  background: rgba(255, 143, 171, 0.1);
-  color: #ff8fab;
 }
 
 .action-btn:hover {
-  background: rgba(255, 143, 171, 0.2);
+  background: var(--mk-c-fbdccf, #fbdccf);
 }
 
 .action-btn.delete {
-  background: rgba(255, 107, 107, 0.1);
-  color: #ff6b6b;
+  background: var(--mk-danger-a10, rgba(217, 88, 79, 0.1));
+  color: var(--mk-danger, #d9584f);
 }
 
 .action-btn.delete:hover {
-  background: rgba(255, 107, 107, 0.2);
+  background: var(--mk-danger-a18, rgba(217, 88, 79, 0.18));
 }
 
 .action-btn:disabled {
@@ -143,7 +176,7 @@
 .variable-persist-tip {
   margin-left: 10px;
   font-size: 12px;
-  color: #8a7f92;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 /* 结局条件 */
@@ -183,9 +216,9 @@
   width: 150px;
   height: 96px;
   object-fit: cover;
+  border: 1px dashed var(--mk-border, #d8d2c4);
   border-radius: 8px;
-  border: 1px dashed #f0d5e2;
-  background: #fffafc;
+  background: var(--mk-border-4, #f5f2ea);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -194,7 +227,7 @@
 
 .cg-thumb-lg.cg-thumb-empty {
   font-size: 12px;
-  color: #bbb;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 .cg-image-actions {
@@ -227,17 +260,18 @@
   cursor: pointer;
 }
 
-/* 空态与提示 */
+/* 空态与提示（页面内版本见 projectPanels.scss，此处只作弹窗内的兜底） */
 .variables-tip {
   margin: 0;
-  color: #888;
-  font-size: 13px;
+  color: var(--mk-ink-3, #94a0ae);
+  font-size: 12.5px;
 }
 
 .variables-empty {
   padding: 40px;
+  border: 1px dashed var(--mk-border, #d8d2c4);
+  border-radius: 18px;
+  background: var(--mk-border-4, #f5f2ea);
+  color: var(--mk-ink-3, #94a0ae);
   text-align: center;
-  color: #999;
-  background: #fff8fa;
-  border-radius: 12px;
 }

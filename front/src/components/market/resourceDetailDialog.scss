@@ -3,20 +3,20 @@
 // 详情页
 .resource-detail {
   display: flex;
-  gap: 30px;
-  
+  gap: 26px;
+
   .detail-media {
     flex: 1;
-    
+
     .detail-image {
       width: 100%;
       max-height: 400px;
       object-fit: contain;
-      border-radius: 16px;
-      background: rgba(0, 0, 0, 0.3);
-      border: 1px solid $border-light;
+      border-radius: 5px;
+      background: $mk-card-2;
+      border: 1px solid $mk-line-2;
     }
-    
+
     .detail-audio {
       .audio-visualizer {
         display: flex;
@@ -24,208 +24,244 @@
         justify-content: center;
         gap: 6px;
         height: 100px;
-        margin-bottom: 24px;
-        
+        margin-bottom: 22px;
+        padding: 16px;
+        background: $mk-sheet-2;
+        border: 1px solid $mk-line-2;
+        border-radius: 5px;
+
         .bar {
           width: 6px;
-          background: linear-gradient(180deg, $pink, $purple);
+          background: linear-gradient(180deg, $mk-shu, $mk-sakura);
           border-radius: 3px;
           animation: audioBar 1s ease-in-out infinite;
           animation-delay: calc(var(--i) * 0.1s);
           height: calc(30px + var(--i) * 8px);
         }
       }
-      
+
       .audio-element {
         width: 100%;
-        
+
         &::-webkit-media-controls-panel {
-          background: rgba(255, 255, 255, 0.05);
+          background: $mk-sheet-2;
         }
       }
     }
   }
-  
+
   .detail-link {
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 40px;
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 16px;
-    border: 1px solid $border-light;
-    
-    .el-icon {
-      font-size: 48px;
-      color: $mint;
-      margin-bottom: 16px;
+    padding: 36px 28px;
+    background: $mk-sheet-2;
+    border: 1px solid $mk-line-2;
+    border-radius: 5px;
+
+    :deep(.el-icon) {
+      margin-bottom: 14px;
+      font-size: 44px;
+      color: $mk-matcha;
     }
-    
+
     p {
-      color: $text-secondary;
-      margin-bottom: 8px;
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: $mk-ink-2;
     }
-    
+
     a {
-      color: $pink;
+      color: $mk-shu-2;
       text-decoration: none;
       word-break: break-all;
-      
+
       &:hover {
         text-decoration: underline;
       }
     }
   }
-  
+
   .detail-info {
     flex: 1;
-    
+
     .detail-header {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin-bottom: 16px;
-      
+      gap: 12px;
+      margin-bottom: 14px;
+
       h2 {
         margin: 0;
-        color: $text-primary;
-        font-size: 24px;
+        font-family: $mk-serif;
+        font-size: 21px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        color: $mk-ink;
       }
-      
+
       .detail-type {
-        padding: 4px 14px;
-        border-radius: 30px;
-        font-size: 13px;
-        color: white;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 3px;
+        background: $mk-sheet;
+        border: 1px solid $mk-line-2;
+        font-size: 12px;
+        font-weight: 600;
+        color: $mk-ink-2;
+
+        &::before {
+          content: '';
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: var(--type-color, #{$mk-shu});
+        }
       }
     }
-    
+
     .detail-description {
-      color: $text-secondary;
-      line-height: 1.6;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      line-height: 1.7;
+      color: $mk-ink-2;
     }
-    
+
     .detail-stats {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 24px;
-      
+      gap: 10px;
+      margin-bottom: 20px;
+
       .stat-card {
         display: flex;
         align-items: center;
-        gap: 12px;
-        padding: 14px 16px;
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid $border-light;
-        border-radius: 14px;
-        
-        .el-icon {
-          font-size: 22px;
-          color: $pink;
+        gap: 10px;
+        padding: 12px 14px;
+        background: $mk-sheet-2;
+        border: 1px solid $mk-line-2;
+        border-radius: 3px;
+
+        :deep(.el-icon) {
+          font-size: 20px;
+          color: $mk-shu;
         }
-        
+
         .stat-content {
           display: flex;
           flex-direction: column;
-          
+          min-width: 0;
+
           .stat-label {
             font-size: 11px;
-            color: $text-secondary;
+            color: $mk-ink-3;
           }
-          
+
           .stat-value {
-            font-size: 15px;
-            color: $text-primary;
-            font-weight: 500;
+            font-size: 14px;
+            font-weight: 600;
+            color: $mk-ink;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
           }
         }
       }
     }
-    
+
     .detail-price {
       display: flex;
       align-items: baseline;
-      gap: 16px;
-      margin-bottom: 24px;
-      padding: 16px;
-      background: rgba(255, 255, 255, 0.03);
-      border-radius: 14px;
-      border: 1px solid $border-light;
-      
+      gap: 14px;
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      background: $mk-card;
+      border: 1px solid $mk-line-2;
+      border-radius: 3px;
+
       .price-label {
-        color: $text-secondary;
-        font-size: 14px;
+        font-size: 13px;
+        color: $mk-ink-2;
       }
-      
+
       .price-value {
-        font-size: 28px;
+        font-size: 26px;
         font-weight: 700;
-        color: $warm;
-        
+        color: $mk-shu-2;
+        font-variant-numeric: tabular-nums;
+
         &.free {
-          color: $mint;
+          font-size: 18px;
+          color: $mk-matcha;
         }
       }
     }
-    
-    .detail-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      
-      .primary-btn {
-        flex: 1;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        padding: 14px;
-        background: linear-gradient(135deg, $pink, $purple);
-        border: none;
-        border-radius: 40px;
-        color: white;
-        font-size: 15px;
-        font-weight: 500;
-        cursor: pointer;
-        transition: all 0.3s;
-        box-shadow: 0 4px 15px rgba(255, 183, 197, 0.3);
-        
-        &:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 6px 20px rgba(255, 183, 197, 0.4);
-        }
-      }
-      
-      .secondary-btn {
-        padding: 14px 24px;
-        background: transparent;
-        border: 1px solid $border-light;
-        border-radius: 40px;
-        color: $text-secondary;
-        cursor: pointer;
-        transition: all 0.2s;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        
-        &:hover {
-          background: rgba(255, 255, 255, 0.05);
-          color: $text-primary;
-          border-color: rgba(255, 183, 197, 0.3);
-        }
-      }
-      
-      .reference-btn {
-        &:hover {
-          color: $mint;
-          border-color: rgba(168, 230, 207, 0.4);
-        }
-      }
+  }
+}
+
+// 按钮组放在 dialog footer，弹窗内容过长时依然常驻可见
+.detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  .primary-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 42px;
+    padding: 0 20px;
+    background: $mk-shu;
+    border: 1px solid $mk-shu;
+    border-radius: 3px;
+    color: $mk-sheet;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease,
+      box-shadow 0.2s ease;
+    box-shadow: 0 4px 14px rgba($mk-shu, 0.28);
+
+    &:hover {
+      background: $mk-shu-2;
+      border-color: $mk-shu-2;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba($mk-shu, 0.36);
+    }
+  }
+
+  .secondary-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 42px;
+    padding: 0 20px;
+    background: $mk-sheet;
+    border: 1px solid $mk-line;
+    border-radius: 3px;
+    color: $mk-ink-2;
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+
+    &:hover {
+      background: $mk-sheet-2;
+      border-color: $mk-ink-3;
+      color: $mk-ink;
+    }
+  }
+
+  .reference-btn {
+    &:hover {
+      color: $mk-matcha;
+      border-color: $mk-matcha;
     }
   }
 }
@@ -238,5 +274,6 @@
 @media (max-width: 768px) {
   .resource-detail {
     flex-direction: column;
+    gap: 18px;
   }
 }

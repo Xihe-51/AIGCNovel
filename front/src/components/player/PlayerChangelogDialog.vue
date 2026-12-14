@@ -62,10 +62,10 @@ const formatSaveTime = (iso: string) => {
 }
 
 .changelog-item {
-  border: 1px solid #f5e4ea;
+  border: 1px solid #f4ece2;
   border-radius: 10px;
   padding: 10px 12px;
-  background: #fffafc;
+  background: #faf6f0;
 }
 
 .changelog-head {
@@ -78,17 +78,17 @@ const formatSaveTime = (iso: string) => {
 .changelog-no {
   font-size: 13px;
   font-weight: 600;
-  color: #c81f4a;
+  color: #d96a45;
 }
 
 .changelog-time {
   font-size: 11px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .changelog-notes {
   font-size: 13px;
-  color: #475569;
+  color: #6d635b;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
@@ -97,13 +97,13 @@ const formatSaveTime = (iso: string) => {
 .changelog-stats {
   margin-top: 5px;
   font-size: 10px;
-  color: #b99aa5;
+  color: #9c9187;
 }
 
 .changelog-empty {
   padding: 24px;
   text-align: center;
   font-size: 13px;
-  color: #b37d8f;
+  color: #9c9187;
 }
 </style>

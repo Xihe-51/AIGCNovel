@@ -1,78 +1,156 @@
-@forward '../../views/market/marketVars';
-@use '../../views/market/marketVars' as *;
+@forward '../../views/home/homeVars';
+@use '../../views/home/homeVars' as *;
 
-// 对话框基座：.orange-dialog 仅在资源市场使用，随各弹窗组件各自作用域生效
-:deep(.el-dialog.orange-dialog) {
-  background: linear-gradient(135deg, 
-    rgba(26, 26, 46, 0.98) 0%, 
-    rgba(22, 33, 62, 0.98) 100%);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 183, 197, 0.2);
-  border-radius: 24px;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+// ========== 市场弹窗专属口径：日系轻小说 / 同人工作台 ==========
+$mk-paper: var(--mk-paper, #f7f2e7);     // 生成り和紙
+$mk-sheet: var(--mk-shell, #fffdf8);     // 白紙 · 弹窗纸面
+$mk-sheet-2: var(--mk-shell-2, #f8f3e9);   // 浅纸 · 输入区/内嵌面
+$mk-card: var(--mk-card, #f1e9d8);      // 纸卡
+$mk-card-2: var(--mk-card-2, #e9dfcb);    // 深纸卡
+$mk-ink: var(--mk-ink, #2c3542);       // 藍墨
+$mk-ink-2: var(--mk-ink-2, #5d6a7b);
+$mk-ink-3: var(--mk-ink-3, #94a0ae);
+$mk-indigo: var(--mk-indigo, #2f3f57);    // 濃藍
+$mk-shu: var(--mk-accent, #c9553f);       // 朱
+$mk-shu-2: var(--mk-accent-2, #b3462f);
+$mk-shu-soft: var(--mk-accent-soft, #f6e3de);
+$mk-sakura: var(--mk-sakura, #eecdd2);    // 桜
+$mk-matcha: var(--mk-sage, #6f9577);    // 抹茶 · 成功/免费
+$mk-matcha-soft: var(--mk-sage-soft, #e7efe4);
+$mk-line: var(--mk-ink-a14, rgba(44, 53, 66, 0.14));
+$mk-line-2: var(--mk-ink-a10, rgba(44, 53, 66, 0.1));
+$mk-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Serif SC',
+  'Songti SC', 'STSong', 'SimSun', serif;
 
-  .el-dialog__header {
-    padding: 20px 24px 0;
-    border-bottom: none;
-    
-    .dialog-header {
-      .dialog-title {
-        color: $text-primary;
-        font-size: 20px;
-        font-weight: 600;
-      }
-    }
-    
-    .el-dialog__headerbtn {
-      .el-dialog__close {
-        color: $text-secondary;
-        
-        &:hover {
-          color: $pink;
-        }
-      }
+:global(.el-dialog.orange-dialog) {
+  --el-color-primary: #{$mk-shu};
+  --el-color-primary-light-3: var(--mk-accent-3, #d97a66);
+  --el-color-primary-light-5: var(--mk-accent-4, #e5a193);
+  --el-color-primary-light-7: var(--mk-accent-5, #efc4bb);
+  --el-color-primary-light-8: var(--mk-accent-6, #f4d6d0);
+  --el-color-primary-light-9: var(--mk-accent-7, #fbeeeb);
+  --el-color-primary-dark-2: #{$mk-shu-2};
+  --el-border-radius-base: 3px;
+  --el-border-radius-small: 2px;
+
+  background: $mk-sheet;
+  border: 1px solid $mk-line;
+  border-radius: 6px;
+  box-shadow: 0 26px 64px rgba($mk-ink, 0.24);
+  font-family: $w-font;
+  color: $mk-ink;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__header) {
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid $mk-line-2;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__header .dialog-header .dialog-title),
+:global(.el-dialog.orange-dialog .el-dialog__header .el-dialog__title) {
+  color: $mk-ink;
+  font-family: $mk-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__header .el-dialog__headerbtn .el-dialog__close) {
+  color: $mk-ink-3;
+  font-size: 17px;
+  transition: color 0.2s ease;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__header .el-dialog__headerbtn:hover .el-dialog__close) {
+  color: $mk-shu-2;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__body) {
+  padding: 20px 24px;
+  color: $mk-ink;
+  font-family: $w-font;
+}
+
+:global(.el-dialog.orange-dialog .el-dialog__footer) {
+  padding: 0 24px 24px;
+}
+
+@mixin warm-select-wrapper($radius: 3px) {
+  padding: 2px 12px;
+  background: $mk-sheet-2;
+  border-radius: $radius;
+  box-shadow: 0 0 0 1px $mk-line inset;
+  transition: box-shadow 0.2s ease, background 0.2s ease;
+
+  &:hover,
+  &.is-focused {
+    background: $mk-sheet;
+    box-shadow: 0 0 0 1px $mk-shu inset;
+  }
+
+  .el-select__placeholder {
+    color: $mk-ink;
+    font-size: 13px;
+
+    &.is-transparent {
+      color: $mk-ink-3;
     }
   }
-  
-  .el-dialog__body {
-    padding: 24px;
-  }
-  
-  .el-dialog__footer {
-    padding: 0 24px 24px;
+
+  .el-select__caret {
+    color: $mk-ink-3;
   }
 }
 
-// 对话框按钮
 .dialog-btn {
-  padding: 10px 28px;
-  border-radius: 30px;
-  font-size: 14px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  font-family: $w-font;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  transition: all 0.3s;
-  border: none;
-  
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease,
+    box-shadow 0.2s ease;
+
   &.cancel {
-    background: transparent;
-    border: 1px solid $border-light;
-    color: $text-secondary;
-    
+    background: $mk-sheet;
+    border-color: $mk-line;
+    color: $mk-ink-2;
+
     &:hover {
-      background: rgba(255, 255, 255, 0.05);
-      color: $text-primary;
+      background: $mk-sheet-2;
+      border-color: $mk-ink-3;
+      color: $mk-ink;
     }
   }
-  
+
   &.confirm {
-    background: linear-gradient(135deg, $pink, $purple);
-    color: white;
     margin-left: 12px;
-    box-shadow: 0 4px 15px rgba(255, 183, 197, 0.3);
-    
+    background: $mk-shu;
+    border-color: $mk-shu;
+    color: $mk-sheet;
+    box-shadow: 0 4px 14px rgba($mk-shu, 0.28);
+
     &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(255, 183, 197, 0.4);
+      background: $mk-shu-2;
+      border-color: $mk-shu-2;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba($mk-shu, 0.36);
+    }
+
+    &:disabled {
+      background: $mk-ink-3;
+      border-color: $mk-ink-3;
+      box-shadow: none;
+      cursor: not-allowed;
     }
   }
 }

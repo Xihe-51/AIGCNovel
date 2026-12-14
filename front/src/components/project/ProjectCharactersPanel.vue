@@ -235,7 +235,7 @@
         <el-progress
           :percentage="cutoutPercent"
           :stroke-width="10"
-          :color="cutoutStatus === 'error' ? '#F56C6C' : (cutoutStatus === 'success' ? '#67C23A' : '#5b8def')"
+          :color="cutoutStatus === 'error' ? '#d9584f' : (cutoutStatus === 'success' ? '#6f9577' : '#3f5a7a')"
         />
         <div class="cutout-stage">{{ cutoutStage }}</div>
         <div v-if="cutoutError" class="cutout-error">{{ cutoutError }}</div>

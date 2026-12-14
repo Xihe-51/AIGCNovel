@@ -1,4 +1,5 @@
-// ========== 橙光风格变量 ==========
+// ========== 橙光风格变量（旧） ==========
+// 说明：work/ 下的详情页与 404 页仍引用这批变量，故保留原值不动。
 $bg-primary: #1a1a2e;
 $bg-secondary: #16213e;
 $pink: #ffb7c5;
@@ -10,3 +11,57 @@ $primary-peach: #c9a9e8;
 $border-light: rgba(255, 255, 255, 0.1);
 $shadow-soft: 0 8px 32px rgba(0, 0, 0, 0.3);
 $transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+// ========== 和紙风格 token（日系轻小说 / 同人工作台） ==========
+// 全站页面级口径：生成り和紙底 + 藍墨字 + 朱印强调 + 明朝标题
+// 色值统一走 CSS 变量（assets/theme.css），夜间由 html.dark 覆盖；
+// 每个变量都带 fallback，静态网页包播放器不加载主题文件时仍是浅色。
+$w-paper: var(--mk-paper, #f7f2e7);      // 生成り和紙 · 页面底
+$w-shell: var(--mk-shell, #fffdf8);      // 白紙 · 卡片/纸面
+$w-shell-2: var(--mk-shell-2, #f8f3e9);    // 浅纸 · 内嵌面/输入区
+$w-card: var(--mk-card, #f1e9d8);       // 纸卡
+$w-card-2: var(--mk-card-2, #e9dfcb);     // 深纸卡
+$w-ink: var(--mk-ink, #2c3542);        // 藍墨 · 主文字
+$w-ink-2: var(--mk-ink-2, #5d6a7b);
+$w-ink-3: var(--mk-ink-3, #94a0ae);
+$w-line: var(--mk-line, rgba(44, 53, 66, 0.14));
+$w-line-2: var(--mk-line-2, rgba(44, 53, 66, 0.1));
+$w-accent: var(--mk-accent, #c9553f);     // 朱 · 印章与强调
+$w-accent-2: var(--mk-accent-2, #b3462f);   // 朱（深）
+$w-accent-soft: var(--mk-accent-soft, #f6e3de); // 朱淡
+$w-sage: var(--mk-sage, #6f9577);       // 抹茶 · 成功/在线
+$w-sage-soft: var(--mk-sage-soft, #e7efe4);
+$w-gold: var(--mk-gold, #b8823a);
+$w-danger: var(--mk-danger, #d9584f);
+$w-sakura: var(--mk-sakura, #eecdd2);     // 桜 · 胶带/光斑
+$w-indigo: var(--mk-indigo, #2f3f57);     // 濃藍 · 表紙
+$w-r-s: 3px;
+$w-r-m: 4px;
+$w-r-l: 5px;
+$w-r-xl: 6px;
+$w-sh-1: var(--mk-sh-1, 0 1px 2px rgba(44, 53, 66, 0.06));
+$w-sh-2: var(--mk-sh-2, 0 12px 30px -18px rgba(44, 53, 66, 0.45));
+$w-sh-3: var(--mk-sh-3, 0 26px 64px rgba(44, 53, 66, 0.22));
+$w-font: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+$w-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Serif SC',
+  'Songti SC', 'STSong', 'SimSun', serif;
+
+// 和紙页面底：纸色 + 原稿用紙方眼 + 漫画网点 + 樱/蓝两团光
+// 整组底纹做成变量，夜间由 theme.css 换成星空（星点 + 星云 + 夜空渐变）
+@mixin mk-paper-bg($paper: $w-paper) {
+  background-color: $paper;
+  background-image: var(--mk-paper-bg-image,
+    radial-gradient(680px 420px at 10% -6%, rgba(238, 205, 210, 0.5) 0%, transparent 68%),
+    radial-gradient(560px 400px at 92% -2%, rgba(159, 179, 209, 0.38) 0%, transparent 70%),
+    radial-gradient(circle, rgba(44, 53, 66, 0.055) 0.9px, transparent 1.5px),
+    linear-gradient(rgba(44, 53, 66, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(44, 53, 66, 0.045) 1px, transparent 1px));
+  background-size: var(--mk-paper-bg-size, 100% 100%, 100% 100%, 9px 9px, 28px 28px, 28px 28px);
+  background-repeat: var(--mk-paper-bg-repeat, no-repeat, no-repeat, repeat, repeat, repeat);
+}
+
+// 和紙标题口径：明朝体 + 微字距
+@mixin mk-serif-title {
+  font-family: $w-serif;
+  letter-spacing: 0.06em;
+}

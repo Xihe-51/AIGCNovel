@@ -287,7 +287,7 @@ const bubbleAvatarSrc = computed(() => (
 
 .dialogue-text ruby rt {
   font-size: 0.55em;
-  color: #b37d8f;
+  color: #9c9187;
   letter-spacing: 0;
 }
 
@@ -346,7 +346,7 @@ const bubbleAvatarSrc = computed(() => (
 
 .choice-option:hover {
   transform: translateX(4px);
-  border-color: #ff7b9c;
+  border-color: #ef9a7e;
   box-shadow: 0 4px 14px rgba(255, 123, 156, 0.25);
 }
 
@@ -366,7 +366,7 @@ const bubbleAvatarSrc = computed(() => (
   display: block;
   margin-top: 4px;
   font-size: 11px;
-  color: #9a7a86;
+  color: #9c9187;
   line-height: 1.5;
 }
 
@@ -402,7 +402,7 @@ const bubbleAvatarSrc = computed(() => (
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   z-index: 4;
-  color: #d81f37;
+  color: #d9584f;
 }
 
 .show-dialogue-btn:hover {

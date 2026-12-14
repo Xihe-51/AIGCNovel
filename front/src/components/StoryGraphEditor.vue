@@ -86,7 +86,7 @@
                 v-if="e.label"
                 :x="(e.x1 + e.x2) / 2" :y="(e.y1 + e.y2) / 2 - 6"
                 text-anchor="middle" font-size="11"
-                :fill="e.kind === 'branch' ? '#c81f4a' : '#94a3b8'"
+                :fill="e.kind === 'branch' ? '#b3462f' : '#94a0ae'"
               >{{ e.label }}</text>
             </g>
 
@@ -100,10 +100,10 @@
 
             <defs>
               <marker id="sge-arrow" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto">
-                <polygon points="0 0, 9 3.5, 0 7" fill="#ff8fab" />
+                <polygon points="0 0, 9 3.5, 0 7" fill="#c9553f" />
               </marker>
               <marker id="sge-arrow-seq" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto">
-                <polygon points="0 0, 9 3.5, 0 7" fill="#cbd5e1" />
+                <polygon points="0 0, 9 3.5, 0 7" fill="#d8cbbd" />
               </marker>
             </defs>
           </svg>

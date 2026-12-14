@@ -148,7 +148,6 @@ import {
 } from "@/api/ai"
 import { BASE_URL } from "@/utils/request"
 import TechNavCircle from '@/components/TechNavCircle.vue'
-import ThemeToggleBtn from '@/components/ThemeToggleBtn.vue'
 
 const taskStage = ref('')   // 异步任务的进度文案（空串表示无任务）
 

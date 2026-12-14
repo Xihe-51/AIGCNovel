@@ -4,7 +4,7 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 8px 6px 4px;
-		border-bottom: 1px dashed #f3d6df;
+		border-bottom: 1px dashed var(--mk-card, #f1e9d8);
 		margin-bottom: 4px;
 		cursor: pointer;
 	}
@@ -12,20 +12,20 @@
 	.slp-chapter-caret {
 		display: inline-block;
 		width: 10px;
-		color: #c98aa0;
+		color: var(--mk-ink-3, #94a0ae);
 		font-size: 10px;
 	}
 
 	.slp-chapter-title {
 		font-size: 11px;
 		font-weight: 600;
-		color: #a3546e;
+		color: var(--mk-c-a3546e, #a3546e);
 		letter-spacing: 0.3px;
 	}
 
 	.slp-chapter-count {
 		font-size: 10px;
-		color: #b78b9a;
+		color: var(--mk-c-b78b9a, #b78b9a);
 	}
 
 	/* 章节管理弹窗 */
@@ -38,7 +38,7 @@
 	.slp-chapter-new input {
 		flex: 1;
 		min-width: 0;
-		border: 1px solid #f0d6df;
+		border: 1px solid var(--mk-card, #f1e9d8);
 		border-radius: 7px;
 		padding: 6px 8px;
 		font-size: 12px;
@@ -46,9 +46,9 @@
 	}
 
 	.slp-chapter-new button {
-		border: 1px solid #f0c8d6;
-		background: #fff2f6;
-		color: #c81f4a;
+		border: 1px solid var(--mk-card-2, #e9dfcb);
+		background: var(--mk-accent-7, #fbeeeb);
+		color: var(--mk-accent-2, #b3462f);
 		border-radius: 7px;
 		padding: 0 12px;
 		font-size: 12px;
@@ -57,7 +57,7 @@
 
 	.slp-chapter-empty {
 		font-size: 12px;
-		color: #94a3b8;
+		color: var(--mk-ink-3, #94a0ae);
 		padding: 6px 2px 10px;
 	}
 
@@ -77,7 +77,7 @@
 	.slp-chapter-row input {
 		flex: 1;
 		min-width: 0;
-		border: 1px solid #f0d6df;
+		border: 1px solid var(--mk-card, #f1e9d8);
 		border-radius: 6px;
 		padding: 5px 7px;
 		font-size: 12px;
@@ -90,9 +90,9 @@
 	}
 
 	.slp-chapter-del {
-		border: 1px solid #f3c9d3;
-		background: #fff5f7;
-		color: #c0392b;
+		border: 1px solid var(--mk-card-2, #e9dfcb);
+		background: var(--mk-accent-7, #fbeeeb);
+		color: var(--mk-danger, #d9584f);
 		border-radius: 6px;
 		padding: 4px 8px;
 		font-size: 11px;
@@ -102,7 +102,7 @@
 	.slp-assign-title {
 		font-size: 12px;
 		font-weight: 600;
-		color: #64748b;
+		color: var(--mk-ink-3, #94a0ae);
 		margin: 8px 0 6px;
 	}
 
@@ -116,13 +116,13 @@
 		align-items: center;
 		gap: 8px;
 		padding: 4px 0;
-		border-bottom: 1px solid #faf0f4;
+		border-bottom: 1px solid var(--mk-c-faf0f4, #faf0f4);
 	}
 
 	.slp-assign-name {
 		flex: 1;
 		font-size: 12px;
-		color: #475569;
+		color: var(--mk-ink-2, #5d6a7b);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -130,11 +130,11 @@
 
 	.slp-assign-select {
 		width: 150px;
-		border: 1px solid #f0d6df;
+		border: 1px solid var(--mk-card, #f1e9d8);
 		border-radius: 6px;
 		padding: 4px 6px;
 		font-size: 12px;
-		color: #475569;
-		background: #fff;
+		color: var(--mk-ink-2, #5d6a7b);
+		background: var(--mk-white-surface, #fff);
 		outline: none;
 	}

@@ -29,7 +29,7 @@
 							:percentage="chapterPercent(ch)"
 							:stroke-width="6"
 							:show-text="false"
-							color="#e8467c"
+							color="#c9553f"
 						/>
 						<span>{{ chapterWords(ch) }} / {{ ch.target_words }} 字</span>
 					</div>
@@ -133,7 +133,7 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-		background: #fffafc;
+		background: var(--mk-border-4, #f5f2ea);
 	}
 
 	.ov-head {
@@ -142,20 +142,20 @@
 		align-items: center;
 		justify-content: space-between;
 		padding: 12px 18px;
-		border-bottom: 1px solid #f5dbe4;
-		background: #fff;
+		border-bottom: 1px solid var(--mk-c-f5dbe4, #f5dbe4);
+		background: var(--mk-white-surface, #fff);
 	}
 
 	.ov-title {
 		font-size: 14px;
 		font-weight: 600;
-		color: #c81f4a;
+		color: var(--mk-accent-2, #b3462f);
 	}
 
 	.ov-refresh {
-		border: 1px solid #f0cfdc;
-		background: #fff;
-		color: #a84463;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
+		background: var(--mk-white-surface, #fff);
+		color: var(--mk-accent-2, #b3462f);
 		border-radius: 7px;
 		padding: 4px 10px;
 		font-size: 11px;
@@ -171,7 +171,7 @@
 		padding: 40px;
 		text-align: center;
 		font-size: 13px;
-		color: #b37d8f;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.ov-body {
@@ -186,12 +186,12 @@
 		gap: 8px;
 		margin-bottom: 14px;
 		font-size: 11px;
-		color: #8a6a76;
+		color: var(--mk-ink-2, #5d6a7b);
 	}
 
 	.ov-summary span {
-		background: #fdf3f7;
-		border: 1px solid #f6d6e2;
+		background: var(--mk-accent-7, #fbeeeb);
+		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 8px;
 		padding: 3px 9px;
 	}
@@ -219,7 +219,7 @@
 	.ov-chapter-name {
 		font-size: 14px;
 		font-weight: 600;
-		color: #3d2b32;
+		color: var(--mk-ink, #2c3542);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -228,7 +228,7 @@
 	.ov-chapter-count {
 		flex-shrink: 0;
 		font-size: 10px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.ov-chapter-goal {
@@ -238,12 +238,12 @@
 		flex-direction: column;
 		gap: 3px;
 		font-size: 10px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 	}
 
 	.ov-empty {
 		font-size: 12px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 		padding: 8px 4px;
 	}
 
@@ -254,16 +254,16 @@
 		gap: 14px;
 		padding: 10px 12px;
 		margin-bottom: 6px;
-		border: 1px solid #f5e4ea;
+		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 10px;
-		background: #fff;
+		background: var(--mk-white-surface, #fff);
 		cursor: pointer;
 		transition: border-color 0.15s, box-shadow 0.15s;
 	}
 
 	.ov-scene:hover {
-		border-color: #ffafc3;
-		box-shadow: 0 3px 12px rgba(200, 31, 74, 0.08);
+		border-color: var(--mk-accent-5, #efc4bb);
+		box-shadow: 0 3px 12px var(--mk-c-r200_31_74-a08, rgba(200, 31, 74, 0.08));
 	}
 
 	.ov-scene-main {
@@ -275,7 +275,7 @@
 		align-items: center;
 		gap: 6px;
 		font-size: 13px;
-		color: #3d2b32;
+		color: var(--mk-ink, #2c3542);
 	}
 
 	.ov-scene-order {
@@ -285,8 +285,8 @@
 		min-width: 20px;
 		height: 18px;
 		border-radius: 5px;
-		background: #fdeef3;
-		color: #c81f4a;
+		background: var(--mk-accent-7, #fbeeeb);
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 10px;
 	}
 
@@ -300,24 +300,24 @@
 	.ov-tag {
 		flex-shrink: 0;
 		font-size: 9px;
-		color: #5b8def;
-		background: #eef3ff;
-		border: 1px solid #d6e2ff;
+		color: var(--mk-c-7d9cbb, #7d9cbb);
+		background: var(--mk-c-eef3ff, #eef3ff);
+		border: 1px solid var(--mk-c-d6e2ff, #d6e2ff);
 		border-radius: 5px;
 		padding: 0 5px;
 		line-height: 1.6;
 	}
 
 	.ov-tag.music {
-		color: #1f9d76;
-		background: #eefaf4;
-		border-color: #cdeeda;
+		color: var(--mk-sage, #6f9577);
+		background: var(--mk-sage-soft, #e7efe4);
+		border-color: var(--mk-sage-soft-2, #cfe3d4);
 	}
 
 	.ov-scene-desc {
 		margin-top: 3px;
 		font-size: 11px;
-		color: #b99aa5;
+		color: var(--mk-ink-3, #94a0ae);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -328,6 +328,6 @@
 		display: flex;
 		gap: 8px;
 		font-size: 10px;
-		color: #8a6a76;
+		color: var(--mk-ink-2, #5d6a7b);
 	}
 </style>

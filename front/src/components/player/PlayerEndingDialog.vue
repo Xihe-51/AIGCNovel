@@ -58,15 +58,15 @@ const t = (key: string, params?: Record<string, string | number>) =>
   display: inline-block;
   padding: 4px 14px;
   border-radius: 999px;
-  background: #ffe4ec;
-  color: #c81f4a;
+  background: #fdf2ef;
+  color: #d96a45;
   font-size: 12px;
   letter-spacing: 2px;
 }
 
 .ending-content h2 {
   margin: 14px 0 8px;
-  color: #c81f4a;
+  color: #d96a45;
 }
 
 .ending-content p {

@@ -90,7 +90,7 @@ const t = (key: string) => playerText(props.language, key)
 .func-btn {
   width: 30px;
   height: 30px;
-  color: #d81f37;
+  color: #d9584f;
   cursor: pointer;
   transition: all 0.2s;
   background-color: rgba(255, 255, 255, 0.8);

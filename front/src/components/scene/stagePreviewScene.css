@@ -9,10 +9,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		border: 2px dashed #ff8fab;
+		border: 2px dashed var(--mk-accent-4, #e5a193);
 		border-radius: 12px;
-		background: rgba(255, 246, 248, 0.55);
-		color: #c81f4a;
+		background: var(--mk-c-r255_246_248-a55, rgba(255, 246, 248, 0.55));
+		color: var(--mk-accent-2, #b3462f);
 		font-size: 13px;
 		pointer-events: none;
 	}
@@ -32,8 +32,8 @@
 		align-items: center;
 		justify-content: center;
 		font-size: 13px;
-		color: #b37d8f;
-		background: linear-gradient(135deg, #fdf2f8 0%, #f8e6ee 100%);
+		color: var(--mk-ink-3, #94a0ae);
+		background: linear-gradient(135deg, var(--mk-accent-7, #fbeeeb) 0%, var(--mk-shell-2, #f8f3e9) 100%);
 		text-align: center;
 		padding: 20px;
 		z-index: 1;
@@ -96,7 +96,7 @@
 
 	/* 素材拖到立绘上：高亮表示松开后会替换该图层图片 */
 	.preview-stage-avatar.is-asset-target {
-		outline: 2px dashed #ff8fab;
+		outline: 2px dashed var(--mk-accent-4, #e5a193);
 		outline-offset: 4px;
 	}
 

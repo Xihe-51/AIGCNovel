@@ -2,7 +2,6 @@
   <el-dialog
     v-model="visibleModel"
     :title="isEditing ? '编辑素材' : '上传新素材'"
-    style="color: white;"
     width="520px"
     class="orange-dialog"
   >

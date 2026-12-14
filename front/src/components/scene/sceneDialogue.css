@@ -11,18 +11,18 @@
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: #1f9d76;
-  background: #eefaf4;
-  border: 1px solid #cdeeda;
+  color: var(--mk-sage, #6f9577);
+  background: var(--mk-sage-soft, #e7efe4);
+  border: 1px solid var(--mk-sage-soft-2, #cfe3d4);
   border-radius: 8px;
   padding: 2px 7px;
   line-height: 1.4;
 }
 
 .save-state.is-dirty {
-  color: #b4446a;
-  background: #fdeef3;
-  border-color: #f6d6e2;
+  color: var(--mk-accent-2, #b3462f);
+  background: var(--mk-accent-7, #fbeeeb);
+  border-color: var(--mk-border-2, #e6e2d8);
 }
 
 .save-state::before {
@@ -30,11 +30,11 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #67c23a;
+  background: var(--mk-sage, #6f9577);
 }
 
 .save-state.is-dirty::before {
-  background: #e8467c;
+  background: var(--mk-accent, #c9553f);
 }
 
 /* 多选批量操作 */
@@ -45,14 +45,14 @@
   flex-wrap: wrap;
   margin-bottom: 12px;
   padding: 8px 10px;
-  background: #fdeef3;
-  border: 1px solid #f6d6e2;
+  background: var(--mk-accent-7, #fbeeeb);
+  border: 1px solid var(--mk-border-2, #e6e2d8);
   border-radius: 9px;
 }
 
 .batch-count {
   font-size: 12px;
-  color: #a84463;
+  color: var(--mk-accent-2, #b3462f);
 }
 
 .dialogues-editor { display: flex; flex-direction: column; gap: 18px; }
@@ -60,8 +60,8 @@
 .no-dialogues {
   text-align: center;
   padding: 28px;
-  color: #b899a2;
-  background: #fffafc;
+  color: var(--mk-c-b899a2, #b899a2);
+  background: var(--mk-border-4, #f5f2ea);
   border-radius: 12px;
-  border: 1px dashed #f8e1e8;
+  border: 1px dashed var(--mk-c-f8e1e8, #f8e1e8);
 }

@@ -3,7 +3,7 @@
   padding: 24px;
   text-align: center;
   font-size: 12px;
-  color: #b37d8f;
+  color: var(--mk-ink-3, #94a0ae);
 }
 
 .asset-pick-grid {
@@ -19,20 +19,20 @@
   flex-direction: column;
   gap: 3px;
   padding: 6px;
-  border: 1px solid #f5e4ea;
+  border: 1px solid var(--mk-border-2, #e6e2d8);
   border-radius: 9px;
-  background: #fff;
+  background: var(--mk-white-surface, #fff);
   cursor: pointer;
   text-align: left;
 }
 
 .asset-pick-item:hover {
-  border-color: #ffafc3;
+  border-color: var(--mk-accent-5, #efc4bb);
 }
 
 .asset-pick-item.is-selected {
-  border-color: #e8467c;
-  box-shadow: 0 0 0 2px rgba(232, 70, 124, 0.12);
+  border-color: var(--mk-accent, #c9553f);
+  box-shadow: 0 0 0 2px var(--mk-c-r232_70_124-a12, rgba(232, 70, 124, 0.12));
 }
 
 .asset-pick-item img {
@@ -41,7 +41,7 @@
   object-fit: cover;
   border-radius: 6px;
   display: block;
-  background: #fdf3f7;
+  background: var(--mk-accent-7, #fbeeeb);
 }
 
 .asset-pick-audio {
@@ -50,14 +50,14 @@
   align-items: center;
   justify-content: center;
   font-size: 26px;
-  color: #c81f4a;
-  background: #fdf3f7;
+  color: var(--mk-accent-2, #b3462f);
+  background: var(--mk-accent-7, #fbeeeb);
   border-radius: 6px;
 }
 
 .asset-pick-url {
   font-size: 10px;
-  color: #475569;
+  color: var(--mk-ink-2, #5d6a7b);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -65,5 +65,5 @@
 
 .asset-pick-meta {
   font-size: 9px;
-  color: #1f9d76;
+  color: var(--mk-sage, #6f9577);
 }
