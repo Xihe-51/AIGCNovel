@@ -222,3 +222,9 @@ export async function autoTagEmotions(
   });
   return response.data.data;
 }
+
+/** 台词、顺序、分支、数值变化与自动版本由后端在同一个事务中写入。 */
+export async function saveSceneScript(sceneId: number, dialogues: Dialogue[], replaceIds?: number[]): Promise<any[]> {
+  const response = await request.put(`/project/scenes/${sceneId}/script`, { dialogues, replace_ids: replaceIds })
+  return response.data.data
+}

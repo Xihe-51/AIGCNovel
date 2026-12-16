@@ -3,12 +3,12 @@ from io import BytesIO
 import os
 from urllib.parse import quote
 
-from sqlalchemy import and_, or_
+from werkzeug.exceptions import ServiceUnavailable
 
 from . import project
 from flask import request, jsonify, make_response
 from .services import get_user_projects, get_project_by_id, create_project, update_project, \
-    save_upload_file, get_project_characters, fetch_character_avatars_batch, get_project_scenes, \
+    save_upload_file, get_project_characters, get_project_scenes, \
     get_project_dialogue_count, get_dialogue_by_sceneId, get_character_by_id, create_character, \
     delete_character_with_relations, update_character, add_character_avatar, delete_character_avatar, \
     update_character_avatar, get_scene_by_id, delete_scene_by_id, update_existing_scene, create_new_scene, \
@@ -24,6 +24,7 @@ from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, Scri
     ProjectMember
 from ..security import current_user_id
 from .services import _UNSET
+from .published import playback_response, public_metadata, published_snapshot
 from .save_views import _owned_project
 from .permissions import ROLE_EDITOR, ROLE_OWNER, can_write, resolve_project_role
 from .story_path import load_graph, walk_route
@@ -202,55 +203,22 @@ def _project_scope_guard():
         return None
 
     uid = current_user_id()
+    if request.endpoint == 'project.get_character_avatars_batch':
+        # 混合作品请求须按作品分别校验，见 playback_avatars。
+        return None
+    if request.method in ('GET', 'HEAD'):
+        published = playback_response(uid)
+        if published is not None:
+            return published
     if not uid:
         # 匿名访客（免登录试玩）：只放行公开项目的只读请求，写操作仍必须登录
         if request.method in ('GET', 'HEAD'):
-            if request.endpoint == 'project.get_character_avatars_batch':
-                raw = request.args.get('character_ids', '')
-                try:
-                    char_ids = [int(x) for x in raw.split(',') if x.strip()]
-                except ValueError:
-                    return jsonify({'success': False, 'message': '参数格式错误'}), 400
-                if not char_ids:
-                    return None
-                public_count = (db.session.query(Character.character_id)
-                                .join(Project, Project.project_id == Character.project_id)
-                                .filter(Character.character_id.in_(char_ids),
-                                        Project.is_public.is_(True),
-                                        Project.deleted_at.is_(None))
-                                .distinct().count())
-                if public_count != len(set(char_ids)):
-                    return jsonify({'success': False, 'message': '角色不存在或无权访问'}), 404
-                return None
             pid, _err = _project_id_from_request()
             if pid is not None:
                 project_row = db.session.get(Project, int(pid))
                 if project_row and project_row.deleted_at is None and bool(project_row.is_public):
                     return None
         return jsonify({'success': False, 'message': '未登录'}), 401
-
-    # 批量查立绘：校验所有角色都属于当前用户可访问的项目（作者或项目成员）
-    if request.endpoint == 'project.get_character_avatars_batch':
-        raw = request.args.get('character_ids', '')
-        try:
-            ids = [int(x) for x in raw.split(',') if x.strip()]
-        except ValueError:
-            return jsonify({'success': False, 'message': '参数格式错误'}), 400
-        if ids:
-            accessible = (db.session.query(Character.character_id)
-                          .join(Project, Project.project_id == Character.project_id)
-                          .outerjoin(ProjectMember,
-                                     and_(ProjectMember.project_id == Project.project_id,
-                                          ProjectMember.user_id == uid))
-                          .filter(Character.character_id.in_(ids),
-                                  Project.deleted_at.is_(None),
-                                  or_(Project.user_id == uid,
-                                      ProjectMember.member_id.isnot(None)))
-                          .distinct()
-                          .count())
-            if accessible != len(set(ids)):
-                return jsonify({'success': False, 'message': '角色不存在或无权访问'}), 404
-        return None
 
     pid, err = _project_id_from_request()
     if err:
@@ -275,6 +243,13 @@ def _project_scope_guard():
             and request.endpoint not in READONLY_POST_ENDPOINTS
             and not can_write(role)):
         return jsonify({'success': False, 'message': '只读成员无权修改项目'}), 403
+    if (project_row.is_public and can_write(role) and request.method in ('PUT', 'POST', 'DELETE', 'PATCH')
+            and request.endpoint not in READONLY_POST_ENDPOINTS
+            and request.endpoint not in ('project.publish_project', 'project.public_project',
+                                         'project.create_project_release')):
+        # 老库只有公开标志时，先固定首次编辑前的公开内容。与编辑操作共同提交。
+        from .release_service import freeze_legacy_public
+        freeze_legacy_public(project_row)
     return None
 
 
@@ -284,9 +259,17 @@ def get_public_projects_view():
     获取所有公开的项目
     """
     projects = get_public_projects()
+    cards = []
+    for p in projects:
+        try:
+            version, snap = published_snapshot(p.project_id)
+        except ServiceUnavailable:
+            # 单部作品的损坏快照不能影响其它作品，也不能退回草稿。
+            continue
+        cards.append(public_metadata(p, snap, version))
     return jsonify({
         'success': True,
-        'data': [project_to_dict(p) for p in projects]
+        'data': cards
     })
 
 
@@ -370,7 +353,8 @@ def add_project():
 
     success, result = create_project(user_id, title, genre,
                                      cover_url=data.get('cover_url'),
-                                     template_type=template_type)
+                                     template_type=template_type,
+                                     is_public=bool(data.get('is_public')))
     if not success:
         return jsonify({'success': False, 'message': result}), 400
 
@@ -847,23 +831,8 @@ def get_character_avatars_batch():
     参数: character_ids - 逗号分隔的角色ID字符串
     返回: 立绘列表
     """
-    try:
-        character_ids_str = request.args.get('character_ids', '')
-        if not character_ids_str:
-            return jsonify({'success': False, 'message': '缺少character_ids参数'}), 400
-
-        try:
-            character_ids = [int(id) for id in character_ids_str.split(',')]
-        except ValueError:
-            return jsonify({'success': False, 'message': '参数格式错误'}), 400
-
-        data = fetch_character_avatars_batch(character_ids)
-
-        return jsonify({'success': True, 'data': data})
-
-    except Exception as e:
-        print(e)
-        return jsonify({'success': False, 'message': '服务器内部错误'}), 500
+    from .published import playback_avatars
+    return playback_avatars(current_user_id())
 
 
 @project.route('/dialogue_count/<int:project_id>', methods=['GET'])

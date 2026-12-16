@@ -66,6 +66,7 @@
 			@remove-choice-condition="emit('remove-choice-condition', $event)"
 			@add-choice-condition="emit('add-choice-condition', $event)"
 			@add-choice="emit('add-choice', $event)"
+			@choice-edit="emit('text-history-queue')"
 			@save-choices="emit('save-choices', $event)"
 			@remove-effect="emit('remove-effect', $event)"
 			@add-effect="emit('add-effect', $event)"

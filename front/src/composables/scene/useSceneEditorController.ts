@@ -1,6 +1,5 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { saveDialogues, deleteDialogue as apiDeleteDialogue, reorderDialoguesApi } from '@/api/dialogue'
-import { createProjectVersion } from '@/api/version'
+import { saveSceneScript, saveDialogues, deleteDialogue as apiDeleteDialogue, reorderDialoguesApi } from '@/api/dialogue'
 import { BASE_URL } from '@/utils/request'
 import { getCharacterName as resolveCharacterName } from '@/utils/scene'
 import { useSceneStageDomain } from '@/composables/scene/useSceneStageDomain'
@@ -405,7 +404,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     saveDialogues,
     deleteDialogueApi: apiDeleteDialogue,
     reorderDialoguesApi,
-    createProjectVersion,
+    saveSceneScript,
   })
 
   // ==================== 译文：逐句 / 场景 / 选项（见 useSceneTranslations） ====================

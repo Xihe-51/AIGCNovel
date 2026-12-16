@@ -5,16 +5,13 @@
  * 1. 「选择」节点：一条内容挂多条分支，各带文案 / 配图 / 显示条件，用户点选后跳转。
  * 2. 非「选择」节点：最多一条空文案分支，作为自动跳转边。
  *
- * 保存策略统一为「先删该起点已有分支，再按界面现状重建」——
- * 界面是唯一事实来源，避免逐条 diff 带来的状态漂移。
- * 重建后 branch_paths 主键会变，因此需要把选项译文迁移到新分支上。
+ * 单独保存分支与保存整场共享选项序列化和后端事务逻辑。
  */
+import { emptyCondition, loadChoices, encodeChoices, parseChoiceConditions } from './sceneChoices'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listBranches, createBranch, deleteBranch } from '@/api/branch'
-import { saveBranchTranslation } from '@/api/translation'
+import { listBranches, createBranch, deleteBranch, saveNodeChoices } from '@/api/branch'
 import { uploadSceneFile } from '@/api/scenes'
-import { createProjectVersion } from '@/api/version'
 import {
   buildChoiceTargets,
   formatChoiceTargetLabel,
@@ -33,23 +30,7 @@ export interface SceneBranchesContext {
   getCharacterName: (characterId: any) => string
 }
 
-export interface ChoiceCondition {
-  variable: string
-  op: string
-  value: any
-}
-
-export interface ChoiceEditorState {
-  cond_mode: 'and' | 'or'
-  cond_items: ChoiceCondition[]
-}
-
-const emptyCondition = (): ChoiceCondition => ({ variable: '', op: '>=', value: 0 })
-
-const emptyChoiceState = (): ChoiceEditorState => ({
-  cond_mode: 'and',
-  cond_items: [emptyCondition()],
-})
+export type { ChoiceCondition, ChoiceEditorState } from './sceneChoices'
 
 export function useSceneBranches(ctx: SceneBranchesContext) {
   const { projectId, dialogues, projectNodes, jumpMap, pushHistory, markDirty, getCharacterName } = ctx
@@ -115,42 +96,21 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
     if (dialogue.content_type === '选择') ensureChoices(dialogue)
   }
 
-  /** 把 branch_paths.conditions（单条件或条件组）转成编辑器结构 */
-  const parseChoiceConditions = (raw: any): ChoiceEditorState => {
-    if (!raw || typeof raw !== 'object') return emptyChoiceState()
-    if (Array.isArray(raw.items)) {
-      const items = raw.items
-        .filter((c: any) => c && typeof c === 'object')
-        .map((c: any) => ({ variable: c.variable || '', op: c.op || '>=', value: c.value ?? 0 }))
-      return {
-        cond_mode: raw.mode === 'or' ? 'or' : 'and',
-        cond_items: items.length ? items : [emptyCondition()],
-      }
-    }
-    if (raw.variable) {
-      return { cond_mode: 'and', cond_items: [{ variable: raw.variable, op: raw.op || '>=', value: raw.value ?? 0 }] }
-    }
-    return emptyChoiceState()
-  }
-
   /** 懒加载某条内容的分支选项 */
   const ensureChoices = async (dialogue: any, force = false) => {
     if (dialogue._choices && !force) return
-    dialogue._choices = []
-    if (!dialogue.content_id || !projectId.value) return
+    if (!dialogue.content_id || !projectId.value) {
+      dialogue._choices = []
+      return
+    }
+    dialogue._choicesFailed = true
     try {
-      const all = await listBranches(projectId.value as number)
-      dialogue._choices = (all || [])
-        .filter((b: any) => b.source_content_id === dialogue.content_id)
-        .map((b: any) => ({
-          path_id: b.path_id,
-          choice_text: b.choice_text || '',
-          translations: b.translations || {},
-          target_content_id: b.target_content_id,
-          ...parseChoiceConditions(b.conditions),
-        }))
+      const all = await listBranches(Number(projectId.value))
+      dialogue._choices = loadChoices(all.filter(b => b.source_content_id === dialogue.content_id))
+      delete dialogue._choicesFailed
     } catch (e) {
-      console.warn('加载分支选项失败:', e)
+      dialogue._choices ??= []
+      ElMessage.warning('分支加载失败，重新载入场景后才能保存分支')
     }
   }
 
@@ -228,10 +188,6 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
     opt.image_url = ''
   }
 
-  /**
-   * 保存某条内容的分支选项到 branch_paths。
-   * 策略：先删除该起点已有的分支，再按当前编辑结果重建 —— 保证界面与库内一致。
-   */
   const saveChoices = async (dialogue: any, _index?: number) => {
     if (!dialogue.content_id) {
       ElMessage.warning('请先保存本条内容，再配置分支选项')
@@ -241,78 +197,25 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
       ElMessage.warning('项目信息加载中，请稍后再试')
       return
     }
-
-    const items = (dialogue._choices || [])
-      .filter((c: any) => (c.choice_text || '').trim() && c.target_content_id)
-
-    if (items.length === 0) {
-      ElMessage.warning('请至少配置一个「有文案 + 有跳转目标」的选项')
+    if (!Array.isArray(dialogue._choices) || dialogue._choicesFailed) {
+      ElMessage.warning('请重新载入场景后保存分支')
       return
     }
-
-    // 前端先做一轮友好校验，避免无谓请求
-    const seen = new Set<any>()
-    for (const it of items) {
-      if (it.target_content_id === dialogue.content_id) {
-        ElMessage.error('选项不能跳转到自己')
-        return
-      }
-      if (seen.has(it.target_content_id)) {
-        ElMessage.error('存在重复的跳转目标，请调整后再保存')
-        return
-      }
-      for (const c of (it.cond_items || [])) {
-        if (c.variable && !Number.isFinite(Number(c.value))) {
-          ElMessage.error('显示条件的比较值必须是数字')
-          return
-        }
-      }
-      seen.add(it.target_content_id)
-    }
-
+    let choices
     try {
-      const all = await listBranches(projectId.value as number)
-      const old = (all || []).filter((b: any) => b.source_content_id === dialogue.content_id)
-      for (const b of old) {
-        await deleteBranch(b.path_id)
-      }
-      for (const it of items) {
-        const condItems = (it.cond_items || [])
-          .filter((c: any) => c && c.variable)
-          .map((c: any) => ({
-            variable: c.variable,
-            op: c.op || '>=',
-            value: Math.trunc(Number(c.value)),
-          }))
-        const conditions = condItems.length
-          ? { mode: it.cond_mode === 'or' ? 'or' : 'and', items: condItems }
-          : null
-        const created: any = await createBranch(projectId.value as number, {
-          source_content_id: dialogue.content_id,
-          target_content_id: it.target_content_id,
-          choice_text: it.choice_text.trim(),
-          image_url: it.image_url || '',
-          conditions,
-        })
-        // 选项是先删后建，branch_paths 主键会变；把已有译文迁移到新分支上
-        if (created?.path_id) {
-          it.path_id = created.path_id
-          for (const [lang, text] of Object.entries(it.translations || {})) {
-            if (text && String(text).trim()) {
-              try {
-                await saveBranchTranslation(Number(created.path_id), lang, String(text))
-              } catch (e) {
-                console.warn('恢复选项译文失败:', e)
-              }
-            }
-          }
-        }
-      }
-      await ensureChoices(dialogue, true)
-      ElMessage.success(`已保存 ${items.length} 个分支选项`)
-      createProjectVersion(Number(projectId.value), '保存选项分支').catch(() => {})
+      choices = encodeChoices(dialogue)
+    } catch (error: any) {
+      ElMessage.error(error.message)
+      return
+    }
+    try {
+      const pending = dialogue._choices.slice()
+      const saved = await saveNodeChoices(Number(projectId.value), dialogue.content_id, choices)
+      // 仅回填主键，保留请求期间继续输入的文案和配图。
+      saved.forEach((branch, i) => { pending[i].path_id = branch.path_id })
+      ElMessage.success(`已保存 ${saved.length} 个分支选项`)
     } catch (e: any) {
-      console.error('保存分支失败:', e)
+      markDirty()
       ElMessage.error(formatErrorMessage('保存分支失败', e))
     }
   }

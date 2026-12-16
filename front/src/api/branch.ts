@@ -137,3 +137,9 @@ export async function batchSaveBranches(
   const response = await request.post(`/project/branches/${projectId}/batch`, { branches, replace });
   return (response.data as any).data;
 }
+
+/** 只替换当前选择节点的出边，保留未删除选项的主键与译文。 */
+export async function saveNodeChoices(projectId: number, contentId: number, choices: Partial<BranchPath>[]): Promise<BranchPath[]> {
+  const response = await request.put(`/project/branches/${projectId}/source/${contentId}`, { choices })
+  return response.data.data
+}

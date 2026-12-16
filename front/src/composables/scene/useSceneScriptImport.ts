@@ -37,12 +37,15 @@ export function useSceneScriptImport(ctx: SceneScriptImportContext) {
     }
     if (mode === 'replace' && ctx.dialogues.value.length) {
       const confirmed = await confirmAction(
-        '会清空当前场景的全部对话（仅本地，保存后生效），确定替换？',
+        '保存全部时会先备份剧本，再删除本场景的旧台词及关联分支、演出、数值、译文、结局与已读记录。确定替换？',
         { title: '替换全部对话', confirmButtonText: '替换' },
       )
       if (!confirmed) return
     }
     ctx.pushHistory()
+    const replaceIds = mode === 'replace' ? ctx.dialogues.value.flatMap(d => [
+      ...(d._replaceIds || []), ...(d.content_id ? [d.content_id] : []),
+    ]) : []
     if (mode === 'replace') ctx.dialogues.value = []
     const base = ctx.dialogues.value.length
     const unknown = new Set<string>()
@@ -59,6 +62,7 @@ export function useSceneScriptImport(ctx: SceneScriptImportContext) {
         order_num: base + i + 1
       })
     })
+    if (replaceIds.length) ctx.dialogues.value[0]._replaceIds = [...new Set(replaceIds)]
     ctx.markDirty()
     ctx.clearSelection()
     scriptImportVisible.value = false

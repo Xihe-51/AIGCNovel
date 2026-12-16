@@ -58,6 +58,7 @@ export function useSceneSelection(ctx: SceneSelectionContext) {
         ctx.dropProjectNode(d.content_id)
       }
       ctx.dialogues.value.splice(i, 1)
+      if (d._replaceIds && ctx.dialogues.value.length) ctx.dialogues.value[0]._replaceIds = d._replaceIds
     }
     clearSelection()
     ctx.dialogues.value.forEach((d: any, i: number) => d.order_num = i + 1)
@@ -76,6 +77,9 @@ export function useSceneSelection(ctx: SceneSelectionContext) {
       const d = ctx.dialogues.value[i]
       const copy = JSON.parse(JSON.stringify(d))
       delete copy.content_id
+      delete copy._replaceIds
+      // 复制配图和译文，但不能与原节点共用分支主键。
+      for (const choice of copy._choices || []) delete choice.path_id
       copy.voice_url = ''
       copy.order_num = 0
       return copy

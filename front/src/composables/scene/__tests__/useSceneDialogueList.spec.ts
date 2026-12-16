@@ -53,7 +53,7 @@ const createList = (options: {
   const saveDialogues = vi.fn(async (d: any) => ({ ...d, content_id: d.content_id ?? 99 }))
   const deleteDialogueApi = vi.fn(async () => ({ success: true }))
   const reorderDialoguesApi = vi.fn(async () => ({ success: true, data: [] }))
-  const createProjectVersion = vi.fn(async () => ({ success: true }))
+  const saveSceneScript = vi.fn(async (_id: number, items: any[]) => items)
 
   const { result } = withSetup(() => useSceneDialogueList({
     dialogues,
@@ -73,7 +73,7 @@ const createList = (options: {
     saveDialogues,
     deleteDialogueApi,
     reorderDialoguesApi,
-    createProjectVersion,
+    saveSceneScript,
   }))
 
   return {
@@ -94,7 +94,7 @@ const createList = (options: {
     saveDialogues,
     deleteDialogueApi,
     reorderDialoguesApi,
-    createProjectVersion,
+    saveSceneScript,
   }
 }
 
@@ -272,16 +272,43 @@ describe('useSceneDialogueList', () => {
     expect(ctx.loading.value).toBe(false)
   })
 
-  it('保存全部时逐条保存后重排、清草稿并建版本', async () => {
-    const ctx = createList({ dialogues: [dialogue({ content_id: 1 }), dialogue({ content_id: 2 })] })
-
+  it('整场一次提交台词排序、选项、图片与数值，成功才清草稿', async () => {
+    const ctx = createList({ dialogues: [
+      dialogue({ content_id: 1, content_type: '选择', _choices: [{ choice_text: '走', target_content_id: 2, image_url: '/go.jpg' }],
+        _effects: [{ variable_id: 5, delta: 3 }] }), dialogue({ content_id: 2 }),
+    ] })
     await ctx.result.saveAllDialogues()
-
-    expect(ctx.saveDialogues).toHaveBeenCalledTimes(2)
-    expect(ctx.reorderDialoguesApi).toHaveBeenCalledWith(15, [1, 2])
+    expect(ctx.saveDialogues).not.toHaveBeenCalled()
+    expect(ctx.reorderDialoguesApi).not.toHaveBeenCalled()
+    expect(ctx.saveSceneScript).toHaveBeenCalledTimes(1)
+    expect(ctx.saveSceneScript.mock.calls[0][1][0]).toMatchObject({
+      order_num: 1, choices: [{ image_url: '/go.jpg', target_content_id: 2, choice_text: '走' }],
+      effects: [{ variable_id: 5, delta: 3 }],
+    })
     expect(ctx.clearDraft).toHaveBeenCalledTimes(1)
-    expect(successMock).toHaveBeenCalledWith('已保存全部对话')
-    expect(ctx.createProjectVersion).toHaveBeenCalledWith(7, '保存全部对话')
+    expect(successMock).toHaveBeenCalledWith('已保存全部对话、分支和数值变化')
+  })
+
+  it('有一条未填写完整的选项时不丢弃草稿，也不单独写入台词', async () => {
+    const ctx = createList({ dialogues: [dialogue({ content_id: 1, content_type: '选择',
+      _choices: [{ choice_text: '走', target_content_id: 2 }, { choice_text: '留' }] })] })
+    await ctx.result.saveAllDialogues()
+    expect(ctx.saveSceneScript).not.toHaveBeenCalled()
+    expect(ctx.clearDraft).not.toHaveBeenCalled()
+    expect(ctx.dirty.value).toBe(true)
+  })
+
+  it('保存失败保留草稿，保存过程中的新输入不被回包覆盖', async () => {
+    const ctx = createList()
+    ctx.saveSceneScript.mockRejectedValueOnce(new Error('断线'))
+    await ctx.result.saveAllDialogues()
+    expect(ctx.clearDraft).not.toHaveBeenCalled()
+    const pending = ctx.result.saveAllDialogues()
+    ctx.dialogues.value[0].content_text = '后来改的'
+    await pending
+    expect(ctx.clearDraft).not.toHaveBeenCalled()
+    expect(ctx.dialogues.value[0].content_text).toBe('后来改的')
+    expect(ctx.dirty.value).toBe(true)
   })
 
   it('没有台词时保存全部不请求接口', async () => {
@@ -389,7 +416,28 @@ describe('useSceneDialogueList', () => {
     expect(ctx.pushHistory).toHaveBeenCalledTimes(2)
   })
 
-  it('重排成功时用服务端列表覆盖', async () => {
+  it('未加载数值时不提交空列表，有旧数值时可明确清空', async () => {
+    const ctx = createList({ dialogues: [dialogue({ content_id: 1, _effects: [] }),
+      dialogue({ content_id: 2, _effects: [] })] })
+    ctx.effectsMap.value = { 2: [{ variable_id: 3, delta: 1 }] }
+    await ctx.result.saveAllDialogues()
+    const payload = ctx.saveSceneScript.mock.calls[0][1]
+    expect(payload[0]).not.toHaveProperty('effects')
+    expect(payload[1].effects).toEqual([])
+  })
+
+  it('重排更新顺序，保留未保存的选项', async () => {
+    const ctx = createList()
+    ctx.dialogues.value[0]._choices = [{ image_url: '/image.jpg' }]
+    ctx.reorderDialoguesApi.mockResolvedValueOnce({ success: true, data: [
+      { content_id: 2, order_num: 1 }, { content_id: 1, order_num: 2 },
+    ] })
+    await ctx.result.reorderDialogues()
+    expect(ctx.dialogues.value[1]._choices[0].image_url).toBe('/image.jpg')
+    expect(ctx.dialogues.value[1].order_num).toBe(2)
+  })
+
+  it('重排成功时按服务端列表设置顺序', async () => {
     const ctx = createList()
     const reordered = [dialogue({ content_id: 2 }), dialogue({ content_id: 1 })]
     ctx.reorderDialoguesApi.mockResolvedValueOnce({ success: true, data: reordered })

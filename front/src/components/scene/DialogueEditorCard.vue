@@ -157,6 +157,7 @@
 					@add-choice-condition="emit('add-choice-condition', { dialogue, optionIndex: $event })"
 					@remove-choice-condition="emit('remove-choice-condition', { dialogue, ...$event })"
 					@add-choice="emit('add-choice', dialogue)"
+					@choice-edit="emit('choice-edit')"
 					@save-choices="emit('save-choices', { dialogue, index })"
 				/>
 			</el-form-item>
@@ -237,6 +238,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+	(e: 'choice-edit'): void
 	(e: 'select', index: number): void
 	(e: 'toggle-select', index: number): void
 	(e: 'set-fsm', payload: { dialogue: any; state: string }): void

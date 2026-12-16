@@ -228,7 +228,8 @@
 </template>
 
 <script setup>
-import { defineProps, getCurrentInstance } from 'vue'
+import { defineProps, getCurrentInstance, onBeforeUnmount } from 'vue'
+import { installPlaybackScope } from '@/composables/player/playbackScope'
 import { useRoute } from 'vue-router'
 import { BASE_URL } from '@/utils/request'
 import { usePlayerController } from '@/composables/player/usePlayerController'
@@ -264,6 +265,9 @@ const props = defineProps({
 })
 
 const route = useRoute()
+if (!props.releaseMode) {
+  onBeforeUnmount(installPlaybackScope(Number(props.projectId), route.query.release === '1'))
+}
 
 // 编排层：基础状态 + 演出推进（开局装载 / 叙事位置 / 条件 / 音频 / 舞台 / 推进 / 存档副作用）
 const core = usePlayerController({

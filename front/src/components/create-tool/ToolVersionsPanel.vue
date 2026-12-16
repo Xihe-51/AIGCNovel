@@ -56,8 +56,12 @@
 				<span>结局 {{ diffData.endings.total }}</span>
 			</div>
 			<div class="tp-diff-note">下面是「该版本 → 当前内容」的变化。</div>
+			<div v-if="diffData.legacy" class="tp-diff-note">旧版快照只能对比场景、台词、分支和结局。</div>
+			<div v-if="diffData.additional?.length" class="tp-diff-row mod">
+				其他变化包括{{ diffData.additional.join('、') }}。
+			</div>
 			<div
-				v-if="!diffData.contents.total && !diffData.summary.scene_changed && !diffData.branches.total"
+				v-if="!diffData.contents.total && !diffData.summary.scene_changed && !diffData.branches.total && !diffData.endings.total && !diffData.additional?.length && !diffData.legacy"
 				class="tp-state tp-ov-empty"
 			>剧本内容与当前一致。</div>
 
@@ -175,7 +179,7 @@ const showDiff = async (v: ProjectVersionMeta) => {
 const restoreVersion = async (v: ProjectVersionMeta) => {
 	if (restoringId.value !== null) return
 	const confirmed = await confirmAction(
-		`恢复到版本 #${v.version_id}（${formatVersionTime(v.created_at)}）？\n当前剧本会先自动备份，恢复后当前页面会自动刷新。`,
+		`恢复到版本 #${v.version_id}（${formatVersionTime(v.created_at)}）？\n将先备份当前草稿，恢复后刷新页面。已发布版本不变。${v.legacy ? '旧版快照只记录了场景、台词、分支和结局。' : '剧本、作品设置、角色、立绘配置和译文等将一起恢复。'}素材文件只保留引用。`,
 		{ title: '恢复版本', confirmButtonText: '恢复' }
 	)
 	if (!confirmed) return

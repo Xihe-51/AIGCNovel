@@ -5,6 +5,7 @@
  * 这里负责逐条执行、进度反馈与失败收集。
  */
 import { computed, ref } from 'vue'
+import { mergeSavedDialogue } from './useSceneDialogueList'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { generateVoice, submitAndWait } from '@/api/ai'
@@ -135,7 +136,7 @@ export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
           if (!dialogue.content_id) {
             dialogue.order_num = index + 1
             const saved: any = await saveDialogues(dialogue)
-            dialogue = { ...saved, _choices: dialogue._choices, _effects: dialogue._effects }
+            dialogue = mergeSavedDialogue(dialogue, saved)
             ctx.dialogues.value[index] = dialogue
           }
 
@@ -155,7 +156,7 @@ export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
           await importAiAsset(pid, targetUrl, sourceUrl)
 
           const saved: any = await saveDialogues({ ...dialogue, voice_url: targetUrl })
-          ctx.dialogues.value[index] = { ...saved, _choices: dialogue._choices, _effects: dialogue._effects }
+          ctx.dialogues.value[index] = mergeSavedDialogue(dialogue, saved)
           success += 1
         } catch (e: any) {
           console.error('批量配音失败:', e)

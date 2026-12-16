@@ -140,6 +140,14 @@ describe('useSceneScriptImport / 替换模式', () => {
     expect(i.dialogues.value[1].order_num).toBe(2)
   })
 
+  it('多次替换仍保留最初确认的台词编号', async () => {
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as any)
+    const i = createImport({ dialogues: [{ content_id: 3, content_text: 'old' }] })
+    await i.handleScriptImport({ mode: 'replace', entries: [{ text: 'new' }] })
+    await i.handleScriptImport({ mode: 'replace', entries: [{ text: 'newer' }] })
+    expect(i.dialogues.value[0]._replaceIds).toEqual([3])
+  })
+
   it('没有现存台词时替换模式不弹确认框', async () => {
     const i = createImport({ dialogues: [] })
     await i.handleScriptImport({ mode: 'replace', entries: [{ text: 'a' }] })

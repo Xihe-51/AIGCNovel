@@ -146,6 +146,14 @@ describe('useSceneSelection / 批量删除', () => {
 })
 
 describe('useSceneSelection / 批量复制', () => {
+  it('复制选项保留配图和译文，分支另建编号', () => {
+    const choice = { path_id: 9, image_url: '/1.png', translations: { en: 'Yes' } }
+    const s = createSelection({ dialogues: [{ content_id: 1, _choices: [choice] }], selected: [0] })
+    s.batchDuplicate()
+    expect(s.dialogues.value[0]._choices[0].path_id).toBe(9)
+    expect(s.dialogues.value[1]._choices).toEqual([{ image_url: '/1.png', translations: { en: 'Yes' } }])
+  })
+
   it('没有选中时不复制', () => {
     const s = createSelection({ dialogues: [{ content_text: 'a' }] })
     s.batchDuplicate()

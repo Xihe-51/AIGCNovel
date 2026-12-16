@@ -1,5 +1,9 @@
 """玩家跨周目元数据：只读写标记为 persist 的变量。"""
+from types import SimpleNamespace
+
 from flask import jsonify, request
+
+from .published import playback_snapshot
 
 from .. import db
 from ..models import Project, ProjectMeta, ProjectVariable
@@ -21,6 +25,9 @@ def _clamp(variable, value):
 
 
 def _persist_variables(project_id):
+    _, snapshot = playback_snapshot(db.session.get(Project, project_id), current_user_id())
+    if snapshot is not None:
+        return [SimpleNamespace(**v) for v in snapshot.get('variables', []) if v['persist']]
     return (ProjectVariable.query
             .filter_by(project_id=project_id, persist=True)
             .order_by(ProjectVariable.variable_id.asc())

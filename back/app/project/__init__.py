@@ -32,3 +32,4 @@ import app.project.story_compiler.views
 import app.project.reader_views
 import app.project.translation_views
 import app.project.static_export_views
+import app.project.script_save

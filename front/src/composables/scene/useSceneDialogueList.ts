@@ -5,6 +5,7 @@
  * 脏标记、草稿清理的先后顺序，删除已落库台词时清空撤销栈（服务端级联删除
  * 无法回滚），以及保存后用服务端返回值回填并保留本地的分支 / 数值变化。
  */
+import { encodeChoices, loadChoices } from './sceneChoices'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
 import type { Ref } from 'vue'
@@ -46,6 +47,8 @@ export const mergeSavedDialogue = (previous: any, saved: any) => ({
   ...saved,
   _choices: previous?._choices,
   _effects: previous?._effects,
+  ...(previous?._replaceIds ? { _replaceIds: previous._replaceIds } : {}),
+  ...(previous?._choicesFailed ? { _choicesFailed: true } : {}),
 })
 
 /** 取已落库台词的 id 列表（跳过新增未保存的），作为重排接口入参。纯函数。 */
@@ -77,7 +80,7 @@ export interface SceneDialogueListContext {
   saveDialogues: (dialogue: any) => Promise<any>
   deleteDialogueApi: (contentId: any) => Promise<any>
   reorderDialoguesApi: (sceneId: number, contentIds: any[]) => Promise<any>
-  createProjectVersion: (projectId: number, label: string) => Promise<any>
+  saveSceneScript: (sceneId: number, dialogues: any[], replaceIds?: number[]) => Promise<any[]>
 }
 
 export function useSceneDialogueList(ctx: SceneDialogueListContext) {
@@ -119,25 +122,70 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
   }
 
   const saveAllDialogues = async () => {
-    if (!dialogues.value.length) return
+    if (loading.value || !dialogues.value.length) return
     loading.value = true
     try {
-      for (let i = 0; i < dialogues.value.length; i++) {
-        const dialogue = dialogues.value[i]
-        dialogue.order_num = i + 1
-        const saved = await ctx.saveDialogues(dialogue)
-        dialogues.value[i] = mergeSavedDialogue(dialogue, saved)
-        if (saved?.content_id && !projectNodes.value.some(n => n.content_id === saved.content_id)) {
-          projectNodes.value.push({ ...saved, scene_title: scene.value?.title })
+      const original = dialogues.value.slice()
+      const before = JSON.stringify(original)
+      const replaceIds = original.flatMap(d => d._replaceIds || [])
+      const payload = original.map(({ _choices, _effects, _choicesFailed, _replaceIds, ...line }, i) => {
+        const item: any = { ...line, order_num: i + 1 }
+        if (line.content_type === '选择' && (_choicesFailed || Array.isArray(_choices))) {
+          item.choices = encodeChoices(original[i])
         }
+        if (Array.isArray(_effects)) {
+          // 加载失败或仅渲染出的空列表不能当成主动清空。
+          const initial = effectsMap.value[line.content_id]
+          const values = (items: any[]) => items.map(e => ({ variable_id: e.variable_id, delta: e.delta }))
+          const changes = values(_effects)
+          const baseline = Array.isArray(initial) ? values(initial) : []
+          if (JSON.stringify(changes) !== JSON.stringify(baseline)) item.effects = changes
+        }
+        return item
+      })
+      const saved = await ctx.saveSceneScript(Number(ctx.getSceneId()), payload,
+        replaceIds.length ? replaceIds : undefined)
+      if (saved?.length !== original.length) throw new Error('保存响应不完整，请重新载入核对')
+      const changed = before !== JSON.stringify(dialogues.value)
+      if (replaceIds.length) {
+        const removed = new Set(replaceIds)
+        projectNodes.value = projectNodes.value.filter(n => !removed.has(n.content_id))
+        for (const id of removed) delete effectsMap.value[id]
+        undoStack.value = []
+        redoStack.value = []
       }
-      const ids = savedDialogueIds(dialogues.value)
-      if (ids.length) await ctx.reorderDialoguesApi(Number(ctx.getSceneId()), ids)
-      ctx.clearDraft()
-      ElMessage.success('已保存全部对话')
-      ctx.createProjectVersion(Number(projectId.value), '保存全部对话').catch(() => {})
+      saved.forEach(({ choices, effects, ...line }, i) => {
+        const row = original[i]
+        delete row._replaceIds
+        row.content_id = line.content_id
+        if (effects) effectsMap.value[line.content_id] = effects
+        if (!changed) {
+          Object.assign(row, line)
+          if (choices) row._choices = loadChoices(choices)
+          if (line.content_type !== '选择') {
+            delete row._choices
+            delete row._choicesFailed
+          }
+          if (effects) row._effects = effects.map((e: any) => ({ ...e }))
+        } else if (choices) {
+          for (const branch of choices) {
+            const opt = row._choices?.find((c: any) => c.target_content_id === branch.target_content_id)
+            if (opt && !opt.path_id) opt.path_id = branch.path_id
+          }
+        }
+        const node = projectNodes.value.find(n => n.content_id === line.content_id)
+        if (node) Object.assign(node, line)
+        else projectNodes.value.push({ ...line, scene_title: scene.value?.title })
+      })
+      if (changed) {
+        ctx.markDirty()
+        ElMessage.info('保存期间有新改动，已保留草稿，请再次保存')
+      } else {
+        ctx.clearDraft()
+        ElMessage.success('已保存全部对话、分支和数值变化')
+      }
     } catch (err: any) {
-      console.error('保存全部对话失败:', err)
+      ctx.markDirty()
       ElMessage.error(formatErrorMessage('保存失败', err))
     } finally {
       loading.value = false
@@ -148,6 +196,11 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
     const dialogue = dialogues.value[index]
     if (!dialogue) return
 
+    const transferReplaceIds = () => {
+      if (dialogue._replaceIds && dialogues.value.length) {
+        dialogues.value[0]._replaceIds = dialogue._replaceIds
+      }
+    }
     // 已落库的台词：服务端删除会级联清理分支/数值/演出/结局/已读，
     // 前端撤销无法把它们一起恢复，所以必须先确认，并清空本地撤销栈。
     if (dialogue.content_id) {
@@ -162,6 +215,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         projectNodes.value = projectNodes.value.filter(n => n.content_id !== dialogue.content_id)
         effectsMap.value = omitDialogueEffects(effectsMap.value, dialogue.content_id)
         dialogues.value.splice(index, 1)
+        transferReplaceIds()
         renumberDialogues(dialogues.value)
         ctx.clearSelection()
         // 旧快照里还带着已删除的节点，继续撤销会造出服务端不存在的“幽灵节点”
@@ -181,6 +235,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
     ctx.pushHistory()
     ctx.markDirty()
     dialogues.value.splice(index, 1)
+    transferReplaceIds()
     renumberDialogues(dialogues.value)
     ctx.clearSelection()
   }
@@ -205,9 +260,17 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
     try {
       loading.value = true
       const orderedContentIds = dialogues.value.map(d => d.content_id)
+      if (orderedContentIds.some(id => !id)) {
+        ElMessage.warning('有新台词，请使用保存全部来保存顺序')
+        return
+      }
       const response = await ctx.reorderDialoguesApi(Number(ctx.getSceneId()), orderedContentIds)
       if (response.success) {
-        dialogues.value = response.data
+        // 重排只改变顺序，保留尚未提交的文案、分支配图和数值草稿。
+        const byId = new Map(dialogues.value.map(d => [d.content_id, d]))
+        dialogues.value = response.data.map((saved: any) => ({
+          ...saved, ...byId.get(saved.content_id), order_num: saved.order_num,
+        }))
         ElMessage.success('对话已重新排序并保存')
       } else {
         ElMessage.error(formatErrorMessage('重新排序失败', response))

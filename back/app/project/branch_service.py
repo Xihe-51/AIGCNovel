@@ -221,7 +221,7 @@ def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
     """
     批量写入分支。剧情树编辑器一次提交整棵树时用。
 
-    :param replace: True=先清空该项目已有分支再写入（整树覆盖）；
+    :param replace: True=按起点和终点同步整棵树，保留未删除分支的主键和译文；
                     False=仅增量新增（已存在的跳过）
     """
     if not find_project(project_id):
@@ -254,39 +254,30 @@ def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
         })
 
     try:
-        # 整树覆盖时先记住旧分支的译文，按 (起点, 终点) 还原到新分支上
-        old_translations = {}
-        if replace:
-            old_rows = BranchPath.query.filter_by(project_id=project_id).all()
-            old_ids = [b.path_id for b in old_rows]
-            old_trans = _branch_translations_of(old_ids)
-            for b in old_rows:
-                old_translations[(b.source_content_id, b.target_content_id)] = \
-                    old_trans.get(int(b.path_id), {})
-            if old_ids:
-                BranchPathTranslation.query.filter(
-                    BranchPathTranslation.path_id.in_(old_ids)
-                ).delete(synchronize_session=False)
-            BranchPath.query.filter_by(project_id=project_id).delete()
-
-        existing_pairs = set()
-        if not replace:
-            for b in BranchPath.query.filter_by(project_id=project_id).all():
-                existing_pairs.add((b.source_content_id, b.target_content_id))
-
+        # 原地更新同一条连线。若先删再插，另一个编辑面板持有的 path_id 会失效。
+        rows = BranchPath.query.filter_by(project_id=project_id).with_for_update().all()
+        existing = {(b.source_content_id, b.target_content_id): b for b in rows}
+        kept = set()
         created = 0
-        for item in prepared:
+        for raw, item in zip(branches, prepared):
             pair = (item['source_content_id'], item['target_content_id'])
-            if pair in existing_pairs:
-                continue
-            bp = BranchPath(project_id=project_id, **item)
-            db.session.add(bp)
-            db.session.flush()
-            for lang, text in (old_translations.get(pair) or {}).items():
-                if (text or '').strip():
-                    db.session.add(BranchPathTranslation(
-                        path_id=bp.path_id, language=lang, text=text))
-            created += 1
+            edge = existing.get(pair)
+            if edge is None:
+                db.session.add(BranchPath(project_id=project_id, **item))
+                created += 1
+            elif replace:
+                kept.add(edge.path_id)
+                for field in ('choice_text', 'image_url', 'conditions'):
+                    if field in raw:
+                        setattr(edge, field, item[field])
+
+        if replace:
+            removed = [b.path_id for b in rows if b.path_id not in kept]
+            if removed:
+                BranchPathTranslation.query.filter(BranchPathTranslation.path_id.in_(removed)).delete(
+                    synchronize_session='fetch')
+                BranchPath.query.filter(BranchPath.path_id.in_(removed)).delete(
+                    synchronize_session='fetch')
         db.session.commit()
     except Exception as e:
         db.session.rollback()
@@ -312,13 +303,21 @@ def get_story_graph(project_id: int, with_validation: bool = True) -> Tuple[bool
         return False, '项目不存在'
 
     scenes = Scene.query.filter_by(project_id=project_id).all()
-    scene_titles = {s.scene_id: s.title for s in scenes}
-    scene_orders = {s.scene_id: (s.order_num or 0) for s in scenes}
-
     contents = (ScriptContent.query
                 .filter_by(project_id=project_id)
                 .order_by(ScriptContent.scene_id.asc(), ScriptContent.order_num.asc())
                 .all())
+
+    branches = (BranchPath.query
+                .filter_by(project_id=project_id)
+                .order_by(BranchPath.path_id.asc())
+                .all())
+    return True, assemble_graph(project_id, scenes, contents, branches, with_validation)
+
+
+def assemble_graph(project_id, scenes, contents, branches, with_validation):
+    scene_titles = {s.scene_id: s.title for s in scenes}
+    scene_orders = {s.scene_id: (s.order_num or 0) for s in scenes}
 
     nodes: List[Dict[str, Any]] = []
     for c in contents:
@@ -339,10 +338,6 @@ def get_story_graph(project_id: int, with_validation: bool = True) -> Tuple[bool
             'order_num': c.order_num,
         })
 
-    branches = (BranchPath.query
-                .filter_by(project_id=project_id)
-                .order_by(BranchPath.path_id.asc())
-                .all())
     edges: List[Dict[str, Any]] = []
     for b in branches:
         edges.append({
@@ -366,7 +361,7 @@ def get_story_graph(project_id: int, with_validation: bool = True) -> Tuple[bool
     }
     if with_validation:
         result['validation'] = validate_story_graph(nodes, edges)
-    return True, result
+    return result
 
 
 def validate_project_story(project_id: int) -> Tuple[bool, Any]:

@@ -13,7 +13,7 @@
 					class="choice-text-input"
 				/>
 				<el-select
-					v-model="opt.target_content_id"
+					v-model="opt.target_content_id" @change="emit('choice-edit')"
 					size="small"
 					placeholder="跳转到"
 					class="choice-target-select"
@@ -70,7 +70,7 @@
 			<div class="choice-conditions">
 				<div class="choice-cond-head" v-if="(opt.cond_items || []).length > 1">
 					<span class="choice-cond-label">条件关系</span>
-					<el-radio-group v-model="opt.cond_mode" size="small">
+					<el-radio-group v-model="opt.cond_mode" @change="emit('choice-edit')" size="small">
 						<el-radio-button value="and">全部满足</el-radio-button>
 						<el-radio-button value="or">任一满足</el-radio-button>
 					</el-radio-group>
@@ -81,7 +81,7 @@
 					class="choice-condition"
 				>
 					<el-select
-						v-model="c.variable"
+						v-model="c.variable" @change="emit('choice-edit')"
 						size="small"
 						clearable
 						placeholder="无条件"
@@ -95,7 +95,7 @@
 						></el-option>
 					</el-select>
 					<el-select
-						v-model="c.op"
+						v-model="c.op" @change="emit('choice-edit')"
 						size="small"
 						class="condition-op"
 						:disabled="!c.variable"
@@ -108,7 +108,7 @@
 						<el-option label="≠" value="!=" />
 					</el-select>
 					<el-input-number
-						v-model="c.value"
+						v-model="c.value" @change="emit('choice-edit')"
 						size="small"
 						:step="1"
 						:disabled="!c.variable"
@@ -137,15 +137,16 @@
 			<el-button
 				size="small"
 				type="primary"
-				:disabled="!dialogue.content_id"
+				:disabled="!dialogue.content_id || dialogue._choicesFailed"
 				@click="emit('save-choices')"
 			>保存分支</el-button>
 		</div>
-		<div class="choice-hint" v-if="!dialogue.content_id">
-			请先点「保存」保存本条内容，之后才能配置分支选项
+		<div class="choice-hint" v-if="dialogue._choicesFailed">分支尚未加载成功。请重新载入场景后再保存。</div>
+		<div class="choice-hint" v-else-if="!dialogue.content_id">
+			点击「保存全部」可一起保存新台词和选项。
 		</div>
 		<div class="choice-hint" v-else>
-			保存后即写入 branch_paths，可在「可视化剧情树」中看到分支连线
+			保存后可在「可视化剧情树」中查看分支连线。
 		</div>
 	</div>
 </template>
@@ -167,6 +168,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+	(e: 'choice-edit'): void
 	(e: 'open-choice-translation', option: any): void
 	(e: 'remove-choice', optionIndex: number): void
 	(e: 'upload-choice-image', payload: { options: any; option: any }): void

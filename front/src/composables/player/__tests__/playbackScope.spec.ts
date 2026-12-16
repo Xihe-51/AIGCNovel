@@ -1,0 +1,47 @@
+import { describe, it, expect } from 'vitest'
+import type { AxiosAdapter } from 'axios'
+import request from '@/utils/request'
+import { installPlaybackScope } from '../playbackScope'
+
+const mockResponse = (version?: number): AxiosAdapter => async config => ({
+  status: 200,
+  statusText: 'OK',
+  headers: {},
+  config,
+  data: { data: { published_version_id: version } },
+})
+
+describe('播放器版本选择', () => {
+  it('正式链接先查版本，后续请求固定同一版，退出后不影响编辑器', async () => {
+    const stop = installPlaybackScope(3, true)
+    try {
+      const first = await request.get('/project/project/3', { adapter: mockResponse(8) })
+      expect(first.config.params).toEqual({ play_project: 3, release: 1 })
+      await request.get('/project/project/3', { adapter: mockResponse(9) })
+      const scenes = await request.get('/project/scenes/3', {
+        params: { language: 'en' }, adapter: mockResponse(),
+      })
+      expect(scenes.config.params).toEqual({ language: 'en', play_version: 8, play_project: 3, release: 1 })
+      const other = await request.get('/user/profile', { adapter: mockResponse() })
+      expect(other.config.params).toBeUndefined()
+    } finally {
+      stop()
+    }
+    const editor = await request.get('/project/scenes/3', { adapter: mockResponse() })
+    expect(editor.config.params).toBeUndefined()
+  })
+
+  it('普通链接保留成员草稿预览，游客由服务端指定已发布版本', async () => {
+    const stop = installPlaybackScope(5, false)
+    try {
+      await request.get('/project/project/5', { adapter: mockResponse() })
+      const draft = await request.get('/project/dialogues/6', { adapter: mockResponse() })
+      expect(draft.config.params).toEqual({ play_project: 5 })
+      await request.get('/project/project/5', { adapter: mockResponse(12) })
+      const published = await request.get('/project/dialogues/6', { adapter: mockResponse() })
+      expect(published.config.params).toEqual({ play_project: 5, play_version: 12 })
+    } finally {
+      stop()
+    }
+  })
+})

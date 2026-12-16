@@ -44,11 +44,13 @@ export const checkProjectPublish = async (projectId: number): Promise<PublishChe
 export const updateProjectPublish = async (
   projectId: number,
   isPublic: boolean,
-  force = false
+  force = false,
+  notes = ''
 ): Promise<PublishResult> => {
   const response = await request.post(`/project/publish/${projectId}`, {
     is_public: isPublic,
     force,
+    notes,
   })
   return { ...response.data.data, message: response.data.message }
 }

@@ -4,6 +4,7 @@ export interface ProjectVersionMeta {
   version_id: number
   project_id: number
   label: string
+  legacy?: boolean
   scene_count: number
   content_count: number
   branch_count: number
@@ -27,6 +28,8 @@ export interface VersionContentChange {
 }
 
 export interface VersionDiff {
+  additional?: string[]
+  legacy?: boolean
   scenes: {
     added: VersionSceneChange[]
     removed: VersionSceneChange[]

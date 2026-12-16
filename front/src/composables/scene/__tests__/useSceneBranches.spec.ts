@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listBranches, createBranch, deleteBranch } from '@/api/branch'
+import { listBranches, createBranch, deleteBranch, saveNodeChoices } from '@/api/branch'
 import { saveBranchTranslation } from '@/api/translation'
 import { uploadSceneFile } from '@/api/scenes'
 import { createProjectVersion } from '@/api/version'
@@ -14,6 +14,7 @@ vi.mock('element-plus', () => ({
 vi.mock('@/api/branch', () => ({
   listBranches: vi.fn(),
   createBranch: vi.fn(),
+  saveNodeChoices: vi.fn(),
   deleteBranch: vi.fn(),
 }))
 
@@ -65,6 +66,7 @@ beforeEach(() => {
   vi.mocked(ElMessage.error).mockReset()
   vi.mocked(listBranches).mockReset()
   vi.mocked(createBranch).mockReset()
+  vi.mocked(saveNodeChoices).mockReset()
   vi.mocked(deleteBranch).mockReset()
   vi.mocked(saveBranchTranslation).mockReset()
   vi.mocked(uploadSceneFile).mockReset()
@@ -309,6 +311,7 @@ describe('useSceneBranches / 加载分支选项', () => {
       {
         path_id: 5,
         choice_text: '离开',
+        image_url: '',
         translations: { en: 'Leave' },
         target_content_id: 9,
         cond_mode: 'and',
@@ -460,7 +463,7 @@ describe('useSceneBranches / 保存分支', () => {
         { choice_text: '走', target_content_id: null },
       ],
     })
-    expect(ElMessage.warning).toHaveBeenCalledWith('请至少配置一个「有文案 + 有跳转目标」的选项')
+    expect(ElMessage.error).toHaveBeenCalledWith('请为每个选项填写文案和跳转目标')
     expect(listBranches).not.toHaveBeenCalled()
   })
 
@@ -468,7 +471,7 @@ describe('useSceneBranches / 保存分支', () => {
     const b = createBranches()
     await b.saveChoices({ content_id: 1, _choices: [{ choice_text: '自环', target_content_id: 1 }] })
     expect(ElMessage.error).toHaveBeenCalledWith('选项不能跳转到自己')
-    expect(createBranch).not.toHaveBeenCalled()
+    expect(saveNodeChoices).not.toHaveBeenCalled()
   })
 
   it('拒绝重复的跳转目标', async () => {
@@ -481,7 +484,7 @@ describe('useSceneBranches / 保存分支', () => {
       ],
     })
     expect(ElMessage.error).toHaveBeenCalledWith('存在重复的跳转目标，请调整后再保存')
-    expect(createBranch).not.toHaveBeenCalled()
+    expect(saveNodeChoices).not.toHaveBeenCalled()
   })
 
   it('拒绝非数字的条件比较值', async () => {
@@ -497,70 +500,55 @@ describe('useSceneBranches / 保存分支', () => {
       ],
     })
     expect(ElMessage.error).toHaveBeenCalledWith('显示条件的比较值必须是数字')
-    expect(createBranch).not.toHaveBeenCalled()
+    expect(saveNodeChoices).not.toHaveBeenCalled()
   })
 
-  it('先删后建，迁移译文并刷新列表', async () => {
-    vi.mocked(listBranches)
-      .mockResolvedValueOnce([
-        { path_id: 11, source_content_id: 1 },
-        { path_id: 12, source_content_id: 2 },
-      ] as any)
-      .mockResolvedValueOnce([{ path_id: 21, source_content_id: 1, choice_text: '走', target_content_id: 2 }] as any)
-    vi.mocked(createBranch).mockResolvedValue({ path_id: 21 } as any)
-
+  it('只修改文案时保留原配图、条件、翻译与分支主键，不分步删除', async () => {
+    const branch = { path_id: 11, project_id: 7, source_content_id: 1, target_content_id: 2,
+      choice_text: '走', image_url: '/img/a.png', translations: { en: 'Go' },
+      conditions: { mode: 'or', items: [{ variable: '好感', op: '>=', value: 3 }] } }
+    vi.mocked(listBranches).mockResolvedValue([branch])
+    vi.mocked(saveNodeChoices).mockResolvedValue([branch])
     const b = createBranches()
-    const dialogue: any = {
-      content_id: 1,
-      _choices: [
-        {
-          choice_text: ' 走 ',
-          target_content_id: 2,
-          image_url: '/img/a.png',
-          translations: { en: 'Go', ja: '  ' },
-          cond_mode: 'or',
-          cond_items: [{ variable: '好感', op: '>=', value: '3.9' }],
-        },
-      ],
-    }
-    await b.saveChoices(dialogue, 0)
-
-    expect(deleteBranch).toHaveBeenCalledTimes(1)
-    expect(deleteBranch).toHaveBeenCalledWith(11)
-    expect(createBranch).toHaveBeenCalledWith(7, {
-      source_content_id: 1,
-      target_content_id: 2,
-      choice_text: '走',
-      image_url: '/img/a.png',
-      conditions: { mode: 'or', items: [{ variable: '好感', op: '>=', value: 3 }] },
-    })
-    expect(saveBranchTranslation).toHaveBeenCalledTimes(1)
-    expect(saveBranchTranslation).toHaveBeenCalledWith(21, 'en', 'Go')
-    expect(dialogue._choices[0].path_id).toBe(21)
+    const line: any = { content_id: 1 }
+    await b.ensureChoices(line)
+    line._choices[0].choice_text = ' 继续走 '
+    await b.saveChoices(line)
+    expect(deleteBranch).not.toHaveBeenCalled()
+    expect(saveBranchTranslation).not.toHaveBeenCalled()
+    expect(createProjectVersion).not.toHaveBeenCalled()
+    expect(saveNodeChoices).toHaveBeenCalledWith(7, 1, [{
+      path_id: 11, target_content_id: 2, choice_text: '继续走', image_url: '/img/a.png',
+      translations: branch.translations, conditions: branch.conditions,
+    }])
+    expect(line._choices[0].path_id).toBe(11)
     expect(ElMessage.success).toHaveBeenCalledWith('已保存 1 个分支选项')
-    expect(createProjectVersion).toHaveBeenCalledWith(7, '保存选项分支')
   })
 
-  it('没有条件时不写 conditions', async () => {
-    vi.mocked(listBranches).mockResolvedValueOnce([] as any).mockResolvedValueOnce([] as any)
-    vi.mocked(createBranch).mockResolvedValue({ path_id: 21 } as any)
-
+  it('无条件保存为 null，新建分支回填主键', async () => {
+    vi.mocked(saveNodeChoices).mockResolvedValue([{ path_id: 21 }] as any)
     const b = createBranches()
-    await b.saveChoices({
-      content_id: 1,
-      _choices: [
-        { choice_text: '走', target_content_id: 2, cond_items: [{ variable: '', op: '>=', value: 0 }] },
-      ],
-    })
-
-    expect(vi.mocked(createBranch).mock.calls[0][1].conditions).toBeNull()
+    const row: any = { content_id: 1, _choices: [{ choice_text: '走', target_content_id: 2 }] }
+    await b.saveChoices(row)
+    expect(vi.mocked(saveNodeChoices).mock.calls[0][2][0].conditions).toBeNull()
+    expect(row._choices[0].path_id).toBe(21)
   })
 
-  it('删除或创建失败时提示错误', async () => {
-    vi.mocked(listBranches).mockRejectedValue({ response: { data: { message: '分支被占用' } } })
+  it('读取失败不允许提交空分支覆盖服务器', async () => {
+    vi.mocked(listBranches).mockRejectedValue(new Error('offline'))
+    const b = createBranches()
+    const line = { content_id: 1 }
+    await b.ensureChoices(line)
+    await b.saveChoices(line)
+    expect(saveNodeChoices).not.toHaveBeenCalled()
+  })
+
+  it('失败保留草稿并提示', async () => {
+    vi.mocked(saveNodeChoices).mockRejectedValue({ response: { data: { message: '分支被占用' } } })
     const b = createBranches()
     await b.saveChoices({ content_id: 1, _choices: [{ choice_text: '走', target_content_id: 2 }] })
     expect(ElMessage.error).toHaveBeenCalledWith('保存分支失败：分支被占用')
     expect(ElMessage.success).not.toHaveBeenCalled()
+    expect(b.markDirty).toHaveBeenCalled()
   })
 })

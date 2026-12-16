@@ -15,6 +15,7 @@ export interface ProjectRelease {
   created_at: string | null
   stats: ReleaseStats
   is_latest: boolean
+  legacy?: boolean
 }
 
 export interface ReleaseRollbackResult {

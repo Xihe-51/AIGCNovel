@@ -44,20 +44,26 @@ const mountChoice = (over: Record<string, any> = {}) =>
   })
 
 describe('DialogueChoiceEditor', () => {
-  it('无选项时不渲染选项行，未保存时禁用保存分支并提示先保存', () => {
+  it('无选项时不渲染选项行，新台词禁用单独保存分支并提示可保存全部', () => {
     const wrapper = mountChoice({
       dialogue: makeChoiceDialogue({ content_id: null, _choices: [] }),
     })
     expect(wrapper.findAll('.choice-item')).toHaveLength(0)
     expect(wrapper.findAll('.choice-actions button')[1].attributes('disabled')).toBeDefined()
-    expect(wrapper.find('.choice-hint').text()).toContain('请先点「保存」')
+    expect(wrapper.find('.choice-hint').text()).toContain('「保存全部」可一起保存新台词和选项')
   })
 
-  it('已保存时可用保存分支并提示写入 branch_paths', () => {
+  it('已保存时可以单独保存分支并在剧情树查看', () => {
     const wrapper = mountChoice()
     expect(wrapper.findAll('.choice-item')).toHaveLength(2)
     expect(wrapper.findAll('.choice-actions button')[1].attributes('disabled')).toBeUndefined()
-    expect(wrapper.find('.choice-hint').text()).toContain('branch_paths')
+    expect(wrapper.find('.choice-hint').text()).toContain('可视化剧情树')
+  })
+
+  it('加载选项失败时不能将空列表保存成删除全部', () => {
+    const wrapper = mountChoice({ dialogue: makeChoiceDialogue({ _choicesFailed: true, _choices: [] }) })
+    expect(wrapper.findAll('.choice-actions button')[1].attributes('disabled')).toBeDefined()
+    expect(wrapper.find('.choice-hint').text()).toContain('重新载入场景')
   })
 
   it('删除选项抛出的序号是当前选项下标', async () => {

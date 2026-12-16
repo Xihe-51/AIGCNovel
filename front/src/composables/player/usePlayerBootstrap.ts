@@ -112,6 +112,7 @@ export interface PlayerBootstrapContext {
   setProjectOwnerId: (value: number) => void
   setSceneIndex: (index: number) => void
   setDialogueIndex: (index: number) => void
+  loadDirectives?: () => Promise<any> | void
   loadProgress: () => void
   loadStoryGraph: (projectId: number) => void | Promise<any>
   loadReads: () => Promise<any>
@@ -157,6 +158,8 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
         playTheme.value = 'classic'
         ctx.setProjectOwnerId(0)
       }
+
+      await ctx.loadDirectives?.()
 
       // 发布版只保留玩家能力：调试器 / 演出入口 / 节点跳转均需作者身份
       const debug = ctx.debugRequested() && ctx.isOwner() && !ctx.releaseView()

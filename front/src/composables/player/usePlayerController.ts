@@ -97,6 +97,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
     setProjectOwnerId: (value) => setProjectOwnerId(value),
     setSceneIndex: (value) => { currentSceneIndex.value = value },
     setDialogueIndex: (value) => { currentDialogueIndex.value = value },
+    loadDirectives: () => loadDirectiveData(),
     loadProgress: () => panelPort.loadProgress(),
     loadStoryGraph: (projectId) => loadStoryGraph(projectId),
     loadReads: () => loadReads(),
@@ -714,7 +715,6 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // 键盘 / 手柄 / 音频解锁监听由 usePlayerInput 在自身生命周期内注册
   onMounted(() => {
     fetchProjectData();
-    loadDirectiveData();
     bindOrientation();
   });
 

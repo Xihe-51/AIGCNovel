@@ -37,6 +37,7 @@ PUBLIC_PREVIEW_ENDPOINTS = {
     'project.get_scenes',
     'project.get_dialogues',
     'project.get_characters',
+    'project.get_character_avatar_list',
     'project.get_character_avatars_batch',
     'project.get_branches',
     'project.story_graph',

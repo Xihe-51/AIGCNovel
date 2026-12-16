@@ -52,7 +52,7 @@
 					<button type="button" class="pw-share-btn" @click="copyLink">复制</button>
 					<button type="button" class="pw-share-btn ghost" @click="openLink">打开</button>
 				</div>
-				<div class="pw-share-tip">玩家登录后可访问该链接试玩；取消公开后链接失效。</div>
+				<div class="pw-share-tip">分享链接只展示已发布版本。再次发布前，草稿修改仅对创作成员可见。取消公开后链接失效。</div>
 			</div>
 
 			<!-- 发布记录 / 版本更新 -->
@@ -160,7 +160,7 @@
 
 	const shareLink = computed(() => {
 		if (!check.value) return ''
-		return window.location.origin + (check.value.share_path || `/view/${props.projectId}`)
+		return window.location.origin + (check.value.share_path || `/view/${props.projectId}?release=1`)
 	})
 
 	const loadCheck = async () => {
@@ -234,7 +234,7 @@
 
 	const rollbackRelease = async (release: ProjectRelease) => {
 		const confirmed = await confirmAction(
-			`回滚会用 v${release.release_no} 的剧本快照覆盖当前剧本（${release.stats.scene_count} 场景 / ${release.stats.content_count} 节点），回滚前会自动备份当前版本。是否继续？`,
+			`回滚会用 v${release.release_no} 的剧本快照覆盖当前剧本（${release.stats.scene_count} 场景 / ${release.stats.content_count} 节点），操作前会自动备份。${release.legacy ? '旧版快照只记录了场景、台词、分支和结局。' : '作品设置、角色、立绘配置和译文等也将一起恢复。'}素材文件只保留引用。公开作品会新增一条发布记录并切换玩家版本，下架作品仍保持下架。是否继续？`,
 			{ title: '回滚版本', confirmButtonText: '回滚' }
 		)
 		if (!confirmed) return
@@ -264,16 +264,13 @@
 		}
 		saving.value = true
 		try {
-			const res = await updateProjectPublish(Number(props.projectId), true, force)
+			const res = await updateProjectPublish(Number(props.projectId), true, force, releaseNotes.value)
 			if (res.check) check.value = res.check
 			else check.value.is_public = true
 			emit('published', true)
 			ElMessage.success('发布成功，分享链接已生成')
-			try {
-				await recordRelease(releaseNotes.value)
-			} catch {
-				ElMessage.warning('作品已发布，但发布记录保存失败')
-			}
+			releaseNotes.value = ''
+			await loadReleases()
 		} catch (e: any) {
 			const data = e?.response?.data
 			if (e?.response?.status === 409 && data?.data) {

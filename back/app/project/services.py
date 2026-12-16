@@ -361,7 +361,7 @@ def save_uploaded_file(file, project_id):
 '''
 
 
-def create_project(user_id, title, genre, cover_url=None, template_type='线性叙事'):
+def create_project(user_id, title, genre, cover_url=None, template_type='线性叙事', is_public=False):
     """
     创建新项目
     :param user_id: 用户ID
@@ -436,6 +436,9 @@ def create_project(user_id, title, genre, cover_url=None, template_type='线性�
                     description=v.get('description'),
                 ))
 
+        if is_public:
+            from .release_service import stage_release
+            stage_release(project)
         db.session.commit()
         return True, project
     except Exception as e:
@@ -538,9 +541,14 @@ def export_project(project_id, user_id):
         .filter(Project.deleted_at.is_(None)).first()
     if not project:
         return False
-    project.is_public = True
-    db.session.commit()
-    return True
+    from .release_service import stage_release
+    try:
+        stage_release(project)
+        db.session.commit()
+        return True
+    except Exception:
+        db.session.rollback()
+        return False
 
 
 def update_project(project_id, user_id, **kwargs):
@@ -557,9 +565,13 @@ def update_project(project_id, user_id, **kwargs):
         return False, "项目不存在或无权访问"
 
     try:
+        publishing = kwargs.get('is_public') and not project.is_public
         for key, value in kwargs.items():
             if hasattr(project, key) and value is not None:
                 setattr(project, key, value)
+        if publishing:
+            from .release_service import stage_release
+            stage_release(project)
         db.session.commit()
         return True, project
     except Exception as e:
@@ -1524,6 +1536,24 @@ def update_existing_scene(scene_id, title=None, order_num=None,
         raise e
 
 
+def delete_script_rows(content_ids):
+    """在外层事务中清理台词和依赖项。分支译文必须先于分支删除。"""
+    if not content_ids:
+        return
+    edges = BranchPath.query.filter(or_(BranchPath.source_content_id.in_(content_ids),
+                                        BranchPath.target_content_id.in_(content_ids)))
+    paths = [row.path_id for row in edges.with_entities(BranchPath.path_id)]
+    if paths:
+        BranchPathTranslation.query.filter(BranchPathTranslation.path_id.in_(paths)).delete(
+            synchronize_session='fetch')
+        edges.delete(synchronize_session='fetch')
+    for model in (ContentEffect, ContentTranslation, ContentDirective, ReadRecord):
+        model.query.filter(model.content_id.in_(content_ids)).delete(synchronize_session='fetch')
+    _delete_endings_for_contents(content_ids)
+    ScriptContent.query.filter(ScriptContent.content_id.in_(content_ids)).delete(
+        synchronize_session='fetch')
+
+
 def delete_scene_by_id(scene_id):
     """
     删除场景（连同场景内对话与相关分支边）
@@ -1540,35 +1570,7 @@ def delete_scene_by_id(scene_id):
         # 而 branch_paths 又引用 script_contents，所以顺序是：分支边 → 对话 → 场景。
         content_ids = [c.content_id for c in
                        ScriptContent.query.filter_by(scene_id=scene_id).all()]
-        if content_ids:
-            branch_ids = [b.path_id for b in BranchPath.query.filter(
-                or_(BranchPath.source_content_id.in_(content_ids),
-                    BranchPath.target_content_id.in_(content_ids))
-            ).all()]
-            BranchPath.query.filter(
-                or_(BranchPath.source_content_id.in_(content_ids),
-                    BranchPath.target_content_id.in_(content_ids))
-            ).delete(synchronize_session=False)
-            if branch_ids:
-                BranchPathTranslation.query.filter(
-                    BranchPathTranslation.path_id.in_(branch_ids)
-                ).delete(synchronize_session=False)
-            ContentEffect.query.filter(
-                ContentEffect.content_id.in_(content_ids)
-            ).delete(synchronize_session=False)
-            # 逐句译文同样外键引用 script_contents
-            ContentTranslation.query.filter(
-                ContentTranslation.content_id.in_(content_ids)
-            ).delete(synchronize_session=False)
-            # 演出指令也引用 script_contents，必须先清掉才能删节点
-            ContentDirective.query.filter(
-                ContentDirective.content_id.in_(content_ids)
-            ).delete(synchronize_session=False)
-            ReadRecord.query.filter(
-                ReadRecord.content_id.in_(content_ids)
-            ).delete(synchronize_session=False)
-            _delete_endings_for_contents(content_ids)
-            ScriptContent.query.filter_by(scene_id=scene_id).delete(synchronize_session=False)
+        delete_script_rows(content_ids)
 
         # 章节归属与播放条件是 scene_id 主键外键，删除场景前先清掉
         SceneChapter.query.filter_by(scene_id=scene_id).delete(synchronize_session=False)
@@ -1600,7 +1602,7 @@ def get_dialogue_by_sceneId(scene_id):
     return ScriptContent.query.filter_by(scene_id=scene_id).order_by(ScriptContent.order_num).all()
 
 
-def save_dialogue(data, content_id=None):
+def save_dialogue(data, content_id=None, *, commit=True):
     """
     保存对话（新增或更新）
     :param data: 对话数据
@@ -1672,7 +1674,10 @@ def save_dialogue(data, content_id=None):
         dialogue.branch_condition = normalized_condition
 
     try:
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
         return dialogue, None
     except Exception as e:
         db.session.rollback()
@@ -1805,28 +1810,7 @@ def delete_dialogue(content_id):
         return False, '对话不存在'
 
     try:
-        # 先清理引用该节点的分支边与数值变化：两者都外键引用 script_contents
-        branch_ids = [b.path_id for b in BranchPath.query.filter(
-            or_(BranchPath.source_content_id == content_id,
-                BranchPath.target_content_id == content_id)
-        ).all()]
-        if branch_ids:
-            BranchPathTranslation.query.filter(
-                BranchPathTranslation.path_id.in_(branch_ids)
-            ).delete(synchronize_session=False)
-        BranchPath.query.filter(
-            or_(BranchPath.source_content_id == content_id,
-                BranchPath.target_content_id == content_id)
-        ).delete(synchronize_session=False)
-        ContentEffect.query.filter_by(content_id=content_id).delete(synchronize_session=False)
-        # 逐句译文外键引用 script_contents
-        ContentTranslation.query.filter_by(content_id=content_id).delete(synchronize_session=False)
-        # 演出指令外键引用 script_contents，同样要先清掉
-        ContentDirective.query.filter_by(content_id=content_id).delete(synchronize_session=False)
-        ReadRecord.query.filter_by(content_id=content_id).delete(synchronize_session=False)
-        _delete_endings_for_contents([content_id])
-
-        db.session.delete(dialogue)
+        delete_script_rows([content_id])
         db.session.commit()
         return True, None
     except Exception as e:

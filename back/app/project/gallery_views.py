@@ -6,6 +6,7 @@ from .. import db
 from ..models import MusicUnlock, Scene
 from ..security import current_user_id
 from . import project
+from .published import playback_snapshot
 from .save_views import _readable_project
 
 
@@ -61,7 +62,7 @@ def unlock_music(project_id):
     uid = current_user_id()
     if not uid:
         return jsonify({'success': False, 'message': '请先登录'}), 401
-    _, err = _readable_project(project_id)
+    row, err = _readable_project(project_id)
     if err:
         return err
 
@@ -69,7 +70,10 @@ def unlock_music(project_id):
     url = str(data.get('music_url') or '').strip()
     if not url:
         return jsonify({'success': False, 'message': '缺少音乐地址'}), 400
-    if url not in _project_music(project_id):
+    _, snapshot = playback_snapshot(row, uid)
+    available = (_project_music(project_id) if snapshot is None else
+                 {(s['music_url'] or '').strip() for s in snapshot['scenes']})
+    if url not in available:
         return jsonify({'success': False, 'message': '该音乐不属于当前项目'}), 400
 
     existed = MusicUnlock.query.filter_by(

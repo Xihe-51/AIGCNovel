@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """成就系统：作者定义成就，播放器按变量/结局/通关解锁。"""
+from types import SimpleNamespace
+
 from flask import jsonify, request
+
+from .published import playback_snapshot
 
 from .. import db
 from ..models import (Achievement, AchievementUnlock, Ending, Project,
@@ -204,7 +208,14 @@ def check_achievements(project_id):
         ending_ids = set()
     finished = bool(data.get('finished'))
 
-    rows = Achievement.query.filter_by(project_id=project_id).all()
+    _, snapshot = playback_snapshot(project_row, uid)
+    if snapshot is None:
+        rows = Achievement.query.filter_by(project_id=project_id).all()
+        existing = {a.achievement_id for a in rows}
+    else:
+        rows = [SimpleNamespace(**entry) for entry in snapshot.get('achievements', [])]
+        existing = {i for i, in db.session.query(Achievement.achievement_id).filter_by(
+            project_id=project_id)} if uid else set()
     unlocked = _unlocked_ids(uid)
     newly = []
     for a in rows:
@@ -214,7 +225,7 @@ def check_achievements(project_id):
             continue
         unlocked.add(int(a.achievement_id))
         newly.append(_achievement_json(a, True))
-        if uid:
+        if uid and a.achievement_id in existing:
             db.session.add(AchievementUnlock(
                 user_id=uid, achievement_id=a.achievement_id))
     if uid and newly:
