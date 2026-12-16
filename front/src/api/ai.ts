@@ -198,8 +198,8 @@ export async function generateVoice(
 /**
  * 查询异步任务状态
  */
-export async function getTaskStatus<T = any>(taskId: string): Promise<TaskStatus<T>> {
-  const response = await request.get<TaskStatus<T>>(`/ai/task/${taskId}`);
+export async function getTaskStatus<T = any>(taskId: string, signal?: AbortSignal): Promise<TaskStatus<T>> {
+  const response = await request.get<TaskStatus<T>>(`/ai/task/${taskId}`, { signal });
   return response.data;
 }
 
@@ -209,7 +209,7 @@ export async function getTaskStatus<T = any>(taskId: string): Promise<TaskStatus
  */
 export async function pollTask<T = any>(
   taskId: string,
-  opts: { intervalMs?: number; timeoutMs?: number; onProgress?: (s: TaskStatus<T>) => void } = {}
+  opts: { signal?: AbortSignal; intervalMs?: number; timeoutMs?: number; onProgress?: (s: TaskStatus<T>) => void } = {}
 ): Promise<T> {
   const intervalMs = opts.intervalMs ?? 2000;
   const timeoutMs = opts.timeoutMs ?? 5 * 60 * 1000;
@@ -219,7 +219,8 @@ export async function pollTask<T = any>(
   await new Promise((r) => setTimeout(r, intervalMs));
 
   while (Date.now() - start < timeoutMs) {
-    const s = await getTaskStatus<T>(taskId);
+    opts.signal?.throwIfAborted();
+    const s = await getTaskStatus<T>(taskId, opts.signal);
     if (s.state === 'SUCCESS') return s.result as T;
     if (s.state === 'FAILURE') throw new Error(s.error || '任务执行失败');
     opts.onProgress?.(s);
@@ -234,13 +235,14 @@ export async function pollTask<T = any>(
  */
 export async function submitAndWait<T = any>(
   submit: () => Promise<ApiResponse<any>>,
-  opts: { onProgress?: (s: TaskStatus<T>) => void; timeoutMs?: number } = {}
+  opts: { signal?: AbortSignal; onProgress?: (s: TaskStatus<T>) => void; timeoutMs?: number } = {}
 ): Promise<T> {
   const res = await submit();
   if (res?.async && res.task_id) {
     return pollTask<T>(res.task_id, {
       onProgress: opts.onProgress,
       timeoutMs: opts.timeoutMs,
+      signal: opts.signal,
     });
   }
   // 同步模式：后端返回 { status, async:false, data:{...} }，需要拆出 data
@@ -260,6 +262,7 @@ export interface ContinueStoryParams {
   /** 有状态模式：多轮记忆由后端落 Redis，跨请求累积 */
   session_id?: string;
   stateful?: boolean;
+  refresh?: boolean;
   use_rag?: boolean;
   length?: number;
   temperature?: number;
@@ -281,6 +284,7 @@ export interface ContinueStoryResult {
   memory: {
     summary?: string;
     recent_count?: number;
+    context_source?: 'editor' | 'saved' | 'session';
     message_count?: number;
   };
   /** RAG 命中的角色人设（用于前端展示「本次参考了哪些角色」） */
@@ -296,13 +300,13 @@ export interface ContinueStoryResult {
  */
 export async function continueStory(
   params: ContinueStoryParams,
-  opts: { onProgress?: (s: TaskStatus<ContinueStoryResult>) => void } = {}
+  opts: { signal?: AbortSignal; onProgress?: (s: TaskStatus<ContinueStoryResult>) => void } = {}
 ): Promise<ContinueStoryResult> {
   return submitAndWait<ContinueStoryResult>(
     async () => {
       const response = await request.post<ApiResponse<ContinueStoryResult>>(
         '/ai/continue_story',
-        params
+        params, { signal: opts.signal }
       );
       return response.data;
     },

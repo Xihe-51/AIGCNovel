@@ -47,17 +47,26 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
 
   const loadJumpMap = async () => {
     jumpMap.value = {}
-    if (!projectId.value) return
+    if (!projectId.value) return null
     try {
       const all = await listBranches(Number(projectId.value))
       const map: Record<string, any> = {}
-      for (const b of (all || [])) {
-        if (!map[b.source_content_id]) map[b.source_content_id] = b
+      const groups = new Map<number, any[]>()
+      for (const b of all) {
+        const id = b.source_content_id
+        if (!groups.has(id)) {
+          groups.set(id, [])
+          map[id] = b
+        }
+        groups.get(id)!.push(b)
       }
       jumpMap.value = map
+      return groups
     } catch (e) {
       console.warn('读取自动跳转失败:', e)
       jumpMap.value = {}
+      ElMessage.warning('分支读取失败，重新载入场景后才能编辑选项和自动跳转')
+      return null
     }
   }
 
@@ -97,13 +106,23 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
   }
 
   /** 懒加载某条内容的分支选项 */
-  const ensureChoices = async (dialogue: any, force = false) => {
+  const ensureChoices = async (dialogue: any, force = false, groups?: Map<number, any[]> | null) => {
     if (dialogue._choices && !force) return
     if (!dialogue.content_id || !projectId.value) {
       dialogue._choices = []
       return
     }
     dialogue._choicesFailed = true
+    // 初始化时按来源节点复用同一次请求。null 表示请求失败，不能解释为空选项。
+    if (groups === null) {
+      dialogue._choices ??= []
+      return
+    }
+    if (groups) {
+      dialogue._choices = loadChoices(groups.get(dialogue.content_id) || [])
+      delete dialogue._choicesFailed
+      return
+    }
     try {
       const all = await listBranches(Number(projectId.value))
       dialogue._choices = loadChoices(all.filter(b => b.source_content_id === dialogue.content_id))

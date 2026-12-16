@@ -38,6 +38,7 @@ export const resolveSceneEditorShortcut = (ev: SceneEditorShortcutEvent): SceneE
 }
 
 export interface SceneEditorShortcutsContext {
+  isActive?: () => boolean
   /** 保存全部台词 */
   saveAll: () => void
   /** 保存中不重复触发保存 */
@@ -56,6 +57,7 @@ export interface SceneEditorShortcutsContext {
 
 export function useSceneEditorShortcuts(ctx: SceneEditorShortcutsContext) {
   const onWindowKeydown = (ev: KeyboardEvent) => {
+    if (ctx.isActive && !ctx.isActive()) return
     const action = resolveSceneEditorShortcut(ev)
     if (!action) return
     ev.preventDefault()
@@ -67,16 +69,13 @@ export function useSceneEditorShortcuts(ctx: SceneEditorShortcutsContext) {
     else ctx.redo()
   }
 
-  /** 刷新/关闭页面：场景设置优先落库，其次把台词草稿存到本地，避免静默丢失。 */
+  /** 刷新或关闭时，两类未保存的数据都要处理。 */
   const onBeforeUnload = (ev: BeforeUnloadEvent) => {
-    if (ctx.hasSceneDirty()) {
-      ctx.persistScene()
-      ev.preventDefault()
-      ev.returnValue = ''
-      return
-    }
-    if (!ctx.hasDialogueDirty()) return
-    ctx.saveDraft()
+    const sceneDirty = ctx.hasSceneDirty()
+    const dialogueDirty = ctx.hasDialogueDirty()
+    if (!sceneDirty && !dialogueDirty) return
+    if (dialogueDirty) ctx.saveDraft()
+    if (sceneDirty) ctx.persistScene()
     ev.preventDefault()
     ev.returnValue = ''
   }

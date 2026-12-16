@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { withSetup } from '@/__tests__/helpers'
 import {
+  useSceneEditorShortcuts,
   isSceneEditorFieldTarget,
   resolveSceneEditorShortcut,
 } from '@/composables/scene/useSceneEditorShortcuts'
@@ -60,4 +62,24 @@ describe('resolveSceneEditorShortcut', () => {
     expect(resolveSceneEditorShortcut(key('', { ctrlKey: true }))).toBeNull()
     expect(resolveSceneEditorShortcut(null as any)).toBeNull()
   })
+})
+
+it('后台编辑器不拦截快捷键，关闭页面时同时保留未保存的台词和场景设置', () => {
+  const saveDraft = vi.fn()
+  const persistScene = vi.fn()
+  const saveAll = vi.fn()
+  const ctx = {
+    saveAll, saveDraft, persistScene, undo: vi.fn(), redo: vi.fn(), isSaving: () => false,
+    isActive: () => false, hasDialogueDirty: () => true, hasSceneDirty: () => true,
+  }
+  const { result, wrapper } = withSetup(() => useSceneEditorShortcuts(ctx))
+  try {
+    result.onWindowKeydown(new KeyboardEvent('keydown', { key: 's', ctrlKey: true }))
+    expect(saveAll).not.toHaveBeenCalled()
+    result.onBeforeUnload(new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent)
+    expect(saveDraft).toHaveBeenCalledOnce()
+    expect(persistScene).toHaveBeenCalledOnce()
+  } finally {
+    wrapper.unmount()
+  }
 })

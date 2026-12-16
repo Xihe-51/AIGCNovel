@@ -12,8 +12,8 @@ import {
   getSceneById,
   getDialoguesBySceneId,
   getCharactersByProjectId,
-  getCharacterAvatars,
 } from '@/api/dialogue'
+import { getCharacterAvatarsBatch } from '@/api/character'
 import { getStoryGraph } from '@/api/branch'
 import { listVariables, listEffects } from '@/api/variable'
 
@@ -50,9 +50,9 @@ export interface SceneLoaderContext {
   sceneReady: Ref<boolean>
   loadSceneLock: () => Promise<void> | void
   resetSnapshot: () => void
-  loadJumpMap: () => Promise<void> | void
+  loadJumpMap: () => Promise<Map<number, any[]> | null>
   loadFsmStates: () => void
-  ensureChoices: (dialogue: any) => Promise<any>
+  ensureChoices: (dialogue: any, force: boolean, groups: Map<number, any[]> | null) => Promise<any>
   resetHistory: () => void
   maybeRestoreDraft: () => Promise<void> | void
   focusDialogueByContentId: (contentId: any) => void
@@ -79,14 +79,31 @@ export function useSceneLoader(ctx: SceneLoaderContext) {
   const loadVariablesAndEffects = async () => {
     if (!projectId.value) return
     try {
-      variables.value = await listVariables(Number(projectId.value))
-      const all = await listEffects(Number(projectId.value))
+      const [definitions, all] = await Promise.all([
+        listVariables(Number(projectId.value)), listEffects(Number(projectId.value)),
+      ])
+      variables.value = definitions
       effectsMap.value = groupEffectsByContent(all)
     } catch (e) {
       console.warn('加载变量/数值变化失败:', e)
       variables.value = []
       effectsMap.value = {}
     }
+  }
+
+  // 限制单次查询串长度。立绘与差分层按角色归组，避免每个角色一次请求。
+  const loadCharacters = async (pid: number) => {
+    if (!pid) return []
+    const chars = (await getCharactersByProjectId(pid)) || []
+    const byId = new Map<number, any[]>()
+    for (let start = 0; start < chars.length; start += 100) {
+      const ids = chars.slice(start, start + 100).map((c: any) => c.character_id)
+      for (const avatar of await getCharacterAvatarsBatch(ids)) {
+        if (!byId.has(avatar.character_id)) byId.set(avatar.character_id, [])
+        byId.get(avatar.character_id)!.push(avatar)
+      }
+    }
+    return chars.map((ch: any) => ({ ...ch, avatars: byId.get(ch.character_id) || [] }))
   }
 
   const fetchSceneData = async () => {
@@ -102,38 +119,23 @@ export function useSceneLoader(ctx: SceneLoaderContext) {
       // 先确定 projectId：ensureChoices 依赖它，否则已有分支选项会加载成空数组
       // （表现为「库里有分支，编辑器里一个选项都不显示」）
       projectId.value = sceneData.project_id || ''
-      await loadProjectNodes()
-      await loadVariablesAndEffects()
-      await ctx.loadSceneLock()
+      const [dialoguesData, cast, groups] = await Promise.all([
+        getDialoguesBySceneId(sceneIdNum), loadCharacters(Number(projectId.value)),
+        ctx.loadJumpMap(), loadProjectNodes(), loadVariablesAndEffects(), ctx.loadSceneLock(),
+      ])
+      characters.value = cast
       // 场景设置与剧情锁加载完成后才建立基线，避免加载过程被误判成用户改动
       ctx.resetSnapshot()
       sceneReady.value = true
-      await ctx.loadJumpMap()
-
-      const dialoguesData = await getDialoguesBySceneId(sceneIdNum)
-      dialogues.value = sortDialoguesByOrder(dialoguesData)
+      const rows = sortDialoguesByOrder(dialoguesData)
+      await Promise.all(rows.filter(d => d.content_type === '选择')
+        .map(d => ctx.ensureChoices(d, false, groups)))
+      dialogues.value = rows
       ctx.loadFsmStates()
-
-      // 为「选择」类型的内容预加载已有分支选项（此时 projectId 已就绪）
-      await Promise.all(
-        dialogues.value
-          .filter((d: any) => d.content_type === '选择')
-          .map((d: any) => ctx.ensureChoices(d))
-      )
 
       // 重置历史，并检查是否有上次未保存的本地草稿
       ctx.resetHistory()
       await ctx.maybeRestoreDraft()
-
-      if (sceneData.project_id) {
-        const chars = await getCharactersByProjectId(sceneData.project_id)
-        characters.value = await Promise.all(
-          (chars || []).map(async (char: any) => {
-            const avatars = await getCharacterAvatars(char.character_id)
-            return { ...char, avatars: avatars || [] }
-          })
-        )
-      }
 
       nextTick(() => {
         const target = focusContentId()

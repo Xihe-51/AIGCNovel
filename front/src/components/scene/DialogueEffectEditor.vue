@@ -7,6 +7,7 @@
 		>
 			<el-select
 				v-model="eff.variable_id"
+				@change="emit('field-edit')"
 				size="small"
 				placeholder="变量"
 				class="effect-var"
@@ -20,6 +21,7 @@
 			</el-select>
 			<el-input-number
 				v-model="eff.delta"
+				@change="emit('field-edit')"
 				size="small"
 				:step="1"
 				class="effect-delta"
@@ -56,6 +58,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+	(e: 'field-edit'): void
 	(e: 'add-effect'): void
 	(e: 'remove-effect', effectIndex: number): void
 	(e: 'save-effects'): void

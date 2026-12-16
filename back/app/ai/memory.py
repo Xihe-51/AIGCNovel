@@ -10,13 +10,13 @@ LangChain 多轮上下文管理 —— 计划书 3.3.1「上下文管理」。
 ### 两种工作模式
 
 1. **有状态**（传 `session_id`）：对话历史与滚动摘要落 Redis，跨请求累积。
-2. **无状态**（传 `history` 数组）：后端用同一个 Memory 组件把前端传来的历史
-   压缩成「摘要 + 近期原文」，前端不必再自己拼 prompt。
+2. **无状态**（传 `history` 数组）：按 token 预算保留靠近光标的原文，
+   必要时使用本地模型压缩较早剧情。
 
 ### 可降级
 
-langchain 不可用 / Redis 不可用时：无状态模式仍可工作（内存内临时 Memory），
-有状态模式退化为进程内字典存储（不跨进程，但功能不报错）。
+无状态模式不依赖 Redis，缺少 LangChain 或摘要模型时使用原文摘录。
+有状态模式需要 LangChain，Redis 不可用时使用进程内存储。
 """
 import json
 import re
@@ -272,78 +272,104 @@ def scoped_session_id(user_id, session_id: str) -> str:
 
 # ==================== 历史消息转换 ====================
 
-def normalize_history(history: Any) -> List[Any]:
-    """
-    把前端传来的历史（结构可能五花八门）转成 LangChain 消息列表。
-
-    兼容三种形态：
-      - [{"role": "user"|"assistant", "content": "..."}]
-      - [{"content_type": "对话"|"描述", "character_name": "...", "content_text": "..."}]
-      - [{"name": "...", "text": "..."}]
-    """
-    from langchain_core.messages import AIMessage, HumanMessage
-
-    msgs: List[Any] = []
-    if not history:
-        return msgs
-    if not isinstance(history, list):
-        return msgs
-
-    for item in history:
+def _history_entries(history):
+    """把对话和剧本条目统一成 (是否用户发言, 纯文本)，跳过空行。"""
+    for item in history or []:
         if isinstance(item, str):
-            msgs.append(HumanMessage(content=item))
+            if item.strip():
+                yield True, item.strip()
             continue
         if not isinstance(item, dict):
             continue
-
-        role = (item.get('role') or '').lower()
-        content = item.get('content') or item.get('content_text') or item.get('text') or ''
-
-        if not content:
+        role = str(item.get('role') or '').lower()
+        text = item.get('content') or item.get('content_text') or item.get('text')
+        if not isinstance(text, str) or not text.strip():
             continue
-
-        if role in ('user', 'human'):
-            msgs.append(HumanMessage(content=content))
-        elif role in ('assistant', 'ai'):
-            msgs.append(AIMessage(content=content))
+        text = text.strip()
+        if role in ('user', 'human', 'assistant', 'ai'):
+            yield role in ('user', 'human'), text
+            continue
+        name = item.get('character_name') or item.get('name')
+        if item.get('content_type') == '选择':
+            yield False, f'【选择】{text}'
+        elif item.get('content_type') == '描述' or not name or name == '旁白':
+            yield False, f'【旁白】{text}'
         else:
-            # 剧本条目：把「角色名：台词」折叠成一条 AI 消息
-            name = item.get('character_name') or item.get('name')
-            ctype = item.get('content_type')
-            if ctype == '描述' or name in (None, '', '旁白'):
-                msgs.append(AIMessage(content=f'【旁白】{content}'))
-            else:
-                msgs.append(AIMessage(content=f'{name}：{content}'))
-    return msgs
+            yield False, f'{name}：{text}'
+
+
+def normalize_history(history: Any) -> List[Any]:
+    """兼容只部署文本后端、未装 LangChain 的无状态编辑器。"""
+    if not isinstance(history, list) or not history:
+        return []
+    try:
+        from langchain_core.messages import AIMessage, HumanMessage
+    except ImportError:
+        from types import SimpleNamespace
+        return [SimpleNamespace(content=text) for _, text in _history_entries(history)]
+    return [(HumanMessage if human else AIMessage)(content=text)
+            for human, text in _history_entries(history)]
+
+
+def _tail(text, budget):
+    """以估算 token 为单位截取末尾，保留最靠近插入点的内容。"""
+    if _estimate_tokens(text) <= budget:
+        return text
+    lo, hi = 0, min(len(text), 4 * budget + 3)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if _estimate_tokens(text[-mid:]) <= budget:
+            lo = mid
+        else:
+            hi = mid - 1
+    return text[-lo:] if lo else ''
 
 
 def compress_history(history: Any, session_id: Optional[str] = None) -> Tuple[str, List[Any]]:
-    """
-    无状态模式：把前端传来的历史压缩成「摘要 + 近期原文」。
+    """先给最近原文留预算，超长时单次摘要。摘要不可用则保留较早原文摘录。"""
+    return bounded_context(normalize_history(history))
 
-    :return: (summary_text, recent_messages)
-    """
-    from langchain_classic.memory import ConversationSummaryBufferMemory
 
-    msgs = normalize_history(history)
+def bounded_context(msgs, saved_summary=''):
+    """有状态和无状态共用同一预算，优先复用已生成的滚动摘要。"""
+    budget = max(8, int(_cfg('MEMORY_MAX_TOKENS', DEFAULT_MAX_TOKENS)))
+    summary = _tail(saved_summary, budget // 4)
     if not msgs:
-        return '', []
+        return summary, []
+    costs = [_estimate_tokens(_message_text(m)) + 1 for m in msgs]
+    if sum(costs) + _estimate_tokens(summary) <= budget:
+        return summary, msgs
 
-    max_tokens = int(_cfg('MEMORY_MAX_TOKENS', DEFAULT_MAX_TOKENS))
-    mem = ConversationSummaryBufferMemory(
-        llm=_get_llm(),
-        max_token_limit=max_tokens,
-        memory_key='history',
-        input_key='input',
-        output_key='output',
-        return_messages=True,
-    )
-    for m in msgs:
-        mem.chat_memory.add_message(m)
+    # 直接向 chat_memory 添加消息不会触发 LangChain 的自动 prune。
+    # 从尾部切分一次，避免对整部长篇反复计数，旧剧情也不会同时出现在两个段落。
+    remaining = budget - budget // 4
+    cut = len(msgs)
+    while cut and costs[cut - 1] <= remaining:
+        cut -= 1
+        remaining -= costs[cut]
+    if cut == len(msgs):
+        from types import SimpleNamespace
+        cut -= 1
+        recent = [SimpleNamespace(content=_tail(_message_text(msgs[-1]), remaining - 1))]
+    else:
+        recent = msgs[cut:]
+    if summary or not cut:
+        return summary, recent
 
-    variables = mem.load_memory_variables({})
-    recent = variables.get('history', [])
-    return mem.moving_summary_buffer or '', recent
+    older = '\n'.join(_message_text(m) for m in msgs[:cut])
+    excerpt = _tail(older, budget)
+    if _cfg('MEMORY_ENABLED', True):
+        try:
+            from langchain_classic.memory import ConversationSummaryBufferMemory
+            from langchain_core.messages import AIMessage
+            mem = ConversationSummaryBufferMemory(llm=_get_llm(), return_messages=True)
+            summary = mem.predict_new_summary([AIMessage(content=excerpt)], '')
+            if summary and summary.strip():
+                return _tail(summary.strip(), budget // 4), recent
+        except Exception:
+            # 摘要模型可独立于主生成后端离线。不得因此放弃本次续写。
+            pass
+    return _tail(excerpt, budget // 4), recent
 
 
 def remember_turn(session_id: str, user_input: str, ai_output: str) -> Dict[str, Any]:

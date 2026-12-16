@@ -8,11 +8,18 @@
 		:refs="ai.refs"
 		:loading="ai.loading"
 		:stage="ai.stage"
+		:original="ai.original"
+		:has-jump="ai.hasJump"
+		:count="ai.count"
+		:selected="ai.selected"
+		:recent="ai.recent"
+		:summarized="ai.summarized"
+		@choose="(v) => emit('update:field', 'aiCandidateIndex', v)"
+		@update:answer="(v) => emit('update:field', 'aiAnswer', v)"
 		@update:visible="(v) => emit('update:visible', 'ai', v)"
 		@update:question="(v) => emit('update:field', 'aiQuestion', v)"
 		@send="(payload) => emit('ai-send', payload)"
 		@apply="(payload) => emit('ai-apply', payload)"
-		@clear-answer="emit('clear-ai-answer')"
 	/>
 
 	<!-- 演出指令 -->
@@ -167,7 +174,6 @@ const emit = defineEmits([
 	'update:field',
 	'ai-send',
 	'ai-apply',
-	'clear-ai-answer',
 	'directives-changed',
 	'condition-apply',
 	'condition-clear',

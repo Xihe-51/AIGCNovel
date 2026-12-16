@@ -112,12 +112,13 @@ def generate_and_save_text(
     生成 AI 文本并保存到数据库（后端由 TEXT_BACKEND 决定：本地 Ollama / DeepSeek 云）。
     """
     try:
+        forbidden_words = _sanitize_forbidden_words(forbidden_words)
         # ---- 缓存层：命中则直接复用生成文本，避免重复推理 ----
         cache_key = None
         if _cfg('CACHE_ENABLED', False):
-            import hashlib as _hashlib
-            raw = f"{user_id}|{model}|{length}|{prompt}"
-            cache_key = 'ai:text:' + _hashlib.md5(raw.encode('utf-8')).hexdigest()
+            raw = json.dumps([user_id, _cfg('TEXT_BACKEND', 'ollama'), model, length,
+                              generation_type, forbidden_words, prompt], ensure_ascii=False)
+            cache_key = 'ai:text:v2:' + hashlib.sha256(raw.encode('utf-8')).hexdigest()
             hit = cache_get(cache_key)
             if hit and isinstance(hit, dict) and hit.get('generated_text'):
                 print(f"[cache] 命中文本缓存: {cache_key}")
@@ -130,10 +131,10 @@ def generate_and_save_text(
             prompt=prompt, model=model, length=length, temperature=0.7
         )
 
-        generated_text = remove_think_tags(generated_text)
+        generated_text = remove_think_tags(generated_text or '').strip()
+        if not generated_text:
+            return False, {'message': '模型未返回正文，请重新生成'}
 
-        # 违禁词过滤（已修复空串问题）
-        forbidden_words = _sanitize_forbidden_words(forbidden_words)
         for word in forbidden_words:
             generated_text = generated_text.replace(word, "[已过滤]")
 

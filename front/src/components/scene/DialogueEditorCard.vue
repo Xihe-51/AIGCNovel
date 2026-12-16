@@ -54,6 +54,7 @@
 			<el-form-item label="立绘" class="dlg-inline" v-if="dialogue.content_type==='对话'">
 				<el-select
 					v-model="dialogue.avatar_id"
+					@change="emit('field-edit')"
 					style="width: 100%"
 					clearable
 					placeholder="默认立绘"
@@ -105,6 +106,7 @@
 			>
 				<el-select
 					v-model="dialogue.emotion"
+					@change="emit('field-edit')"
 					clearable
 					placeholder="默认（平静）"
 					style="width: 100%"
@@ -124,21 +126,14 @@
 				v-if="dialogue.content_id && dialogue.content_type !== '选择'"
 			>
 				<div class="jump-editor">
-					<el-select
+					<DialogueTargetSelect
 						:model-value="jumpTarget"
-						size="small"
+						:options="choiceTargets"
 						clearable
 						placeholder="不跳转，按顺序播放"
 						class="jump-select"
 						@change="(val: any) => emit('set-jump', { dialogue, target: val })"
-					>
-						<el-option
-							v-for="t in choiceTargets"
-							:key="t.content_id"
-							:label="choiceTargetLabel(t)"
-							:value="t.content_id"
-						></el-option>
-					</el-select>
+					/>
 					<span class="condition-tip">播放完本节点后自动跳到目标节点，不需要玩家选择</span>
 				</div>
 			</el-form-item>
@@ -157,7 +152,7 @@
 					@add-choice-condition="emit('add-choice-condition', { dialogue, optionIndex: $event })"
 					@remove-choice-condition="emit('remove-choice-condition', { dialogue, ...$event })"
 					@add-choice="emit('add-choice', dialogue)"
-					@choice-edit="emit('choice-edit')"
+					@choice-edit="emit('field-edit')"
 					@save-choices="emit('save-choices', { dialogue, index })"
 				/>
 			</el-form-item>
@@ -165,6 +160,7 @@
 			<!-- 节点数值变化（好感度/数值/开关） -->
 			<el-form-item label="数值变化">
 				<DialogueEffectEditor
+					@field-edit="emit('field-edit')"
 					:effects="dialogueEffects()"
 					:variables="variables"
 					:has-content-id="!!dialogue.content_id"
@@ -205,15 +201,13 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import DialogueTargetSelect from './DialogueTargetSelect.vue'
 import DialogueCardHeader from '@/components/scene/DialogueCardHeader.vue'
 import DialogueChoiceEditor from '@/components/scene/DialogueChoiceEditor.vue'
 import DialogueEffectEditor from '@/components/scene/DialogueEffectEditor.vue'
 import {
-	buildChoiceTargets,
 	countTranslations,
 	ensureDialogueEffects,
-	formatChoiceTargetLabel,
-	getCharacterName,
 	hasNodeCondition,
 	jumpTargetOf,
 	languagesOfTranslations,
@@ -229,7 +223,7 @@ const props = defineProps<{
 	characters: any[]
 	variables: any[]
 	dialogues: any[]
-	projectNodes: any[]
+	targetOptions?: { value: number; label: string }[]
 	jumpMap: Record<string, any>
 	effectsMap: Record<string, any[]>
 	fsmStatesMap: Record<string, string>
@@ -238,7 +232,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-	(e: 'choice-edit'): void
+	(e: 'field-edit'): void
 	(e: 'select', index: number): void
 	(e: 'toggle-select', index: number): void
 	(e: 'set-fsm', payload: { dialogue: any; state: string }): void
@@ -275,16 +269,13 @@ const fsmState = computed(() => pickFsmState(props.fsmStatesMap, props.dialogue)
 const nodeConditionActive = computed(() => hasNodeCondition(props.dialogue))
 const characterAvatars = computed(() => avatarsOfCharacter(props.characters, props.dialogue.character_id))
 const choiceTargets = computed(() =>
-	buildChoiceTargets(props.dialogues, props.projectNodes, props.dialogue.content_id)
+	(props.targetOptions || []).filter(t => t.value !== props.dialogue.content_id)
 )
 const jumpTarget = computed(() => jumpTargetOf(props.jumpMap, props.dialogue.content_id))
 const translationCountValue = computed(() => countTranslations(props.dialogue))
 const translatedLanguagesList = computed(() =>
 	languagesOfTranslations(props.dialogue, TRANSLATION_LANGUAGES)
 )
-
-const choiceTargetLabel = (node: any) =>
-	formatChoiceTargetLabel(node, getCharacterName(props.characters, node?.character_id))
 
 const dialogueEffects = () => ensureDialogueEffects(props.dialogue, props.effectsMap)
 

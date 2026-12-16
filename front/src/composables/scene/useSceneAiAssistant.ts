@@ -1,17 +1,9 @@
 /**
- * AI 续写 / 问答：AI 弹窗的全部状态与请求编排。
- *
- * 历史沿革：早期前端自制的 generateHistorySummary()（近邻 5 条 + 固定规则截断）
- * 已废弃，现在一律走 /ai/continue_story：
- *   - 上下文压缩交给 LangChain ConversationSummaryBufferMemory（近期原文 + 远期 LLM 摘要）
- *   - 角色人设由 RAG 向量检索自动注入，保证人物一致性
- *   - 前端只负责把「已写剧情 + 本次要求」传过去
- *
- * 这里只产出候选文案；写入哪条台词由 applyAIAnswer 决定，
- * 具体落盘仍交给场景的 dirty / 自动保存链路。
+ * 按光标位置提交未保存前文。候选稿在当前弹窗内可比较、编辑，
+ * 只有明确采用时才修改剧本并记录撤销与本地草稿。
  */
 import type { Ref } from 'vue'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { continueStory } from '@/api/ai'
 import { formatErrorMessage } from '@/utils/errorMessage'
@@ -51,28 +43,77 @@ export interface SceneAiAssistantContext {
   scene: Ref<any>
   dialogues: Ref<any[]>
   getCharacterName: (characterId: any) => string
+  pushHistory: () => void
+  markDirty: () => void
+  clearSelection: () => void
+  selectDialogue: (index: number) => void
+}
+
+interface Candidate {
+  text: string
+  refs: any[]
+  recent?: number
+  summarized: boolean
 }
 
 export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
   const { projectId, scene, dialogues, getCharacterName } = ctx
-
   const aiDialogVisible = ref(false)
   const aiQuestion = ref('')
-  const aiAnswer = ref('')
   const aiLoading = ref(false)
   const currentAIIndex = ref<number | null>(null)
   const aiStage = ref('')
-  const aiRefs = ref<any[]>([])
+  const originalText = ref('')
+  const candidates = ref<Candidate[]>([])
+  const aiCandidateIndex = ref(0)
+  const active = computed(() => candidates.value[aiCandidateIndex.value])
+  const aiRefs = computed(() => active.value?.refs || [])
+  const aiAnswer = computed({
+    get: () => active.value?.text || '',
+    set: (text: string) => {
+      if (active.value) active.value.text = text
+      else if (text) candidates.value.push({ text, refs: [], summarized: false })
+    },
+  })
+  const aiDetails = computed(() => ({
+    original: originalText.value, count: candidates.value.length, selected: aiCandidateIndex.value,
+    recent: active.value?.recent, summarized: active.value?.summarized,
+  }))
+  let target: any
+  let targetScene: number
+  let targetProject: number
+  let pending: AbortController | undefined
+  const cancelAiRequest = () => {
+    pending?.abort()
+    pending = undefined
+    aiLoading.value = false
+    aiStage.value = ''
+  }
+  watch(aiDialogVisible, visible => { if (!visible) cancelAiRequest() }, { flush: 'sync' })
 
   const openAIDialog = (index: number) => {
+    cancelAiRequest()
+    target = dialogues.value[index]
+    if (!target) return
+    targetScene = Number(scene.value.scene_id)
+    targetProject = Number(projectId.value)
+    originalText.value = target.content_text || ''
     currentAIIndex.value = index
     aiQuestion.value = ''
-    aiAnswer.value = ''
+    candidates.value = []
+    aiCandidateIndex.value = 0
     aiDialogVisible.value = true
   }
 
-  const sendToAI = async () => {
-    if (!aiQuestion.value.trim()) {
+  const resolveTarget = () => {
+    if (!target || targetProject !== Number(projectId.value) || targetScene !== Number(scene.value.scene_id)) return -1
+    return dialogues.value.findIndex(d => d === target || (target.content_id && d.content_id === target.content_id))
+  }
+
+  const sendToAI = async (mode: 'continue' | 'polish' = 'continue') => {
+    if (aiLoading.value) return
+    const question = aiQuestion.value.trim()
+    if (!question) {
       ElMessage.warning('请输入问题')
       return
     }
@@ -80,68 +121,95 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
       ElMessage.warning('项目信息加载中，请稍后再试')
       return
     }
-
+    const index = currentAIIndex.value === null ? null : resolveTarget()
+    if (index === -1) {
+      ElMessage.warning('目标台词已移除或场景已切换，请重新选择')
+      return
+    }
+    if (mode === 'polish' && !originalText.value.trim()) {
+      ElMessage.warning('请先填写要润色的原文')
+      return
+    }
+    const request = new AbortController()
+    pending = request
     aiLoading.value = true
-    aiAnswer.value = ''
-    aiRefs.value = []
     aiStage.value = '正在整理上下文…'
-
     try {
-      const history = buildAiHistory(dialogues.value, currentAIIndex.value, getCharacterName)
-
-      const result = await continueStory(
-        {
-          project_id: projectId.value as number,
-          scene_id: scene.value.scene_id,
-          user_input: aiQuestion.value,
-          history,
-          use_rag: true,
-          length: 500,
-          temperature: 0.8,
-          forbidden_words: '',
+      const history = buildAiHistory(dialogues.value, index, getCharacterName)
+      const author = target?.character_id ? getCharacterName(target.character_id) : ''
+      const instruction = mode === 'polish'
+        ? '润色当前原文，保留原意，不推进剧情。\n原文：' + originalText.value + '\n要求：' + question
+        : question
+      const result = await continueStory({
+        project_id: Number(projectId.value),
+        scene_id: Number(scene.value.scene_id),
+        user_input: instruction + (author ? '\n本句由' + author + '说出，只输出台词正文。' : ''),
+        history, use_rag: true, length: 500, temperature: 0.8, forbidden_words: '',
+        refresh: candidates.value.length > 0,
+      }, {
+        signal: request.signal,
+        onProgress: s => {
+          if (pending === request && s?.progress?.stage) aiStage.value = s.progress.stage
         },
-        {
-          onProgress: (s: any) => {
-            if (s?.progress?.stage) aiStage.value = s.progress.stage
-          },
-        }
-      )
-
-      aiAnswer.value = result?.generated_text || ''
-      aiRefs.value = result?.persona_hits || []
-
-      if (!aiAnswer.value) {
+      })
+      if (pending !== request) return
+      const text = result?.generated_text?.trim()
+      if (!text) {
         ElMessage.error('AI生成失败：返回内容为空')
-      } else if (aiRefs.value.length) {
-        ElMessage.success('已生成（参考角色：' + aiRefs.value.map((r) => r.name).join('、') + '）')
+        return
+      }
+      candidates.value.push({
+        text, refs: result.persona_hits || [], recent: result.memory?.recent_count,
+        summarized: !!result.memory?.summary,
+      })
+      aiCandidateIndex.value = candidates.value.length - 1
+      if (aiRefs.value.length) {
+        ElMessage.success('已生成（参考角色：' + aiRefs.value.map(r => r.name).join('、') + '）')
       }
     } catch (err: any) {
-      console.error('AI请求失败:', err)
-      ElMessage.error(formatErrorMessage('AI服务请求失败', err))
+      if (pending === request) ElMessage.error(formatErrorMessage('AI服务请求失败', err))
     } finally {
-      aiLoading.value = false
-      aiStage.value = ''
+      if (pending === request) {
+        pending = undefined
+        aiLoading.value = false
+        aiStage.value = ''
+      }
     }
   }
 
-  const applyAIAnswer = () => {
-    if (currentAIIndex.value !== null && aiAnswer.value) {
-      dialogues.value[currentAIIndex.value].content_text = aiAnswer.value
-      ElMessage.success('已应用到当前对话')
-      aiDialogVisible.value = false
+  const applyAIAnswer = (action: 'replace' | 'insert' = 'replace') => {
+    if (currentAIIndex.value === null || !aiAnswer.value.trim() || aiLoading.value) return
+    const index = resolveTarget()
+    const row = dialogues.value[index]
+    if (!row) {
+      ElMessage.warning('目标台词已移除或场景已切换，请重新选择')
+      return
     }
+    if (action === 'replace' && (row.content_text || '') !== originalText.value) {
+      ElMessage.warning('原文已变化，已保留当前修改。可选择插入下一条')
+      return
+    }
+    ctx.pushHistory()
+    if (action === 'insert') {
+      const spoken = row.content_type === '对话'
+      dialogues.value.splice(index + 1, 0, {
+        project_id: targetProject, scene_id: targetScene, content_type: spoken ? '对话' : '描述',
+        character_id: spoken ? row.character_id : null, avatar_id: spoken ? row.avatar_id : null,
+        content_text: aiAnswer.value,
+      })
+      dialogues.value.forEach((line, i) => { line.order_num = i + 1 })
+      ctx.clearSelection()
+    } else {
+      row.content_text = aiAnswer.value
+    }
+    ctx.markDirty()
+    ctx.selectDialogue(action === 'insert' ? index + 1 : index)
+    ElMessage.success(action === 'insert' ? '已插入下一条' : '已应用到当前对话')
+    aiDialogVisible.value = false
   }
 
   return {
-    aiDialogVisible,
-    aiQuestion,
-    aiAnswer,
-    aiLoading,
-    currentAIIndex,
-    aiStage,
-    aiRefs,
-    openAIDialog,
-    sendToAI,
-    applyAIAnswer,
+    aiDialogVisible, aiQuestion, aiAnswer, aiLoading, currentAIIndex, aiStage, aiRefs,
+    aiCandidateIndex, aiDetails, openAIDialog, sendToAI, applyAIAnswer, cancelAiRequest,
   }
 }

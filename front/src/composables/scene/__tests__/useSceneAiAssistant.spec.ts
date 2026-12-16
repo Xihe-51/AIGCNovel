@@ -22,8 +22,9 @@ const createAssistant = (overrides: Record<string, any> = {}) => {
     { content_type: '对话', character_id: 1, content_text: '第四句' },
   ])
   const getCharacterName = vi.fn((id: any) => (id ? `角色${id}` : '旁白'))
-  const assistant = useSceneAiAssistant({ projectId, scene, dialogues, getCharacterName, ...overrides })
-  return { assistant, projectId, scene, dialogues, getCharacterName }
+  const actions = { pushHistory: vi.fn(), markDirty: vi.fn(), clearSelection: vi.fn(), selectDialogue: vi.fn() }
+  const assistant = useSceneAiAssistant({ projectId, scene, dialogues, getCharacterName, ...actions, ...overrides })
+  return { assistant, projectId, scene, dialogues, getCharacterName, ...actions }
 }
 
 describe('buildAiHistory', () => {
@@ -121,7 +122,8 @@ describe('useSceneAiAssistant', () => {
     const [params] = (continueStory as any).mock.calls[0]
     expect(params.project_id).toBe(7)
     expect(params.scene_id).toBe(15)
-    expect(params.user_input).toBe('让王医生出场')
+    expect(params.user_input).toContain('让王医生出场')
+    expect(params.user_input).toContain('角色2')
     expect(params.use_rag).toBe(true)
     expect(params.history).toEqual([
       { content_type: '对话', character_name: '角色1', content_text: '第一句' },
@@ -196,5 +198,78 @@ describe('useSceneAiAssistant', () => {
 
     expect(ElMessage.success).not.toHaveBeenCalled()
     expect(assistant.aiDialogVisible.value).toBe(true)
+  })
+})
+
+describe('候选稿与草稿同步', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('润色带原句，上一稿编辑结果不被重新生成覆盖，采用后能撤销并保留本地草稿', async () => {
+    const { assistant: ai, dialogues, pushHistory, markDirty } = createAssistant()
+    ai.openAIDialog(2)
+    ai.aiQuestion.value = '克制一些'
+    vi.mocked(continueStory).mockResolvedValueOnce({ generated_text: '第一稿' } as any)
+    await ai.sendToAI('polish')
+    expect(vi.mocked(continueStory).mock.calls[0][0].user_input).toContain('第三句')
+    ai.aiAnswer.value = '改过的候选'
+    vi.mocked(continueStory).mockResolvedValueOnce({ generated_text: '第二稿' } as any)
+    await ai.sendToAI('polish')
+    expect(vi.mocked(continueStory).mock.calls[1][0].refresh).toBe(true)
+    expect(ai.aiAnswer.value).toBe('第二稿')
+    ai.aiCandidateIndex.value = 0
+    expect(dialogues.value[2].content_text).toBe('第三句')
+    ai.applyAIAnswer()
+    expect(dialogues.value[2].content_text).toBe('改过的候选')
+    expect(pushHistory).toHaveBeenCalledOnce()
+    expect(markDirty).toHaveBeenCalledOnce()
+  })
+
+  it('切换目标后，迟到的回复和进度不再进入新弹窗', async () => {
+    const { assistant: ai } = createAssistant()
+    ai.openAIDialog(0)
+    ai.aiQuestion.value = '开头'
+    let finish!: (v: any) => void
+    vi.mocked(continueStory).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const old = ai.sendToAI()
+    const [params, opts] = vi.mocked(continueStory).mock.calls[0]
+    expect(params.history).toEqual([])
+    ai.aiDialogVisible.value = false
+    expect(opts?.signal?.aborted).toBe(true)
+    ai.openAIDialog(2)
+    ai.aiQuestion.value = '第三句'
+    vi.mocked(continueStory).mockResolvedValueOnce({ generated_text: '新结果' } as any)
+    await ai.sendToAI()
+    opts?.onProgress?.({ progress: { stage: '旧进度' } } as any)
+    finish({ generated_text: '过期结果' })
+    await old
+    expect(ai.aiStage.value).toBe('')
+    expect(ai.aiAnswer.value).toBe('新结果')
+  })
+
+  it('原文有变化时禁止覆盖，插入下一条只带角色和立绘', () => {
+    const { assistant: ai, dialogues, markDirty, selectDialogue } = createAssistant()
+    Object.assign(dialogues.value[2], { avatar_id: 42, content_id: 22, voice_url: 'old.wav' })
+    ai.openAIDialog(2)
+    ai.aiAnswer.value = 'AI句子'
+    dialogues.value[2].content_text = '新原文'
+    ai.applyAIAnswer()
+    expect(markDirty).not.toHaveBeenCalled()
+    ai.applyAIAnswer('insert')
+    expect(dialogues.value[2].content_text).toBe('新原文')
+    expect(dialogues.value[3]).toMatchObject({ order_num: 4, content_text: 'AI句子', character_id: 2, avatar_id: 42 })
+    expect(dialogues.value[3].voice_url).toBeUndefined()
+    expect(dialogues.value[3].content_id).toBeUndefined()
+    expect(dialogues.value[4].order_num).toBe(5)
+    expect(selectDialogue).toHaveBeenCalledWith(3)
+  })
+
+  it('重试失败时仍能选用之前的成功结果', async () => {
+    const { assistant: ai } = createAssistant()
+    ai.openAIDialog(1)
+    ai.aiQuestion.value = '继续'
+    ai.aiAnswer.value = '保留的旧稿'
+    vi.mocked(continueStory).mockRejectedValueOnce(new Error('超时'))
+    await ai.sendToAI()
+    expect(ai.aiAnswer.value).toBe('保留的旧稿')
   })
 })

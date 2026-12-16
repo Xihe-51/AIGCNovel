@@ -10,7 +10,7 @@
 前端 `SceneEdit.vue` 不再需要自己拼 prompt，只要把「历史 + 本次要求」发过来即可。
 """
 import hashlib
-from datetime import datetime
+import json
 from typing import Any, Dict, List, Optional, Tuple
 
 from .. import db
@@ -28,7 +28,7 @@ from .services import (
 
 # ==================== prompt 组装 ====================
 
-def _scene_context(project_id: int, scene_id: Optional[int]) -> Tuple[str, List[Dict[str, Any]]]:
+def _scene_context(project_id: int, scene_id: Optional[int], *, load_lines=True) -> Tuple[str, List[Dict[str, Any]]]:
     """取项目/场景背景，以及该场景已写好的最近若干条剧情，作为即时上下文。"""
     project = db.session.get(Project, project_id) if project_id else None
     if project is not None and project.deleted_at is not None:
@@ -41,40 +41,27 @@ def _scene_context(project_id: int, scene_id: Optional[int]) -> Tuple[str, List[
 
     if scene_id:
         scene = db.session.get(Scene, scene_id)
-        if scene:
-            lines.append(f'当前场景：{scene.title}')
-            if scene.description:
-                lines.append(f'场景说明：{scene.description}')
+        if not scene or scene.project_id != project_id:
+            raise ValueError('场景不属于当前作品')
+        lines.append(f'当前场景：{scene.title}')
+        if scene.description:
+            lines.append(f'场景说明：{scene.description}')
 
-            rows = (ScriptContent.query
-                    .filter_by(scene_id=scene_id)
-                    .order_by(ScriptContent.order_num.asc())
-                    .all())
-            for c in rows[-12:]:
-                recent.append({
-                    'content_id': c.content_id,
-                    'content_type': c.content_type,
-                    'character_id': c.character_id,
-                    'content_text': c.content_text,
-                })
+        if not load_lines:
+            return '\n'.join(lines), recent
+        rows = (ScriptContent.query
+                .filter_by(project_id=project_id, scene_id=scene_id)
+                .order_by(ScriptContent.order_num.desc(), ScriptContent.content_id.desc())
+                .limit(12).all())
+        for c in reversed(rows):
+            recent.append({
+                'content_id': c.content_id,
+                'content_type': c.content_type,
+                'character_id': c.character_id,
+                'content_text': c.content_text,
+            })
 
     return '\n'.join(lines), recent
-
-
-def _render_recent(recent: List[Dict[str, Any]], names: Dict[int, str]) -> str:
-    if not recent:
-        return ''
-    out = []
-    for c in recent:
-        text = (c.get('content_text') or '').strip()
-        if not text:
-            continue
-        if c.get('content_type') == '描述':
-            out.append(f'【旁白】{text}')
-        else:
-            name = names.get(c.get('character_id')) or '角色'
-            out.append(f'{name}：{text}')
-    return '\n'.join(out)
 
 
 def build_prompt(*, project_id=None, scene_id=None, user_input='', history=None,
@@ -85,71 +72,60 @@ def build_prompt(*, project_id=None, scene_id=None, user_input='', history=None,
 
     :return: {'prompt','summary','recent_count','persona_hits','memory_state'}
     """
-    from langchain_core.prompts import ChatPromptTemplate
-
-    # ---- 1. 上下文压缩（LangChain Memory）----
-    summary = ''
-    recent_msgs: List[Any] = []
-    mem_state: Dict[str, Any] = {}
-
-    if stateful and session_id:
+    # 显式 [] 表示光标位于开头。仅当客户端没有提供前文时才允许读数据库末尾。
+    if history is not None and not isinstance(history, list):
+        raise ValueError('history 必须是数组')
+    use_session = history is None and stateful and session_id
+    scene_block, saved = _scene_context(project_id, scene_id,
+                                        load_lines=history is None and not use_session)
+    summary, recent_msgs, mem_state = '', [], {}
+    if use_session:
         mem = memory_mod.get_memory(session_id)
-        variables = mem.load_memory_variables({})
-        summary = mem.moving_summary_buffer or ''
-        recent_msgs = variables.get('history', []) or []
-        memory_mod._save_summary(session_id, summary)
+        # load_memory_variables 会把摘要也拼入 history，避免重复注入。
+        summary, recent_msgs = memory_mod.bounded_context(
+            mem.chat_memory.messages, mem.moving_summary_buffer or '')
         mem_state = memory_mod.memory_state(session_id)
-    elif history:
+        source = 'session'
+        if not recent_msgs and not summary:
+            scene_block, saved = _scene_context(project_id, scene_id)
+            source = 'saved'
+    else:
+        source = 'editor' if history is not None else 'saved'
+    if source != 'session':
+        if source == 'saved':
+            ids = {r['character_id'] for r in saved if r.get('character_id')}
+            names = {}
+            if ids:
+                from ..models import Character
+                names = dict(db.session.query(Character.character_id, Character.name).filter(
+                    Character.project_id == project_id, Character.character_id.in_(ids)).all())
+            history = [dict(r, character_name=names.get(r['character_id'])) for r in saved]
         summary, recent_msgs = memory_mod.compress_history(history)
+    recent = '\n'.join(filter(None, (_message_text(m) for m in recent_msgs)))
 
-    # ---- 2. RAG 人设检索 ----
-    persona_block = ''
-    persona_hits: List[Dict[str, Any]] = []
+    persona_block, persona_hits = '', []
     if use_rag and project_id and _cfg('RAG_ENABLED', False):
-        query = ' '.join(filter(None, [user_input, summary])) or '主要角色'
+        query = ' '.join(filter(None, [user_input, recent[-400:], summary])) or '主要角色'
         persona_block, persona_hits = rag.get_persona_context(
             project_id, query, k=k_persona or int(_cfg('RAG_TOP_K', 3)))
 
-    # ---- 3. 场景上下文 ----
-    scene_block, scene_recent = _scene_context(project_id, scene_id)
-
-    names: Dict[int, str] = {}
-    if project_id:
-        from ..models import Character
-        for ch in Character.query.filter_by(project_id=project_id).all():
-            names[ch.character_id] = ch.name
-
-    # 场景内已写剧情（原文）优先于记忆里的近期消息
-    scene_recent_text = _render_recent(scene_recent, names)
-    memory_recent_text = '\n'.join(_message_text(m) for m in recent_msgs if _message_text(m))
-
-    # ---- 4. 用 LangChain 模板拼装 ----
-    template = ChatPromptTemplate.from_messages([
-        ('system',
-         '你是一位专业的视觉小说编剧助手。请严格遵循已有的人物设定与剧情走向，'
-         '保持人物性格、说话风格和世界观的一致性。只输出可以直接放入剧本的正文，'
-         '不要写任何解释、标题、markdown 标记或额外说明。'),
-        ('human',
-         '{persona_block}\n\n'
-         '【作品与场景】\n{scene_block}\n\n'
-         '【前情摘要】\n{summary}\n\n'
-         '【最近剧情】\n{recent}\n\n'
-         '【本次创作要求】\n{user_input}\n\n'
-         '请续写接下来的剧情内容：'),
-    ])
-
-    prompt = template.format(
-        persona_block=persona_block or '（暂无角色设定）',
-        scene_block=scene_block or '（未指定场景）',
-        summary=summary or '（无，这是开场）',
-        recent=(scene_recent_text or memory_recent_text or '（暂无已写剧情）'),
-        user_input=user_input or '自然地推进剧情',
+    prompt = (
+        '你是一位专业的视觉小说编剧助手。遵循已有的人物设定与剧情走向，'
+        '保持人物性格、说话风格和世界观的一致性。只输出可以直接放入剧本的正文，'
+        '不要写解释、标题或 Markdown 标记。\n\n'
+        f'{persona_block or "（暂无角色设定）"}\n\n'
+        f'【作品与场景】\n{scene_block or "（未指定场景）"}\n\n'
+        f'【前情摘要】\n{summary or "（无）"}\n\n'
+        f'【最近剧情】\n{recent or "（暂无已写剧情）"}\n\n'
+        f'【本次创作要求】\n{user_input or "自然地推进剧情"}\n\n'
+        '请按本次创作要求输出正文。'
     )
 
     return {
         'prompt': prompt,
         'summary': summary,
         'recent_count': len(recent_msgs),
+        'context_source': source,
         'persona_hits': persona_hits,
         'memory_state': mem_state,
     }
@@ -178,7 +154,7 @@ def continue_story(*, user_id: int, project_id: Optional[int] = None,
                    stateful: bool = False, use_rag: bool = True,
                    length: int = 500, forbidden_words=None,
                    temperature: float = 0.8, model: Optional[str] = None,
-                   k_persona: Optional[int] = None) -> Tuple[bool, Dict[str, Any]]:
+                   k_persona: Optional[int] = None, refresh: bool = False) -> Tuple[bool, Dict[str, Any]]:
     """
     续写剧情。返回 (ok, result)。
 
@@ -196,32 +172,39 @@ def continue_story(*, user_id: int, project_id: Optional[int] = None,
         )
         prompt = built['prompt']
 
-        # ---- 缓存：以完整 prompt 为键（相同上下文 + 相同要求 → 复用）----
-        # 注意：memory 字段与「会话」强相关，绝不能进缓存（否则会把上一轮的
-        # 消息数/摘要串到别的会话），命中后按当前会话重新计算。
+        forbidden_words = _sanitize_forbidden_words(forbidden_words)
+        backend = (_cfg('TEXT_BACKEND', 'ollama') or 'ollama').lower()
+        defaults = {'ollama': _cfg('OLLAMA_MODEL', 'qwen2.5:7b'),
+                    'deepseek': _cfg('DEEPSEEK_MODEL', 'deepseek-chat')}
+        # 只缓存生成结果。角色命中与记忆统计来自本次构造的请求，不能随旧结果返回。
         cache_key = None
+        hit = None
         if _cfg('CACHE_ENABLED', False):
-            cache_key = 'ai:story:' + hashlib.md5(prompt.encode('utf-8')).hexdigest()
-            hit = cache_get(cache_key)
-            if hit and isinstance(hit, dict) and hit.get('generated_text'):
-                result = dict(hit)
-                result['cached'] = True
-                result['session_id'] = session_id
-                result['stateful'] = bool(stateful)
-                # 命中缓存 ≠ 可以跳过记忆写入：多轮上下文仍必须推进，
-                # 否则第二次相同输入之后，会话记忆会「原地踏步」。
-                result['memory'] = (_record_turn_safe(session_id, user_input,
-                                                      result['generated_text'])
-                                    if (stateful and session_id) else {})
-                return True, result
+            raw = json.dumps([user_id, project_id, scene_id, prompt, backend, model, defaults,
+                              length, temperature, forbidden_words], ensure_ascii=False)
+            cache_key = 'ai:story:v2:' + hashlib.sha256(raw.encode('utf-8')).hexdigest()
+            if not refresh:
+                hit = cache_get(cache_key)
+        memory = {
+            'summary': built['summary'], 'recent_count': built['recent_count'],
+            'message_count': built['memory_state'].get('message_count', 0),
+            'context_source': built['context_source'],
+        }
+        hits = [{'character_id': h['character_id'], 'name': h['name'], 'score': h['score']}
+                for h in built['persona_hits']]
+        if isinstance(hit, dict) and hit.get('generated_text'):
+            if stateful and session_id:
+                memory = _record_turn_safe(session_id, user_input, hit['generated_text'])
+            return True, dict(hit, cached=True, session_id=session_id, stateful=bool(stateful),
+                              memory=memory, persona_hits=hits)
 
         # ---- 生成 ----
         generated_text, backend_used = generate_text_via_backend(
             prompt=prompt, model=model, length=length, temperature=temperature,
         )
-        generated_text = remove_think_tags(generated_text)
-
-        forbidden_words = _sanitize_forbidden_words(forbidden_words)
+        generated_text = remove_think_tags(generated_text or '').strip()
+        if not generated_text:
+            return False, {'message': '模型未返回正文，请重新生成'}
         for w in forbidden_words:
             generated_text = generated_text.replace(w, '[已过滤]')
 
@@ -240,7 +223,7 @@ def continue_story(*, user_id: int, project_id: Optional[int] = None,
         result: Dict[str, Any] = {
             'generation_id': record.generation_id,
             'generated_text': generated_text,
-            'model': model or _cfg('OLLAMA_MODEL', 'qwen2.5:7b'),
+            'model': model or defaults.get(backend_used.split('(')[0], backend_used),
             'backend': backend_used,
             'length': len(generated_text),
             'forbidden_words': forbidden_words,
@@ -248,15 +231,8 @@ def continue_story(*, user_id: int, project_id: Optional[int] = None,
             'scene_id': scene_id,
             'session_id': session_id,
             'stateful': bool(stateful),
-            'memory': {
-                'summary': built['summary'],
-                'recent_count': built['recent_count'],
-                'message_count': (built['memory_state'] or {}).get('message_count', 0),
-            },
-            'persona_hits': [
-                {'character_id': h['character_id'], 'name': h['name'], 'score': h['score']}
-                for h in built['persona_hits']
-            ],
+            'memory': memory,
+            'persona_hits': hits,
             'prompt_chars': len(prompt),
             'created_at': record.created_at.isoformat(),
         }
@@ -267,7 +243,7 @@ def continue_story(*, user_id: int, project_id: Optional[int] = None,
 
         if cache_key:
             # 剥离 memory 再缓存，避免会话信息串味
-            to_cache = {k: v for k, v in result.items() if k != 'memory'}
+            to_cache = {k: v for k, v in result.items() if k not in ('memory', 'session_id', 'stateful', 'persona_hits')}
             cache_set(cache_key, to_cache, ttl=_cfg('CACHE_TTL', 3600))
 
         return True, result

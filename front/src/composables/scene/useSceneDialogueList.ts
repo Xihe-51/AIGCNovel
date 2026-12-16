@@ -69,8 +69,7 @@ export interface SceneDialogueListContext {
   getSceneId: () => string | number
   loading: Ref<boolean>
   dirty: Ref<boolean>
-  undoStack: Ref<any[]>
-  redoStack: Ref<any[]>
+  clearHistory: () => void
   projectNodes: Ref<any[]>
   effectsMap: Ref<Record<string, any>>
   pushHistory: () => void
@@ -84,7 +83,7 @@ export interface SceneDialogueListContext {
 }
 
 export function useSceneDialogueList(ctx: SceneDialogueListContext) {
-  const { dialogues, scene, projectId, loading, dirty, undoStack, redoStack, projectNodes, effectsMap } = ctx
+  const { dialogues, scene, projectId, loading, dirty, projectNodes, effectsMap } = ctx
 
   // 换角色后旧的立绘不再适用，清空 avatar_id 让用户重新选择
   const handleCharacterChange = (index: number) => {
@@ -108,6 +107,10 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
       dialogue.order_num = index + 1
       const saved = await ctx.saveDialogues(dialogue)
       dialogues.value[index] = mergeSavedDialogue(dialogue, saved)
+      if (!dialogue.content_id && saved.content_id) {
+        ctx.clearHistory()
+        ctx.markDirty()
+      }
       // 新保存的节点要能立刻作为其它节点的跳转目标
       if (saved?.content_id && !projectNodes.value.some(n => n.content_id === saved.content_id)) {
         projectNodes.value.push({ ...saved, scene_title: scene.value?.title })
@@ -151,9 +154,10 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         const removed = new Set(replaceIds)
         projectNodes.value = projectNodes.value.filter(n => !removed.has(n.content_id))
         for (const id of removed) delete effectsMap.value[id]
-        undoStack.value = []
-        redoStack.value = []
       }
+      // 首次落库改变了服务端的节点集合。旧快照没有新 ID，不能据此删除已保存台词。
+      const structureChanged = replaceIds.length || original.some((d, i) => !d.content_id && saved[i].content_id)
+      const nodes = new Map(projectNodes.value.map(n => [n.content_id, n]))
       saved.forEach(({ choices, effects, ...line }, i) => {
         const row = original[i]
         delete row._replaceIds
@@ -173,10 +177,11 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
             if (opt && !opt.path_id) opt.path_id = branch.path_id
           }
         }
-        const node = projectNodes.value.find(n => n.content_id === line.content_id)
+        const node = nodes.get(line.content_id)
         if (node) Object.assign(node, line)
         else projectNodes.value.push({ ...line, scene_title: scene.value?.title })
       })
+      if (structureChanged) ctx.clearHistory()
       if (changed) {
         ctx.markDirty()
         ElMessage.info('保存期间有新改动，已保留草稿，请再次保存')
@@ -219,8 +224,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         renumberDialogues(dialogues.value)
         ctx.clearSelection()
         // 旧快照里还带着已删除的节点，继续撤销会造出服务端不存在的“幽灵节点”
-        undoStack.value = []
-        redoStack.value = []
+        ctx.clearHistory()
         if (hadUnsaved) ctx.markDirty()
         else ctx.clearDraft()
         ElMessage.success('台词已删除（不可撤销，可用项目版本回滚恢复）')

@@ -4,7 +4,7 @@
  * 只管"历史栈 + 草稿"，台词数组与当前下标通过适配器读写，
  * 这样快照应用后的清多选、重载预览指令仍由页面决定，不反向依赖编辑器。
  */
-import { computed, nextTick, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, toRaw } from 'vue'
 import { confirmAction } from '@/utils/confirm'
 
 /** 撤销栈上限，超出后丢最早的快照 */
@@ -29,20 +29,22 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
 
   let draftTimer: ReturnType<typeof setTimeout> | null = null
   let historyTimer: ReturnType<typeof setTimeout> | null = null
-  let pendingBaseSnapshot: any[] | null = null
+  let pendingBaseSnapshot: string | null = null
 
   const draftKey = computed(() => `scene-draft:${ctx.sceneId()}`)
 
   const canUndo = computed(() => undoStack.value.length > 0)
   const canRedo = computed(() => redoStack.value.length > 0)
 
-  const cloneDialogues = () => JSON.parse(JSON.stringify(ctx.getDialogues() || []))
+  // 避免在每次聚焦时遍历整场 Vue 代理，历史记录保持纯数据。
+  const serialized = () => JSON.stringify(toRaw(ctx.getDialogues() || []))
+  const cloneDialogues = () => JSON.parse(serialized())
 
   const pushHistory = (snapshot?: any[]) => {
     const snap = snapshot || cloneDialogues()
     const str = JSON.stringify(snap)
     const top = undoStack.value[undoStack.value.length - 1]
-    if (top && JSON.stringify(top.snapshot) === str) return
+    if (top && JSON.stringify(toRaw(top.snapshot)) === str) return
     undoStack.value.push({ at: Date.now(), snapshot: snap })
     if (undoStack.value.length > MAX_HISTORY) undoStack.value.shift()
     redoStack.value = []
@@ -66,6 +68,9 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
 
   /** 服务端已发生不可逆变更时清空历史，避免本地撤销产生"幽灵节点" */
   const clearHistory = () => {
+    if (historyTimer) clearTimeout(historyTimer)
+    historyTimer = null
+    pendingBaseSnapshot = null
     undoStack.value = []
     redoStack.value = []
   }
@@ -103,31 +108,32 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
     try { localStorage.removeItem(draftKey.value) } catch (e) { /* ignore */ }
   }
 
-  // 文本输入：聚焦时记下基线，停顿 800ms 后落一次历史
+  // 只在输入确实改变内容时写入历史。弹窗关闭会把焦点还给按钮，
+  // 此时不能记录一份与现状相同的快照，否则第一次撤销看起来没有效果。
   const beginTextEdit = () => {
-    if (!pendingBaseSnapshot) pendingBaseSnapshot = cloneDialogues()
+    if (pendingBaseSnapshot === null) pendingBaseSnapshot = serialized()
+  }
+
+  const recordTextChanges = (keepEditing: boolean) => {
+    if (pendingBaseSnapshot === null) return
+    const current = serialized()
+    if (current !== pendingBaseSnapshot) pushHistory(JSON.parse(pendingBaseSnapshot))
+    pendingBaseSnapshot = keepEditing ? current : null
   }
 
   const queueTextHistory = () => {
     markDirty()
     if (historyTimer) clearTimeout(historyTimer)
     historyTimer = setTimeout(() => {
-      if (pendingBaseSnapshot) {
-        pushHistory(pendingBaseSnapshot)
-        pendingBaseSnapshot = cloneDialogues()
-      }
+      historyTimer = null
+      recordTextChanges(true)
     }, 800)
   }
 
   const flushTextHistory = () => {
-    if (historyTimer) {
-      clearTimeout(historyTimer)
-      historyTimer = null
-    }
-    if (pendingBaseSnapshot) {
-      pushHistory(pendingBaseSnapshot)
-      pendingBaseSnapshot = null
-    }
+    if (historyTimer) clearTimeout(historyTimer)
+    historyTimer = null
+    recordTextChanges(false)
   }
 
   const maybeRestoreDraft = async () => {

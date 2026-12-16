@@ -1,14 +1,14 @@
 /* AI 对话弹窗：随 AiAssistDialog 走，非 scoped（弹窗 append-to-body） */
 .ai-dialog .el-dialog__body {
-  padding: 24px;
-  max-height: 60vh;
+  padding: 8px 4px;
+  max-height: 58vh;
   overflow-y: auto;
 }
 
 .ai-dialog-content {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
 }
 
 .ai-question-section h4,
@@ -40,38 +40,38 @@
   --el-tag-text-color: var(--mk-accent-2, #b3462f);
 }
 
-.answer-box {
-  background: linear-gradient(135deg, var(--mk-sage-soft, #e7efe4) 0%, var(--mk-sage-soft, #e7efe4) 100%);
-  padding: 20px;
-  border-radius: 12px;
-  border: 1px solid var(--mk-sage-soft-2, #cfe3d4);
-  margin-bottom: 16px;
-  min-height: 100px;
+.ai-dialog .ai-scope {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--mk-ink-3, #6c736a);
 }
 
-.answer-box p {
-  margin: 0;
-  color: var(--mk-c-1e293b, #1e293b);
-  font-size: 15px;
-  line-height: 1.7;
+.ai-dialog .ai-original {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--mk-sage-soft, #e7efe4);
+  color: var(--mk-ink, #37453e);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 5em;
+  overflow-y: auto;
 }
 
-.answer-actions {
+.ai-dialog .ai-candidate-nav,
+.ai-dialog .answer-actions,
+.ai-dialog .ai-loading {
   display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-}
-
-.ai-loading {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 36px;
-  color: var(--mk-c-947a83, #947a83);
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.ai-loading p {
-  margin-top: 12px;
-  font-size: 15px;
-}
+.ai-dialog .ai-candidate-nav { margin-bottom: 10px; }
+.ai-dialog .ai-candidate-nav h4 { margin: 0; }
+.ai-dialog .answer-actions { justify-content: flex-end; margin-top: 12px; }
+.ai-dialog .ai-loading { justify-content: center; color: var(--mk-ink-3, #6c736a); }
+.ai-dialog .el-textarea__inner { font-size: 14px; line-height: 1.75; }

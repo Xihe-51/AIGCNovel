@@ -18,6 +18,7 @@ import { extractErrorMessage } from '@/utils/errorMessage'
 export const EMOTION_OPTIONS = ['平静', '犹豫', '生气', '哭腔', '低声']
 
 export interface SceneVoiceBatchContext {
+  onRowCreated: () => void
   /** 当前项目 id（字符串形式，可能为空） */
   projectId: Ref<any>
   /** 当前场景，兜底取 project_id */
@@ -138,6 +139,7 @@ export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
             const saved: any = await saveDialogues(dialogue)
             dialogue = mergeSavedDialogue(dialogue, saved)
             ctx.dialogues.value[index] = dialogue
+            ctx.onRowCreated()
           }
 
           const text = String(dialogue.content_text || '').trim()

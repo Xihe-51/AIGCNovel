@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getSceneById, getDialoguesBySceneId, getCharactersByProjectId, getCharacterAvatars } from '@/api/dialogue'
+import { getSceneById, getDialoguesBySceneId, getCharactersByProjectId } from '@/api/dialogue'
+import { getCharacterAvatarsBatch } from '@/api/character'
 import { getStoryGraph } from '@/api/branch'
 import { listVariables, listEffects } from '@/api/variable'
 import { groupEffectsByContent, sortDialoguesByOrder, useSceneLoader } from '@/composables/scene/useSceneLoader'
@@ -12,8 +13,8 @@ vi.mock('@/api/dialogue', () => ({
   getSceneById: vi.fn(),
   getDialoguesBySceneId: vi.fn(),
   getCharactersByProjectId: vi.fn(),
-  getCharacterAvatars: vi.fn(),
 }))
+vi.mock('@/api/character', () => ({ getCharacterAvatarsBatch: vi.fn() }))
 
 vi.mock('@/api/branch', () => ({ getStoryGraph: vi.fn() }))
 
@@ -48,7 +49,7 @@ const createLoader = (overrides: Record<string, any> = {}) => {
     }),
     loadJumpMap: vi.fn(() => {
       calls.push('jump')
-      return Promise.resolve()
+      return Promise.resolve(new Map())
     }),
     loadFsmStates: vi.fn(() => {
       calls.push('fsm')
@@ -80,7 +81,7 @@ const mockHappyPath = () => {
     { content_id: 11, order_num: 1, content_type: '选择' },
   ] as any)
   vi.mocked(getCharactersByProjectId).mockResolvedValue([{ character_id: 3, name: '林' }] as any)
-  vi.mocked(getCharacterAvatars).mockResolvedValue([{ url: 'a.png' }] as any)
+  vi.mocked(getCharacterAvatarsBatch).mockResolvedValue([{ character_id: 3, url: 'a.png' }] as any)
 }
 
 describe('groupEffectsByContent', () => {
@@ -152,13 +153,13 @@ describe('useSceneLoader', () => {
     expect(deps.ensureChoices.mock.calls[0][0]).toMatchObject({ content_id: 11, content_type: '选择' })
   })
 
-  it('加载顺序：剧情锁 → 建基线 → 就绪 → 跳转边，最后重置历史并恢复草稿', async () => {
+  it('并发加载跳转与剧情锁，在建立基线后再重置历史并恢复草稿', async () => {
     mockHappyPath()
     const { loader, calls } = createLoader()
 
     await loader.fetchSceneData()
 
-    expect(calls).toEqual(['lock', 'snapshot', 'jump', 'fsm', 'reset', 'draft'])
+    expect(calls).toEqual(['jump', 'lock', 'snapshot', 'fsm', 'reset', 'draft'])
   })
 
   it('传入定位目标时在渲染后聚焦对应台词', async () => {
@@ -242,4 +243,17 @@ describe('useSceneLoader', () => {
     expect(getCharactersByProjectId).not.toHaveBeenCalled()
     expect(state.characters.value).toEqual([])
   })
+})
+
+it('按角色编号批量读取并归组立绘，包含无立绘角色', async () => {
+  vi.clearAllMocks()
+  mockHappyPath()
+  vi.mocked(getCharactersByProjectId).mockResolvedValueOnce([{ character_id: 1 }, { character_id: 2 }] as any)
+  vi.mocked(getCharacterAvatarsBatch).mockResolvedValueOnce([{ character_id: 2, avatar_id: 5 }] as any)
+  const { loader, state } = createLoader()
+  await loader.fetchSceneData()
+  expect(getCharacterAvatarsBatch).toHaveBeenCalledOnce()
+  expect(getCharacterAvatarsBatch).toHaveBeenCalledWith([1, 2])
+  expect(state.characters.value[0].avatars).toEqual([])
+  expect(state.characters.value[1].avatars[0].avatar_id).toBe(5)
 })

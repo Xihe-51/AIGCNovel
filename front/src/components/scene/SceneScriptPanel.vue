@@ -1,6 +1,6 @@
 <template>
 	<div class="dialogue-controls">
-		<el-button size="small" type="success" @click="emit('add')">
+		<el-button size="small" type="success" @click="addLine">
 			<el-icon :size="16"><Plus /></el-icon> 添加对话
 		</el-button>
 		<el-button size="small" @click="emit('import-script')">导入剧本</el-button>
@@ -25,26 +25,47 @@
 		<el-button size="small" text @click="emit('clear-selection')">取消选择</el-button>
 	</div>
 
+	<nav v-if="dialogues.length > 1" class="script-navigation" aria-label="场景台词导航">
+		<div class="script-find">
+			<el-input
+				v-model="query" size="small" clearable placeholder="搜台词、角色、选项或 #行号"
+				aria-label="搜索本场景" @keydown.enter.prevent="find($event.shiftKey ? -1 : 1)"
+				@keydown.esc="query = ''"
+			/>
+			<template v-if="query.trim()">
+				<span aria-live="polite">{{ found.length ? (matchPosition + ' / ' + found.length) : '无结果' }}</span>
+				<el-button size="small" :disabled="!found.length" aria-label="上一处" @click="find(-1)">↑</el-button>
+				<el-button size="small" :disabled="!found.length" aria-label="下一处" @click="find(1)">↓</el-button>
+			</template>
+		</div>
+		<div class="script-pages" v-if="dialogues.length > PAGE_SIZE">
+			<el-button size="small" :disabled="!start" @click="navigate(start - PAGE_SIZE)">上一页</el-button>
+			<span>{{ start + 1 }}–{{ start + visibleRows.length }} / {{ dialogues.length }} 条</span>
+			<el-button size="small" :disabled="start + PAGE_SIZE >= dialogues.length" @click="navigate(start + PAGE_SIZE)">下一页</el-button>
+		</div>
+	</nav>
 	<div
+		ref="editor"
 		class="dialogues-editor"
-		@focusin="emit('text-history-begin')"
+		@focusin="onEditorFocus"
 		@input="emit('text-history-queue')"
 		@focusout="emit('text-history-flush')"
 	>
 		<DialogueEditorCard
-			v-for="(dialogue, index) in dialogues"
-			:key="dialogue.content_id || index"
+			v-for="{ dialogue, index } in visibleRows"
+			:key="rowKey(dialogue)"
+			:data-line-index="index"
 			:dialogue="dialogue"
 			:index="index"
 			:characters="characters"
 			:variables="variables"
 			:dialogues="dialogues"
-			:project-nodes="projectNodes"
+			:target-options="options"
 			:jump-map="jumpMap"
 			:effects-map="effectsMap"
 			:fsm-states-map="fsmStatesMap"
 			:selected="isSelected(index)"
-			:focused="isFocused(dialogue.content_id)"
+			:focused="isFocused(dialogue.content_id) || (matchPosition > 0 && currentIndex === index)"
 			@select="emit('select', $event)"
 			@toggle-select="emit('toggle-select', $event)"
 			@set-fsm="emit('set-fsm', $event)"
@@ -52,9 +73,9 @@
 			@open-node-condition="emit('open-node-condition', $event)"
 			@play="emit('play', $event)"
 			@delete="emit('delete', $event)"
-			@move-up="emit('move-up', $event)"
-			@move-down="emit('move-down', $event)"
-			@add="emit('add')"
+			@move-up="move($event, -1)"
+			@move-down="move($event, 1)"
+			@add="addLine"
 			@content-type-change="emit('content-type-change', $event)"
 			@character-change="emit('character-change', $event)"
 			@open-translation="emit('open-translation', $event)"
@@ -66,7 +87,7 @@
 			@remove-choice-condition="emit('remove-choice-condition', $event)"
 			@add-choice-condition="emit('add-choice-condition', $event)"
 			@add-choice="emit('add-choice', $event)"
-			@choice-edit="emit('text-history-queue')"
+			@field-edit="emit('text-history-queue')"
 			@save-choices="emit('save-choices', $event)"
 			@remove-effect="emit('remove-effect', $event)"
 			@add-effect="emit('add-effect', $event)"
@@ -92,10 +113,13 @@
  * - 文本历史（focusin / input / focusout）属于列表容器的行为，同样只上报事件，
  *   真正的撤销快照仍由父级的 useSceneHistory 维护。
  */
+import { computed, nextTick, ref, watch } from 'vue'
+import { PAGE_SIZE, scriptMatches, targetOptions } from '@/composables/scene/scriptNavigation'
 import { Plus, RefreshLeft } from '@element-plus/icons-vue'
 import DialogueEditorCard from '@/components/scene/DialogueEditorCard.vue'
 
 const props = defineProps({
+	currentIndex: { type: Number, default: 0 },
 	dialogues: { type: Array, required: true },
 	characters: { type: Array, default: () => [] },
 	variables: { type: Array, default: () => [] },
@@ -155,6 +179,66 @@ const emit = defineEmits([
 	'text-history-queue',
 	'text-history-flush'
 ])
+
+function onEditorFocus(event) {
+	if (event.target?.matches('input, textarea, [contenteditable="true"]')) emit('text-history-begin')
+}
+
+const query = ref('')
+const editor = ref(null)
+const start = computed(() => {
+	const index = Math.max(0, Math.min(props.currentIndex, props.dialogues.length - 1))
+	return Math.floor(index / PAGE_SIZE) * PAGE_SIZE
+})
+const visibleRows = computed(() =>
+	props.dialogues.slice(start.value, start.value + PAGE_SIZE)
+		.map((dialogue, offset) => ({ dialogue, index: start.value + offset }))
+)
+const options = computed(() => targetOptions(props.projectNodes, props.dialogues, props.characters))
+const found = computed(() => scriptMatches(props.dialogues, props.characters, query.value))
+const matchPosition = computed(() => found.value.indexOf(props.currentIndex) + 1)
+
+// 未保存行没有数据库编号，用对象标识避免排序后复用另一条的表单状态。
+const keys = new WeakMap()
+let sequence = 0
+function rowKey(line) {
+	if (!keys.has(line)) keys.set(line, ++sequence)
+	return keys.get(line)
+}
+
+function reveal(index) {
+	nextTick(() => {
+		const card = editor.value?.querySelector('[data-line-index="' + index + '"]')
+		card?.scrollIntoView?.({ block: 'start' })
+	})
+}
+
+function navigate(index) {
+	if (index < 0 || index >= props.dialogues.length) return
+	emit('select', index)
+	reveal(index)
+}
+
+function find(direction) {
+	const matches = found.value
+	if (!matches.length) return
+	const next = direction > 0 ? matches.find(i => i > props.currentIndex)
+		: [...matches].reverse().find(i => i < props.currentIndex)
+	navigate(next ?? matches[direction > 0 ? 0 : matches.length - 1])
+}
+
+function addLine() {
+	emit('add')
+	nextTick(() => navigate(props.dialogues.length - 1))
+}
+
+function move(index, direction) {
+	emit(direction < 0 ? 'move-up' : 'move-down', index)
+	nextTick(() => navigate(index + direction))
+}
+
+// 预览、全项目搜索、剧情图定位和 AI 插入共用同一个全局行号。
+watch(start, () => reveal(props.currentIndex))
 
 const isSelected = (index) => props.selectedIndexes.includes(index)
 

@@ -45,7 +45,9 @@ function createBatch(options: {
   const characters = ref<any[]>(options.characters ?? [])
   const selectedIndexes = ref<number[]>(options.selected ?? [])
 
+  const onRowCreated = vi.fn()
   const batch = useSceneVoiceBatch({
+    onRowCreated,
     projectId,
     scene,
     dialogues,
@@ -53,7 +55,7 @@ function createBatch(options: {
     getCharacters: () => characters.value,
   })
 
-  return { ...batch, dialogues, characters, selectedIndexes, projectId, scene }
+  return { ...batch, onRowCreated, dialogues, characters, selectedIndexes, projectId, scene }
 }
 
 beforeEach(() => {
@@ -193,6 +195,7 @@ describe('useSceneVoiceBatch / 执行流程', () => {
     await b.runVoiceBatch({ ...baseArgs, queue: [0] })
     expect(saveDialogues).toHaveBeenCalledWith(expect.objectContaining({ order_num: 1 }))
     expect(b.dialogues.value[0].content_id).toBe(999)
+    expect(b.onRowCreated).toHaveBeenCalledOnce()
   })
 
   it('角色音色优先于统一音色', async () => {

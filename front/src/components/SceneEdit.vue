@@ -67,6 +67,7 @@
 			<div v-show="panelTab === 'script'" class="panel-section">
 				<h3 class="section-title">对话编辑</h3>
 				<SceneScriptPanel
+					:current-index="currentDialogueIndex"
 					:dialogues="dialogues"
 					:characters="characters"
 					:variables="variables"
@@ -162,7 +163,6 @@
 		@update:field="onDialogField"
 		@ai-send="sendToAI"
 		@ai-apply="applyAIAnswer"
-		@clear-ai-answer="aiAnswer = ''"
 		@directives-changed="handleDirectivesChanged"
 		@condition-apply="applyNodeCondition"
 		@condition-clear="clearNodeCondition"
@@ -242,6 +242,7 @@ const {
 	onMusicMeta,
 	saveSceneSettings,
 	// 脚本列表
+	currentDialogueIndex,
 	dialogues,
 	characters,
 	projectNodes,
@@ -324,7 +325,6 @@ const {
 	onDialogField,
 	sendToAI,
 	applyAIAnswer,
-	aiAnswer,
 	handleDirectivesChanged,
 	applyNodeCondition,
 	clearNodeCondition,

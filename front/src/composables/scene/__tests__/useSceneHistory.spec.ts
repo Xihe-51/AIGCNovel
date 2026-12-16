@@ -256,3 +256,16 @@ describe('useSceneHistory / 草稿恢复', () => {
     expect(h.dialogues.value).toEqual([{ content_text: 'a' }])
   })
 })
+
+it('采用 AI 候选后仅聚焦和失焦不新增历史，一次撤销回到原文', () => {
+  const h = createHistory([{ content_text: '原文' }])
+  h.pushHistory()
+  h.dialogues.value[0].content_text = '候选稿'
+  h.beginTextEdit()
+  h.flushTextHistory()
+  expect(h.undoStack.value).toHaveLength(1)
+  h.undo()
+  expect(h.dialogues.value[0].content_text).toBe('原文')
+  h.redo()
+  expect(h.dialogues.value[0].content_text).toBe('候选稿')
+})

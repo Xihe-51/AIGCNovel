@@ -472,7 +472,8 @@ def continue_story_view():
         "project_id": 7,                  # 必填
         "scene_id": 15,                   # 可选，用于取场景背景与已写剧情
         "user_input": "让主角在这里表白",  # 本次创作要求
-        "history": [...],                 # 可选，无状态模式：前端传的历史
+        "history": [...],                 # 光标前原文，[] 表示开场，省略时才从服务器取历史
+        "refresh": false,                 # 重新生成候选时跳过缓存
         "session_id": "p7_u4",            # 可选，有状态模式：多轮记忆落 Redis
         "stateful": false,                # 是否启用服务端多轮记忆
         "use_rag": true,                  # 是否检索角色人设
@@ -488,7 +489,9 @@ def continue_story_view():
         project_id = data.get('project_id')
         scene_id = data.get('scene_id')
         user_input = (data.get('user_input') or '').strip()
-        history = data.get('history') or []
+        history = data.get('history')
+        if 'history' in data and not isinstance(history, list):
+            return jsonify(status='error', message='history 必须是数组'), 400
         session_id = data.get('session_id')
         stateful = bool(data.get('stateful', False))
         use_rag = bool(data.get('use_rag', True))
@@ -503,10 +506,19 @@ def continue_story_view():
             return jsonify({"status": "error", "message": "project_id 不能为空"}), 400
 
         # 续写会读取项目角色/场景并写记忆，必须校验项目归属（editor 及以上）
-        _, err = _owned_project_or_error(project_id, ROLE_EDITOR)
+        project, err = _owned_project_or_error(project_id, ROLE_EDITOR)
         if err:
             return err
-        if not isinstance(length, int) or length <= 0:
+        project_id = project.project_id
+        if scene_id is not None:
+            from ..models import Scene
+            scene = Scene.query.filter_by(project_id=project_id, scene_id=scene_id).first()
+            if not scene:
+                return jsonify(status='error', message='当前作品中找不到该场景'), 400
+            scene_id = scene.scene_id
+        if type(temperature) not in (float, int) or not 0 <= temperature <= 2:
+            return jsonify(status='error', message='temperature 必须在 0 到 2 之间'), 400
+        if type(length) is not int or length <= 0:
             return jsonify({"status": "error", "message": "length必须是正整数"}), 400
         if stateful and not session_id:
             # 有状态模式必须给会话标识，否则记忆无处可挂
@@ -514,8 +526,6 @@ def continue_story_view():
         elif stateful and session_id and not memory.session_owned_by(session_id, user_id):
             # 显式传入但不是自己的会话标识：收进自己的命名空间，避免与他人串号
             session_id = memory.scoped_session_id(user_id, session_id)
-        if not isinstance(history, list):
-            history = []
 
         params = {
             'user_id': user_id,
@@ -523,6 +533,7 @@ def continue_story_view():
             'scene_id': scene_id,
             'user_input': user_input,
             'history': history,
+            'refresh': data.get('refresh') is True,
             'session_id': session_id,
             'stateful': stateful,
             'use_rag': use_rag,

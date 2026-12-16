@@ -12,19 +12,13 @@
 					placeholder="选项文案"
 					class="choice-text-input"
 				/>
-				<el-select
-					v-model="opt.target_content_id" @change="emit('choice-edit')"
-					size="small"
+				<DialogueTargetSelect
+					:model-value="opt.target_content_id"
+					:options="choiceTargets"
 					placeholder="跳转到"
 					class="choice-target-select"
-				>
-					<el-option
-						v-for="t in choiceTargets"
-						:key="t.content_id"
-						:label="choiceTargetLabel(t)"
-						:value="t.content_id"
-					></el-option>
-				</el-select>
+					@change="(target: number) => { opt.target_content_id = target; emit('choice-edit') }"
+				/>
 				<el-button
 					size="small"
 					:disabled="!opt.path_id"
@@ -152,11 +146,10 @@
 </template>
 
 <script setup lang="ts">
+import DialogueTargetSelect from './DialogueTargetSelect.vue'
 import { BASE_URL } from '@/utils/request'
 import {
 	countTranslations,
-	formatChoiceTargetLabel,
-	getCharacterName,
 	hasChoiceCondition,
 } from '@/utils/scene'
 
@@ -178,9 +171,6 @@ const emit = defineEmits<{
 	(e: 'add-choice'): void
 	(e: 'save-choices'): void
 }>()
-
-const choiceTargetLabel = (node: any) =>
-	formatChoiceTargetLabel(node, getCharacterName(props.characters, node?.character_id))
 
 /** 上传请求经 emit 转交父级，用 Promise 桥接 el-upload 的 onSuccess/onError */
 const uploadChoiceImageRequest = (options: any, option: any) =>

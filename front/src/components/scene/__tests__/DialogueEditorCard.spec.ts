@@ -90,6 +90,14 @@ const mountCard = (over: Record<string, any> = {}) =>
   })
 
 describe('DialogueEditorCard', () => {
+  it('只改立绘或情绪也会通知列表保存草稿', async () => {
+    const wrapper = mountCard({})
+    const card = wrapper.findComponent(DialogueEditorCard)
+    await wrapper.find('[placeholder="默认立绘"] .stub-select-change').trigger('click')
+    await wrapper.find('[placeholder="默认（平静）"] .stub-select-change').trigger('click')
+    expect(card.emitted('field-edit')).toHaveLength(2)
+  })
+
   it('卡片壳把头部事件补上 index / dialogue 后抛出', async () => {
     const dialogue = makeDialogue()
     const others = [makeDialogue({ content_id: 12, order_num: 2 }), makeDialogue({ content_id: 13, order_num: 3 })]

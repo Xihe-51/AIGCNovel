@@ -90,13 +90,13 @@ TASK_MAP = {
 def task_continue_story(self, *, user_id, project_id, scene_id=None, user_input='',
                         history=None, session_id=None, stateful=False,
                         use_rag=True, length=500, forbidden_words=None,
-                        temperature=0.8, model=None):
+                        temperature=0.8, model=None, refresh=False):
     self.update_state(state='PROGRESS', meta={'stage': '正在压缩上下文并检索人设…'})
     ok, result = continue_story(
         user_id=user_id, project_id=project_id, scene_id=scene_id,
         user_input=user_input, history=history, session_id=session_id,
         stateful=stateful, use_rag=use_rag, length=length,
-        forbidden_words=forbidden_words, temperature=temperature, model=model,
+        forbidden_words=forbidden_words, temperature=temperature, model=model, refresh=refresh,
     )
     if not ok:
         raise RuntimeError(result.get('message', '剧情续写失败'))

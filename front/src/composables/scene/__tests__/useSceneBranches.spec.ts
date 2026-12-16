@@ -552,3 +552,32 @@ describe('useSceneBranches / 保存分支', () => {
     expect(b.markDirty).toHaveBeenCalled()
   })
 })
+
+describe('长场景分支预载', () => {
+  it('多个选择节点和自动跳转共享同一次请求，不混用不同节点的选项', async () => {
+    const b = createBranches()
+    const rows = Array.from({ length: 100 }, (_, i) => ({
+      path_id: i + 1, source_content_id: i + 10, target_content_id: 1,
+      choice_text: '去' + i, image_url: '/' + i, translations: { en: 'Go ' + i },
+    }))
+    vi.mocked(listBranches).mockResolvedValueOnce(rows as any)
+    const groups = await b.loadJumpMap()
+    const lines = rows.map(r => ({ content_id: r.source_content_id } as any))
+    await Promise.all(lines.map(line => b.ensureChoices(line, false, groups)))
+    expect(listBranches).toHaveBeenCalledOnce()
+    expect(lines[80]._choices).toHaveLength(1)
+    expect(lines[80]._choices[0]).toMatchObject({ image_url: '/80', translations: { en: 'Go 80' } })
+  })
+
+  it('预载失败时保留失败标记，后续保存不会删除原有选项', async () => {
+    const b = createBranches()
+    vi.mocked(listBranches).mockRejectedValueOnce(new Error('offline'))
+    const groups = await b.loadJumpMap()
+    const line: any = { content_id: 1 }
+    await b.ensureChoices(line, false, groups)
+    expect(line._choicesFailed).toBe(true)
+    await b.saveChoices(line)
+    expect(listBranches).toHaveBeenCalledOnce()
+    expect(saveNodeChoices).not.toHaveBeenCalled()
+  })
+})

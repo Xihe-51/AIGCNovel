@@ -131,6 +131,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     openVoiceBatch,
     runVoiceBatch,
   } = useSceneVoiceBatch({
+    onRowCreated: () => { clearHistory(); markDirty() },
     projectId,
     scene,
     dialogues,
@@ -266,11 +267,13 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     aiLoading,
     currentAIIndex,
     aiStage,
-    aiRefs,
+    aiRefs, aiCandidateIndex, aiDetails, cancelAiRequest,
     openAIDialog,
     sendToAI,
     applyAIAnswer,
   } = useSceneAiAssistant({
+    pushHistory, markDirty, clearSelection,
+    selectDialogue: index => { currentDialogueIndex.value = index },
     projectId,
     scene,
     dialogues,
@@ -393,8 +396,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     getSceneId: sceneId,
     loading,
     dirty,
-    undoStack,
-    redoStack,
+    clearHistory,
     projectNodes,
     effectsMap,
     pushHistory,
@@ -517,6 +519,11 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
       question: aiQuestion.value,
       index: currentAIIndex.value,
       answer: aiAnswer.value,
+      ...aiDetails.value,
+      hasJump: currentAIIndex.value !== null && (
+        dialogues.value[currentAIIndex.value]?.content_type === '选择' ||
+        !!jumpMap.value[dialogues.value[currentAIIndex.value]?.content_id]
+      ),
       refs: aiRefs.value,
       loading: aiLoading.value,
       stage: aiStage.value
@@ -611,7 +618,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   }
 
   const dialogFieldTargets: Record<string, any> = {
-    aiQuestion,
+    aiQuestion, aiAnswer, aiCandidateIndex,
     emotionTagScope,
     emotionTagOnlyUnlabeled
   }
@@ -631,6 +638,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
 
   // 全局快捷键（Ctrl/Cmd+S 保存全部、Ctrl/Cmd+Z 撤销/重做）与离场守卫（见 useSceneEditorShortcuts）
   useSceneEditorShortcuts({
+    isActive: () => !paused() && !aiDialogVisible.value,
     saveAll: saveAllDialogues,
     isSaving: () => loading.value,
     undo: stage.undoLast,
@@ -646,6 +654,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   })
 
   onBeforeUnmount(() => {
+    cancelAiRequest()
     stopBackgroundMusic()
     stopSettingsAudio()
     cancelFocusPulse()
@@ -690,6 +699,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     saveSceneSettings,
     // settingsBgFailed / onBackgroundDrop / onMusicDrop 由下方舞台域展开提供
     // 脚本列表
+    currentDialogueIndex,
     dialogues,
     characters,
     projectNodes,

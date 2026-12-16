@@ -62,8 +62,7 @@ const createList = (options: {
     getSceneId: () => 15,
     loading,
     dirty,
-    undoStack,
-    redoStack,
+    clearHistory: () => { undoStack.value = []; redoStack.value = [] },
     projectNodes,
     effectsMap,
     pushHistory,
@@ -249,6 +248,8 @@ describe('useSceneDialogueList', () => {
 
     await ctx.result.saveDialogue(0)
 
+    expect(ctx.undoStack.value).toEqual([])
+    expect(ctx.redoStack.value).toEqual([])
     expect(ctx.projectNodes.value.some(n => n.content_id === 88)).toBe(true)
     expect(ctx.projectNodes.value.find(n => n.content_id === 88).scene_title).toBe('第一幕')
   })
@@ -309,6 +310,18 @@ describe('useSceneDialogueList', () => {
     expect(ctx.clearDraft).not.toHaveBeenCalled()
     expect(ctx.dialogues.value[0].content_text).toBe('后来改的')
     expect(ctx.dirty.value).toBe(true)
+  })
+
+  it('新增节点拿到编号后清除不兼容的撤销记录，纯文本保存仍可撤销', async () => {
+    const ctx = createList({ dialogues: [dialogue({ content_id: 1 }), dialogue()] })
+    ctx.saveSceneScript.mockImplementationOnce(async (_, rows) => [rows[0], { ...rows[1], content_id: 2 }])
+    await ctx.result.saveAllDialogues()
+    expect(ctx.dialogues.value[1].content_id).toBe(2)
+    expect(ctx.undoStack.value).toEqual([])
+    expect(ctx.redoStack.value).toEqual([])
+    ctx.undoStack.value.push({ at: 3 })
+    await ctx.result.saveAllDialogues()
+    expect(ctx.undoStack.value).toHaveLength(1)
   })
 
   it('没有台词时保存全部不请求接口', async () => {
