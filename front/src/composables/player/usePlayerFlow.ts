@@ -96,11 +96,11 @@ export interface PlayerFlowContext {
   getDialogueIndex: () => number
   setDialogueIndex: (value: number) => void
   setShowDialogueBox: (value: boolean) => void
-  scenePlayable: (sceneId: any) => boolean
-  nodePlayable: (node: any) => boolean
+  scenePlayable: (sceneId: any, hesitation?: number) => boolean
+  nodePlayable: (node: any, hesitation?: number) => boolean
   sceneHasPlayableDialogues: (sceneId: any) => boolean
   firstPlayableNodeIndex: (sceneId: any) => number
-  evalCondition: (conditions: any) => boolean
+  evalCondition: (conditions: any, hesitation?: number) => boolean
   conditionText: (conditions: any) => string
   isDebugMode: () => boolean
   isPlaying: () => boolean
@@ -117,7 +117,8 @@ export interface PlayerFlowContext {
   clearAutoTimer: () => void
   clearWait: () => void
   /** 活叙事：提交选择节点上的犹豫时长 */
-  commitHesitation: () => void
+  pendingHesitation?: () => number | undefined
+  commitHesitation: (seconds?: number) => void
   pushLineSnapshot: (snapshot?: any) => void
   captureLineSnapshot: () => any
   markVisitedEdge: (sourceId: any, targetId: any) => void
@@ -208,15 +209,14 @@ export function usePlayerFlow(ctx: PlayerFlowContext) {
     const edge = findAutoJumpEdge(ctx.getBranches(), current, (conditions) => ctx.evalCondition(conditions))
     if (edge) {
       const scene = ctx.getCurrentScene()
-      ctx.markVisitedEdge(current.content_id, edge.target_content_id)
-      ctx.getHistory().push({
-        ...current,
-        scene_id: scene.scene_id,
-        scene_title: scene.title || '',
-      })
       const result = jumpToDialogue(edge.target_content_id)
       if (result === 'ok') {
-        ctx.setShowDialogueBox(true)
+        ctx.markVisitedEdge(current.content_id, edge.target_content_id)
+        ctx.getHistory().push({
+          ...current,
+          scene_id: scene.scene_id,
+          scene_title: scene.title || '',
+        })
         return
       }
       if (result === 'locked') ElMessage.warning(ctx.t('toast.targetSceneLocked'))
@@ -250,37 +250,14 @@ export function usePlayerFlow(ctx: PlayerFlowContext) {
   /** 选择分支：跳到目标节点所在的场景 / 位置 */
   const selectBranch = (branch: any) => {
     if (!branch) return
-    if (branch.locked) {
-      ElMessage.warning(ctx.t('choice.conditionNotMet', { cond: ctx.conditionText(branch.conditions) }))
-      return
-    }
-    // 活叙事：记录玩家在这个选择节点上犹豫的秒数
-    ctx.commitHesitation()
-    ctx.clearWait()
-    ctx.clearAutoTimer()
-    // 先取回退点，等确认分支可跳转后再入栈
-    const lineSnapshot = ctx.captureLineSnapshot()
-
     const current = ctx.getCurrentDialogue()
-    if (current) {
-      const scene = ctx.getCurrentScene()
-      ctx.getHistory().push({
-        ...current,
-        scene_id: scene.scene_id,
-        scene_title: scene.title || '',
-        chosen: branch.choice_text || '',
-        chosen_path_id: branch.path_id || null,
-      })
-      ctx.markVisitedEdge(current.content_id, branch.target_content_id)
-      ctx.logPlayEvent('choice', {
-        scene_id: Number(scene.scene_id) || null,
-        content_id: Number(current.content_id) || null,
-        path_id: Number(branch.path_id) || null,
-        payload: {
-          choice_text: branch.choice_text || '',
-          target_content_id: Number(branch.target_content_id) || null,
-        },
-      })
+    if (!current || (branch.source_content_id != null && branch.source_content_id !== current.content_id)) return
+    const seconds = ctx.pendingHesitation?.()
+    if (branch.locked || !ctx.evalCondition(branch.conditions, seconds)) {
+      ElMessage.warning(ctx.t('choice.conditionNotMet', {
+        cond: ctx.conditionText(branch.lockConditions ?? branch.conditions),
+      }))
+      return
     }
 
     const scenes = ctx.getScenes()
@@ -293,16 +270,38 @@ export function usePlayerFlow(ctx: PlayerFlowContext) {
     const scene = scenes[found.sceneIndex]
     const dialogues = ctx.getAllDialogues()[scene?.scene_id] || []
     const target = dialogues[found.dialogueIndex]
-    if (!ctx.scenePlayable(scene?.scene_id)) {
+    if (!ctx.scenePlayable(scene?.scene_id, seconds)) {
       ElMessage.warning(ctx.t('toast.sceneLocked'))
       return
     }
-    if (!ctx.nodePlayable(target)) {
+    if (!ctx.nodePlayable(target, seconds)) {
       ElMessage.warning(ctx.t('toast.targetDialogueLocked', { cond: ctx.conditionText(target?.branch_condition) }))
       return
     }
 
-    ctx.pushLineSnapshot(lineSnapshot)
+    // 校验成功后才消费计时、记录选择。回退快照保留选择前的状态。
+    ctx.pushLineSnapshot(ctx.captureLineSnapshot())
+    ctx.commitHesitation(seconds)
+    ctx.clearWait()
+    ctx.clearAutoTimer()
+    const source = ctx.getCurrentScene()
+    ctx.getHistory().push({
+      ...current,
+      scene_id: source.scene_id,
+      scene_title: source.title || '',
+      chosen: branch.choice_text || '',
+      chosen_path_id: branch.path_id || null,
+    })
+    ctx.markVisitedEdge(current.content_id, branch.target_content_id)
+    ctx.logPlayEvent('choice', {
+      scene_id: Number(source.scene_id) || null,
+      content_id: Number(current.content_id) || null,
+      path_id: Number(branch.path_id) || null,
+      payload: {
+        choice_text: branch.choice_text || '',
+        target_content_id: Number(branch.target_content_id) || null,
+      },
+    })
     ctx.setSceneIndex(found.sceneIndex)
     ctx.setDialogueIndex(found.dialogueIndex)
     ctx.setShowDialogueBox(true)

@@ -65,6 +65,11 @@ def build_snapshot(project_id):
     for key, rows in project_rows(project_id).items():
         fields = TABLES[key][1].split()
         snapshot[key] = [{f: deepcopy(getattr(r, f)) for f in fields} for r in rows.values()]
+        if key == 'contents':
+            # 编辑器元数据单独存放，避免玩家获取原文摘要，也兼容未记录这些信息的 v2。
+            sources = {str(cid): deepcopy(r.review_sources) for cid, r in rows.items() if r.review_sources}
+            if sources:
+                snapshot['review_sources'] = sources
     return snapshot
 
 
@@ -156,6 +161,8 @@ def restore_rows(pid, snap):
                 if key not in PARENTS:
                     obj.project_id = pid
                 db.session.add(obj)
+            if key == 'contents':
+                obj.review_sources = deepcopy(snap.get('review_sources', {}).get(str(row['content_id'])))
             for field in fields:
                 if field not in row:
                     continue

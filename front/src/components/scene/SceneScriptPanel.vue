@@ -12,6 +12,9 @@
 		<el-button size="small" type="primary" @click="emit('save-all')">保存全部</el-button>
 		<el-button size="small" @click="emit('open-graph')">剧情图</el-button>
 		<el-button size="small" @click="emit('open-voice-director')">配音导演</el-button>
+		<el-button v-if="reviewRows.length" class="review-next" size="small" type="warning" plain @click="nextReview">
+			下一条待校对（{{ reviewRows.length }}）
+		</el-button>
 		<span :class="['save-state', { 'is-dirty': dirty }]" :title="dirty ? '台词有改动尚未保存到服务器' : '台词改动已保存到服务器'">
 			{{ loading ? '保存中…' : (dirty ? '台词未保存' : '台词已保存') }}
 		</span>
@@ -56,6 +59,7 @@
 			:key="rowKey(dialogue)"
 			:data-line-index="index"
 			:dialogue="dialogue"
+			:saving="loading"
 			:index="index"
 			:characters="characters"
 			:variables="variables"
@@ -79,6 +83,7 @@
 			@content-type-change="emit('content-type-change', $event)"
 			@character-change="emit('character-change', $event)"
 			@open-translation="emit('open-translation', $event)"
+			@confirm-voice="emit('confirm-voice', $event)"
 			@set-jump="emit('set-jump', $event)"
 			@open-choice-translation="emit('open-choice-translation', $event)"
 			@remove-choice="emit('remove-choice', $event)"
@@ -160,6 +165,7 @@ const emit = defineEmits([
 	'content-type-change',
 	'character-change',
 	'open-translation',
+	'confirm-voice',
 	'set-jump',
 	'open-choice-translation',
 	'remove-choice',
@@ -197,6 +203,13 @@ const visibleRows = computed(() =>
 const options = computed(() => targetOptions(props.projectNodes, props.dialogues, props.characters))
 const found = computed(() => scriptMatches(props.dialogues, props.characters, query.value))
 const matchPosition = computed(() => found.value.indexOf(props.currentIndex) + 1)
+const reviewRows = computed(() => props.dialogues.flatMap((row, index) =>
+	row.content_id && (row.review?.voice || row.review?.languages?.length) ? [index] : []
+))
+
+function nextReview() {
+	navigate(reviewRows.value.find(index => index > props.currentIndex) ?? reviewRows.value[0])
+}
 
 // 未保存行没有数据库编号，用对象标识避免排序后复用另一条的表单状态。
 const keys = new WeakMap()

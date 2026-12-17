@@ -83,18 +83,18 @@
 					<el-button
 						size="small"
 						plain
-						:disabled="!dialogue.content_id"
+						:disabled="saving || !dialogue.content_id"
 						:title="dialogue.content_id ? '编辑这条台词的逐句译文' : '先保存台词，再添加译文'"
 						@click="emit('open-translation', dialogue)"
 					>
-						译文
+						{{ pendingLanguages.length ? '校对译文' : '译文' }}
 						<span v-if="translationCountValue" class="dlg-translation-count">{{ translationCountValue }}</span>
 					</el-button>
 					<span
 						v-for="lang in translatedLanguagesList"
 						:key="lang.code"
-						class="dlg-translation-tag"
-					>{{ lang.label }}</span>
+						:class="['dlg-translation-tag', { 'review-badge': pendingLanguages.includes(lang.code) }]"
+					>{{ lang.label }}{{ pendingLanguages.includes(lang.code) ? ' 待校对' : '' }}</span>
 					<span v-if="!dialogue.content_id" class="dlg-translation-hint">保存后可添加译文</span>
 				</div>
 			</el-form-item>
@@ -182,6 +182,13 @@
 			</el-form-item>
 
 			<el-form-item label="语音">
+				<div v-if="dialogue.content_id && dialogue.review?.voice && dialogue.voice_url" class="voice-review">
+					<span class="review-badge">配音待校对</span>
+					<audio :src="voicePreviewUrl" controls preload="none" aria-label="试听原配音" />
+					<el-button size="small" plain :disabled="saving" @click="emit('confirm-voice', dialogue)">
+						确认保留原配音
+					</el-button>
+				</div>
 			    <el-upload
 			        class="upload-demo"
 			        action="#"
@@ -193,7 +200,7 @@
 			</el-form-item>
 
 			<el-form-item>
-				<el-button size="small" type="primary" @click="emit('save', index)">保存</el-button>
+				<el-button size="small" type="primary" :disabled="saving" @click="emit('save', index)">保存</el-button>
 			</el-form-item>
 		</el-form>
 	</div>
@@ -216,9 +223,11 @@ import { pickFsmState } from '@/composables/scene/useSceneFsmStates'
 import { avatarOptionLabel, avatarsOfCharacter } from '@/composables/scene/useSceneDialoguePreview'
 import { EMOTION_OPTIONS } from '@/composables/scene/useSceneVoiceBatch'
 import { TRANSLATION_LANGUAGES } from '@/api/translation'
+import { BASE_URL } from '@/utils/request'
 
 const props = defineProps<{
 	dialogue: any
+	saving?: boolean
 	index: number
 	characters: any[]
 	variables: any[]
@@ -246,6 +255,7 @@ const emit = defineEmits<{
 	(e: 'content-type-change', dialogue: any): void
 	(e: 'character-change', index: number): void
 	(e: 'open-translation', dialogue: any): void
+	(e: 'confirm-voice', dialogue: any): void
 	(e: 'set-jump', payload: { dialogue: any; target: any }): void
 	(e: 'open-choice-translation', option: any): void
 	(e: 'remove-choice', payload: { dialogue: any; optionIndex: number }): void
@@ -273,6 +283,11 @@ const choiceTargets = computed(() =>
 )
 const jumpTarget = computed(() => jumpTargetOf(props.jumpMap, props.dialogue.content_id))
 const translationCountValue = computed(() => countTranslations(props.dialogue))
+const pendingLanguages = computed<string[]>(() => props.dialogue.review?.languages || [])
+const voicePreviewUrl = computed(() => {
+	const url = props.dialogue.voice_url
+	return /^https?:\/\//i.test(url) ? url : BASE_URL + url
+})
 const translatedLanguagesList = computed(() =>
 	languagesOfTranslations(props.dialogue, TRANSLATION_LANGUAGES)
 )

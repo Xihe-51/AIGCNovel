@@ -26,7 +26,7 @@ from ..models import Character, CharacterAvatar, CharacterAvatarLayer, Scene, Sc
     ProjectCG, ContentDirective, MarketResource, ResourceReference, AIGeneration
 from ..security import current_user_id
 from . import project
-from .asset_files import local_path, referenced_files, replace_draft_url
+from .asset_files import directive_urls, local_path, referenced_files, replace_draft_url
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
@@ -104,11 +104,9 @@ def _collect_items(project_row):
             path_id=b.path_id, content_id=b.source_content_id)
 
     for d in ContentDirective.query.filter_by(project_id=project_id).all():
-        payload = d.payload or {}
-        add('directive',
-            f'演出指令 #{d.directive_id}（{d.directive_type}）',
-            payload.get('url'),
-            directive_id=d.directive_id)
+        for url in directive_urls(d.payload):
+            add('directive', f'演出指令 #{d.directive_id}（{d.directive_type}）',
+                url, directive_id=d.directive_id, content_id=d.content_id)
 
     return items
 

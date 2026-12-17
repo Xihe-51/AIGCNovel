@@ -137,6 +137,8 @@ class ScriptContent(db.Model):
     content_type = Column(Enum('对话', '描述', '选择'), nullable=False)
     content_text = Column(Text, nullable=False)
     voice_url = Column(String(255))
+    # 仅待校对的配音和译文记录其对应的原文摘要，撤销改稿时可自动解除提醒。
+    review_sources = Column(JSON(none_as_null=True))
     # 配音导演：台词情绪标签（平静/犹豫/生气/哭腔/低声），批量配音据此微调语速与音调
     emotion = Column(String(20))
     branch_condition = Column(JSON)

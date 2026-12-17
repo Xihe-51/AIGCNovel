@@ -50,6 +50,14 @@ describe('usePlayerPlayback', () => {
     expect(state.sceneAdvanced).toBe(1)
   })
 
+  it('全锁时快进也不能进入下一场景', () => {
+    const { skipToNextScene, state } = createPlayback()
+    state.choices = [{ path_id: 7, locked: true }]
+    skipToNextScene()
+    expect(state.snapshotCount).toBe(0)
+    expect(state.sceneAdvanced).toBe(0)
+  })
+
   it('切换对话框显隐按当前状态取反', () => {
     const { toggleDialogueBox, state } = createPlayback()
     toggleDialogueBox()

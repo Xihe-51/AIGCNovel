@@ -36,6 +36,8 @@ export interface PlayerProgressContext {
   sceneTitleOf: (scene: any) => string
   textOf: (dialogue: any) => string
   initVariableValues: () => void
+  /** 存档所在场景已被移除，按新作品的起始条件重新定位。 */
+  recoverStart?: () => void
   clearLineSnapshots: () => void
   syncProjectMeta: (immediate?: boolean) => void
   startTyping: () => void
@@ -58,14 +60,19 @@ export interface ResolveSavePositionParams {
  * 把存档里的位置还原成当前剧情树下的下标。
  *
  * 优先级：content_id（作者插删场景后下标会漂移，content_id 不会）→ scene_id
- * （台词已被删时至少停在对的场景）→ 原始下标（老存档没有 ID，交给
- * resolveStartPosition 兜底可播放性）。
+ * （台词被删时至少停在原场景）。只有未保存 ID 的老存档才可按有效下标定位。
  */
-export const resolveSavePosition = (params: ResolveSavePositionParams) => {
+interface SavePosition {
+  sceneIndex: number
+  dialogueIndex: number
+  missing?: boolean
+}
+
+export const resolveSavePosition = (params: ResolveSavePositionParams): SavePosition => {
   const { scenes, allDialogues } = params
   const sceneList = scenes || []
-  const fallbackSceneIndex = Number(params.sceneIndex) || 0
-  const fallbackDialogueIndex = Number(params.dialogueIndex) || 0
+  const fallbackSceneIndex = Number(params.sceneIndex ?? 0)
+  const fallbackDialogueIndex = Number(params.dialogueIndex ?? 0)
 
   const wantedContent = Number(params.contentId) || 0
   if (wantedContent) {
@@ -81,20 +88,26 @@ export const resolveSavePosition = (params: ResolveSavePositionParams) => {
     const i = sceneList.findIndex((scene: any) => Number(scene?.scene_id) === wantedScene)
     if (i >= 0) {
       const nodes = allDialogues?.[sceneList[i]?.scene_id] || []
-      const j = nodes.length
-        ? Math.min(Math.max(fallbackDialogueIndex, 0), nodes.length - 1)
-        : 0
-      return { sceneIndex: i, dialogueIndex: j }
+      if (nodes.length) {
+        const index = Number.isInteger(fallbackDialogueIndex) ? fallbackDialogueIndex : 0
+        return { sceneIndex: i, dialogueIndex: Math.min(Math.max(index, 0), nodes.length - 1) }
+      }
     }
   }
 
-  return { sceneIndex: fallbackSceneIndex, dialogueIndex: fallbackDialogueIndex }
+  if (!wantedContent && !wantedScene && sceneList[fallbackSceneIndex]) {
+    const nodes = allDialogues?.[sceneList[fallbackSceneIndex].scene_id] || []
+    if (nodes[fallbackDialogueIndex]) {
+      return { sceneIndex: fallbackSceneIndex, dialogueIndex: fallbackDialogueIndex }
+    }
+  }
+  return { sceneIndex: 0, dialogueIndex: 0, missing: true }
 }
 
 export function usePlayerProgress(ctx: PlayerProgressContext) {
   const progressKey = () => `gameProgress_${ctx.projectId()}`
 
-  const resolvePosition = (state: Record<string, any>) => {
+  const resolvePosition = (state: Record<string, any>): SavePosition => {
     const scenes = typeof ctx.getScenes === 'function' ? ctx.getScenes() : []
     if (!scenes || !scenes.length) {
       return {
@@ -110,6 +123,20 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
       scenes,
       allDialogues: typeof ctx.getAllDialogues === 'function' ? ctx.getAllDialogues() : {},
     })
+  }
+
+  const recoverStart = () => {
+    // 丢失的路线不能把旧变量和结算标记套到另一条台词，也不回写存档或跨周目元数据。
+    ctx.setSceneIndex(0)
+    ctx.setDialogueIndex(0)
+    ctx.setHistory([])
+    ctx.setVariables({})
+    ctx.initVariableValues()
+    ctx.setLastEffectKey('')
+    ctx.setEndings(new Set())
+    ctx.clearLineSnapshots()
+    ctx.recoverStart?.()
+    ElMessage.warning(ctx.t('save.positionMissing'))
   }
 
   const saveProgress = (silent = false) => {
@@ -164,9 +191,13 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
 
   const applySaveState = async (state: Record<string, any>) => {
     const position = resolvePosition(state)
+    if (position.missing) {
+      recoverStart()
+      return false
+    }
     ctx.setSceneIndex(position.sceneIndex)
     ctx.setDialogueIndex(position.dialogueIndex)
-    ctx.setHistory(state.historyDialogues || [])
+    ctx.setHistory(Array.isArray(state.historyDialogues) ? state.historyDialogues : [])
     ctx.setVariables(state.variables || {})
     ctx.setLastEffectKey(state.lastEffectKey || '')
     ctx.setEndings(new Set(state.triggeredEndings || []))
@@ -225,9 +256,10 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
         sceneIndex: sceneIdx,
         dialogueIndex: dialogueIdx,
       })
+      if (position.missing) return recoverStart()
       ctx.setSceneIndex(position.sceneIndex)
       ctx.setDialogueIndex(position.dialogueIndex)
-      ctx.setHistory(savedHistory || [])
+      ctx.setHistory(Array.isArray(savedHistory) ? savedHistory : [])
       if (savedPlaythrough) ctx.setPlaythrough(Number(savedPlaythrough) || ctx.getPlaythrough())
       if (savedVariables && typeof savedVariables === 'object') {
         ctx.setVariables({ ...savedVariables })

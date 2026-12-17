@@ -106,6 +106,9 @@ def diff_snapshot(project_id, snapshot):
     diff['additional'] = [label for key, label in labels.items()
                           if key in snapshot and snapshot[key] != current[key]]
 
+    if snapshot.get('review_sources') != current.get('review_sources'):
+        diff['additional'].append('配音与译文校对')
+
     old_scenes = {s['scene_id']: s for s in snapshot.get('scenes') or []}
     new_scenes = {s['scene_id']: s for s in current['scenes']}
     for sid, old in old_scenes.items():

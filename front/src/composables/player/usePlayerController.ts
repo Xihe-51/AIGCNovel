@@ -108,8 +108,8 @@ export function usePlayerController(options: PlayerControllerOptions) {
     loadPlayerAchievements: () => loadPlayerAchievements(),
     loadPublicReleases: () => panelPort.loadPublicReleases(),
     onLoaded: () => {
+      // 只使用存档里的真实路径，不能按台词下标推断玩家走过哪些分支。
       startPreview();
-      initHistoryDialogues();
       logStartOnce();
       nextTick(() => logCurrentScene());
       scheduleAchievementCheck();
@@ -231,6 +231,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
     clearVariableNotices,
     pushVariableNotices,
     markHesitationStart,
+    pendingHesitation,
     commitHesitation,
     bumpBehaviorReview,
   } = variablesApi;
@@ -312,7 +313,6 @@ export function usePlayerController(options: PlayerControllerOptions) {
     currentScene,
     currentSceneDialogues,
     currentDialogue,
-    initHistoryDialogues,
   } = narrativeApi;
 
   // ==================== 上一句回退 ====================
@@ -353,7 +353,9 @@ export function usePlayerController(options: PlayerControllerOptions) {
     getBranches: () => branches.value,
     avatarLayersOf: (avatarId) => avatarLayersOf(avatarId),
     defaultAvatarLayersOf: (characterId) => defaultAvatarLayersOf(characterId),
-    evalCondition: (conditions) => evalCondition(conditions),
+    evalCondition: (conditions) => evalCondition(conditions, 'pending'),
+    getAllDialogues: () => allDialogues.value,
+    getSceneLock: (sceneId) => sceneLocks.value[sceneId],
   });
   const { currentChoices } = previewApi;
 
@@ -504,6 +506,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // usePlayerLineLifecycle 编排；这里只提供各步骤的实现。
   const lineLifecycleApi = usePlayerLineLifecycle({
     currentDialogue,
+    isLoading: () => loading.value || !!error.value,
     sceneIndex: currentSceneIndex,
     dialogueIndex: currentDialogueIndex,
     settings: playerSettings,
@@ -532,6 +535,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // 玩家主动重开四个入口由 usePlayerPlaySession 编排；这里只提供状态引用与各步骤实现。
   const playSessionApi = usePlayerPlaySession({
     scenes,
+    onNoPlayableStart: () => { error.value = t('toast.noPlayableStart') },
     allDialogues,
     sceneIndex: currentSceneIndex,
     dialogueIndex: currentDialogueIndex,
@@ -645,11 +649,11 @@ export function usePlayerController(options: PlayerControllerOptions) {
     getDialogueIndex: () => currentDialogueIndex.value,
     setDialogueIndex: (value) => { currentDialogueIndex.value = value },
     setShowDialogueBox: (value) => { showDialogueBox.value = value },
-    scenePlayable: (sceneId) => scenePlayable(sceneId),
-    nodePlayable: (node) => nodePlayable(node),
+    scenePlayable,
+    nodePlayable,
     sceneHasPlayableDialogues: (sceneId) => sceneHasPlayableDialogues(sceneId),
     firstPlayableNodeIndex: (sceneId) => firstPlayableNodeIndex(sceneId),
-    evalCondition: (conditions) => evalCondition(conditions),
+    evalCondition,
     conditionText: (conditions) => conditionText(conditions),
     isDebugMode: () => debugMode.value,
     isPlaying: () => isPlaying.value,
@@ -664,7 +668,8 @@ export function usePlayerController(options: PlayerControllerOptions) {
     scheduleAutoAdvanceAfter: (ms) => scheduleAutoAdvanceAfter(ms),
     clearAutoTimer: () => clearAutoTimer(),
     clearWait: () => clearWait(),
-    commitHesitation: () => commitHesitation(),
+    pendingHesitation,
+    commitHesitation,
     pushLineSnapshot: (snapshot) => pushLineSnapshot(snapshot),
     captureLineSnapshot: () => captureLineSnapshot(),
     markVisitedEdge: (sourceId, targetId) => markVisitedEdge(sourceId, targetId),

@@ -7,6 +7,7 @@ from ..models import Ending, Project, Scene, ScriptContent
 from . import project
 from .asset_views import _collect_items, _status_of
 from .branch_service import validate_project_story
+from .line_review import review_status
 from .permissions import ROLE_OWNER
 from .release_service import stage_release
 from .save_views import _owned_project
@@ -27,14 +28,42 @@ def _asset_issues(project_row):
     return missing
 
 
+def _review_issues(scenes, contents):
+    titles = {s.scene_id: s.title or f'场景 #{s.scene_id}' for s in scenes}
+    order = {s.scene_id: i for i, s in enumerate(scenes)}
+    voice, translations = [], []
+    for row in contents:
+        if not row.review_sources:
+            continue
+        status = review_status(row.review_sources)
+        item = dict(scene_id=row.scene_id, scene_title=titles[row.scene_id],
+                    content_id=row.content_id, order_num=row.order_num)
+        if status['voice']:
+            voice.append(item)
+        if status['languages']:
+            translations.append(dict(item, languages=status['languages']))
+    for items, code, label in ((voice, 'STALE_VOICE', '配音'), (translations, 'STALE_TRANSLATION', '译文')):
+        if not items:
+            continue
+        items.sort(key=lambda i: (order[i['scene_id']], i['order_num'], i['content_id']))
+        first = items[0]
+        location = f"「{first['scene_title']}」第 {first['order_num']} 条"
+        yield {
+            'level': 'warning', 'code': code,
+            'message': f'{len(items)} 条台词改稿后仍沿用原{label}，请从{location}开始校对',
+            'detail': dict(first, count=len(items), items=items[:20]),
+        }
+
+
 def build_publish_check(project_id, project_row):
     scenes = (Scene.query.filter_by(project_id=project_id)
               .order_by(Scene.order_num.asc(), Scene.scene_id.asc()).all())
     contents = (ScriptContent.query.filter_by(project_id=project_id)
-                .with_entities(ScriptContent.scene_id).all())
+                .with_entities(ScriptContent.scene_id, ScriptContent.content_id,
+                               ScriptContent.order_num, ScriptContent.review_sources).all())
     node_by_scene = {}
-    for (sid,) in contents:
-        node_by_scene[int(sid)] = node_by_scene.get(int(sid), 0) + 1
+    for row in contents:
+        node_by_scene[row.scene_id] = node_by_scene.get(row.scene_id, 0) + 1
 
     ending_count = Ending.query.filter_by(project_id=project_id).count()
 
@@ -92,6 +121,7 @@ def build_publish_check(project_id, project_row):
             'detail': warn.get('detail') or {},
         })
 
+    issues.extend(_review_issues(scenes, contents))
     missing_assets = _asset_issues(project_row)
     for m in missing_assets[:20]:
         issues.append({

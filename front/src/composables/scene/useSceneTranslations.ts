@@ -1,11 +1,12 @@
 /**
- * 场景编辑器的三处译文入口：逐句台词、场景标题/描述、选项文案。
+ * 场景编辑器的译文入口，以及改稿后逐句译文和配音的校对。
  *
  * 只负责弹窗状态与保存调用；译文内容仍写回页面对应的 dialogue / scene / option 对象。
  */
 import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { confirmDialogueVoice } from '@/api/dialogue'
 import {
   saveContentTranslation,
   saveSceneTranslation,
@@ -17,6 +18,10 @@ import { formatErrorMessage } from '@/utils/errorMessage'
 
 export interface SceneTranslationsContext {
   scene: Ref<any>
+  dialogues: Ref<any[]>
+  loading: Ref<boolean>
+  voiceBatchRunning: Ref<boolean>
+  getSavedLine: (id: number) => { content_text?: string; voice_url?: string } | undefined
 }
 
 export function useSceneTranslations(ctx: SceneTranslationsContext) {
@@ -24,40 +29,97 @@ export function useSceneTranslations(ctx: SceneTranslationsContext) {
   const translationDialogVisible = ref(false)
   const translationSaving = ref(false)
   const translationTarget = ref<any>(null)
+  let opened: { sourceText: string; translations: Record<string, string> } | null = null
 
   const translationCount = (dialogue: any) => countTranslations(dialogue)
 
   const translatedLanguages = (dialogue: any) => languagesOfTranslations(dialogue, TRANSLATION_LANGUAGES)
 
-  const openTranslationDialog = (dialogue: any) => {
-    if (!dialogue || !dialogue.content_id) {
-      ElMessage.warning('请先保存这条台词，再添加译文')
+  // 场景可能因其他行而处于未保存状态。只检查本行已落库的原文，配音还要核对文件。
+  const reviewSource = (target: any, voice = false) => {
+    if (ctx.loading.value || ctx.voiceBatchRunning.value) {
+      ElMessage.warning('请等当前保存或配音完成后再校对')
       return
     }
+    const id = Number(target?.content_id)
+    const text = target?.content_text ?? ''
+    const url = target?.voice_url
+    const isCurrent = () => {
+      const base = ctx.getSavedLine(id)
+      return id && base && ctx.dialogues.value.includes(target) &&
+        Number(target.content_id) === id && (target.content_text ?? '') === text &&
+        (base.content_text ?? '') === text &&
+        (!voice || (url && target.voice_url === url && base.voice_url === url))
+    }
+    if (!isCurrent()) {
+      ElMessage.warning(voice ? '请先保存本行的台词和配音，再确认保留' : '请先保存这条台词，再校对译文')
+      return
+    }
+    return { id, text, url, isCurrent }
+  }
+
+  const confirmVoice = async (target: any) => {
+    if (!target?.review?.voice) return
+    const source = reviewSource(target, true)
+    if (!source) return
+    ctx.loading.value = true
+    try {
+      const saved = await confirmDialogueVoice(source.id, source.text, source.url)
+      if (!source.isCurrent()) {
+        ElMessage.warning('台词或配音已变化，请保存后重新核对')
+        return
+      }
+      if (!saved?.review || saved.review.voice) throw new Error('配音仍待校对，请重新加载台词')
+      target.review = saved.review
+      ElMessage.success('已确认保留原配音')
+    } catch (error) {
+      ElMessage.error(formatErrorMessage('确认配音失败', error))
+    } finally {
+      ctx.loading.value = false
+    }
+  }
+
+  const openTranslationDialog = (dialogue: any) => {
+    const source = reviewSource(dialogue)
+    if (!source) return
+    opened = { sourceText: source.text, translations: { ...dialogue.translations } }
     translationTarget.value = dialogue
     translationDialogVisible.value = true
   }
 
   const saveTranslation = async ({ lang, text }: { lang: string; text: string }) => {
-    if (!translationTarget.value?.content_id) return
+    const target = translationTarget.value
+    const source = reviewSource(target)
+    if (!source || !opened) return
+    const previousText = opened.translations[lang] ?? ''
+    if (opened.sourceText !== source.text || (target.translations?.[lang] ?? '') !== previousText) {
+      ElMessage.warning('原文或译文已变化，请重新打开译文窗口')
+      return
+    }
+    ctx.loading.value = true
     translationSaving.value = true
     try {
-      const saved: any = await saveContentTranslation(
-        Number(translationTarget.value.content_id),
-        lang,
-        text
-      )
-      const next = { ...(translationTarget.value.translations || {}) }
-      if (saved?.text) next[saved.language] = saved.text
+      const saved = await saveContentTranslation(source.id, lang, text, source.text, previousText)
+      if (!source.isCurrent() || (target.translations?.[lang] ?? '') !== previousText) {
+        ElMessage.warning('台词已变化，请保存后重新核对译文')
+        return
+      }
+      if (saved?.content_id !== source.id || saved.language !== lang || typeof saved.text !== 'string') {
+        throw new Error('译文响应不完整，请重新加载台词')
+      }
+      const next = { ...(target.translations || {}) }
+      if (saved.text) next[lang] = saved.text
       else delete next[lang]
-      translationTarget.value.translations = next
-      translationDialogVisible.value = false
-      ElMessage.success(saved?.text ? '译文已保存' : '译文已清除')
+      target.translations = next
+      if (saved.review) target.review = saved.review
+      if (translationTarget.value === target) translationDialogVisible.value = false
+      ElMessage.success(saved.text ? '译文已保存' : '译文已清除')
     } catch (error) {
       console.error('保存译文失败:', error)
       ElMessage.error(formatErrorMessage('保存译文失败', error))
     } finally {
       translationSaving.value = false
+      ctx.loading.value = false
     }
   }
 
@@ -156,6 +218,7 @@ export function useSceneTranslations(ctx: SceneTranslationsContext) {
     translationTarget,
     translationCount,
     translatedLanguages,
+    confirmVoice,
     openTranslationDialog,
     saveTranslation,
     sceneTransVisible,

@@ -1,5 +1,5 @@
-import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { h, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import * as projectApi from '@/api/project'
 import type { Project } from '@/api/project'
 import { listEndings } from '@/api/ending'
@@ -55,7 +55,18 @@ export function useProjectExport() {
       }
       ElMessage.success('导出成功')
     } catch (error: any) {
-      ElMessage.error('导出失败：' + (error?.message || '请稍后重试'))
+      if (format === 'static' && error instanceof projectApi.StaticExportError && error.missingAssets.length) {
+        const items = error.missingAssets.map(asset => h('li', { style: { marginBottom: '8px' } }, [
+          h('strong', asset.where + ' · ' + asset.reason),
+          h('div', asset.url),
+        ]))
+        await ElMessageBox.alert(h('div', [
+          h('p', error.message),
+          h('ul', { style: { maxHeight: '45vh', overflow: 'auto', overflowWrap: 'anywhere', paddingLeft: '20px' } }, items),
+        ]), '静态网页包未导出', { type: 'warning', confirmButtonText: '知道了' }).catch(() => {})
+        return
+      }
+      ElMessage.error(formatErrorMessage('导出失败', error, '请稍后重试'))
     }
   }
 

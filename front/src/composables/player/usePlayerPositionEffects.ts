@@ -41,11 +41,14 @@ export function usePlayerPositionEffects(ctx: PlayerPositionEffectsContext) {
   }
 
   // 每次推进对话后延迟写入 slot 0（不打扰玩家），同时刷新本地进度供刷新后续读
-  watch([() => ctx.getSceneIndex(), () => ctx.getDialogueIndex()], () => {
-    if (ctx.isRestoring() || ctx.isLoading() || ctx.getError()) return
+  // 开始读档即取消上一句的待写定时器，恢复到同一位置也不覆盖原有自动存档。
+  const suspended = () => ctx.isLoading() || ctx.isRestoring()
+  watch([ctx.getSceneIndex, ctx.getDialogueIndex, suspended], ([, , paused], [, , wasPaused]) => {
     clearAutoSave()
+    if (paused || wasPaused || ctx.getError()) return
     autoSaveTimer = setTimeout(() => {
       autoSaveTimer = null
+      if (suspended() || ctx.getError()) return
       ctx.saveProgress(true)
       ctx.saveToSlot(AUTO_SAVE_SLOT, true)
     }, AUTO_SAVE_DELAY)

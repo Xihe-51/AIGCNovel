@@ -171,6 +171,27 @@ describe('usePlayerPositionEffects', () => {
     expect(spies.playBackgroundMusic).toHaveBeenCalledTimes(1)
   })
 
+  it('读档取消原位置待写计时，恢复起点不覆盖自动存档，玩家再次推进才保存', async () => {
+    vi.useFakeTimers()
+    const { ctx, spies, state } = createEffects()
+    withSetup(() => usePlayerPositionEffects(ctx))
+    state.dialogueIndex.value = 2
+    await nextTick()
+    state.restoring.value = true
+    await nextTick()
+    state.dialogueIndex.value = 0
+    await nextTick()
+    state.restoring.value = false
+    await nextTick()
+    vi.advanceTimersByTime(2000)
+    expect(spies.saveToSlot).not.toHaveBeenCalled()
+    expect(spies.saveProgress).not.toHaveBeenCalled()
+    state.dialogueIndex.value = 1
+    await nextTick()
+    vi.advanceTimersByTime(1500)
+    expect(spies.saveToSlot).toHaveBeenCalledTimes(1)
+  })
+
   it('卸载时清掉尚未触发的自动存档定时器', async () => {
     vi.useFakeTimers()
     const { ctx, spies, state } = createEffects()

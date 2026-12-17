@@ -77,6 +77,7 @@ export function useSceneSelection(ctx: SceneSelectionContext) {
       const d = ctx.dialogues.value[i]
       const copy = JSON.parse(JSON.stringify(d))
       delete copy.content_id
+      delete copy.review
       delete copy._replaceIds
       // 复制配图和译文，但不能与原节点共用分支主键。
       for (const choice of copy._choices || []) delete choice.path_id

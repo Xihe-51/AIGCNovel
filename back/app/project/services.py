@@ -15,6 +15,7 @@ from ..models import Project, Character, CharacterAvatar, CharacterAvatarLayer, 
     CharacterNameTranslation, ProjectMember
 from .permissions import resolve_project_role
 from .asset_files import release_files
+from .line_review import imported_sources, update_line_text
 
 # 配音导演：台词情绪标签（批量配音按情绪微调 TTS 语速/音调）
 EMOTION_OPTIONS = ('平静', '犹豫', '生气', '哭腔', '低声')
@@ -1506,7 +1507,7 @@ def get_dialogue_by_sceneId(scene_id):
     return ScriptContent.query.filter_by(scene_id=scene_id).order_by(ScriptContent.order_num).all()
 
 
-def save_dialogue(data, content_id=None, *, commit=True):
+def save_dialogue(data, content_id=None, *, commit=True, translations=None):
     """
     保存对话（新增或更新）
     :param data: 对话数据
@@ -1517,6 +1518,9 @@ def save_dialogue(data, content_id=None, *, commit=True):
     for field in required_fields:
         if field not in data:
             return None, f'缺少必要字段: {field}'
+
+    if not isinstance(data['content_text'], str):
+        return None, '台词文本必须是字符串'
 
     # 台词级显示条件：条件不满足时顺序播放会跳过该条
     has_condition = 'branch_condition' in data
@@ -1569,10 +1573,14 @@ def save_dialogue(data, content_id=None, *, commit=True):
     dialogue.character_id = character_id
     dialogue.avatar_id = avatar_id
     dialogue.content_type = data['content_type']
-    dialogue.content_text = data['content_text']
-    dialogue.voice_url = data.get('voice_url')
-    emotion = str(data.get('emotion') or '').strip() or None
-    dialogue.emotion = emotion if emotion in EMOTION_OPTIONS else None
+    if content_id and translations is None and data['content_text'] != dialogue.content_text:
+        from .translation_views import _translations_of
+        translations = _translations_of([content_id], for_update=True).get(content_id)
+    update_line_text(dialogue, data['content_text'], data.get('voice_url', dialogue.voice_url),
+                     translations or {})
+    if 'emotion' in data:
+        emotion = str(data['emotion'] or '').strip()
+        dialogue.emotion = emotion if emotion in EMOTION_OPTIONS else None
     dialogue.order_num = data['order_num']
     if has_condition:
         dialogue.branch_condition = normalized_condition
@@ -1640,9 +1648,9 @@ def duplicate_scene(scene_id):
 
         contents = (ScriptContent.query
                     .filter_by(scene_id=scene_id)
-                    .order_by(ScriptContent.order_num)
+                    .order_by(ScriptContent.order_num, ScriptContent.content_id)
                     .all())
-        id_map = {}
+        copied_lines = {}
         for c in contents:
             nc = ScriptContent(
                 project_id=c.project_id,
@@ -1652,36 +1660,46 @@ def duplicate_scene(scene_id):
                 content_type=c.content_type,
                 content_text=c.content_text,
                 voice_url=c.voice_url,
+                emotion=c.emotion,
+                review_sources=c.review_sources,
                 branch_condition=c.branch_condition,
                 order_num=c.order_num,
             )
             db.session.add(nc)
-            db.session.flush()
-            id_map[c.content_id] = nc.content_id
+            copied_lines[c.content_id] = nc
 
-        old_ids = list(id_map.keys())
+        db.session.flush()
+        id_map = {old: line.content_id for old, line in copied_lines.items()}
+        old_ids = list(id_map)
         if old_ids:
-            for b in BranchPath.query.filter(BranchPath.source_content_id.in_(old_ids)).all():
+            # 选项按 path_id 展示，先按原顺序建立新路径，再批量映射选项译文。
+            paths = (BranchPath.query.filter(BranchPath.source_content_id.in_(old_ids))
+                     .order_by(BranchPath.path_id).all())
+            path_map = {}
+            for b in paths:
                 nb = BranchPath(
                     project_id=b.project_id,
                     source_content_id=id_map[b.source_content_id],
                     target_content_id=id_map.get(b.target_content_id, b.target_content_id),
                     choice_text=b.choice_text,
+                    image_url=b.image_url,
                     conditions=b.conditions,
                 )
                 db.session.add(nb)
+                path_map[b.path_id] = nb
+            if path_map:
                 db.session.flush()
-                # 选项译文跟随分支复制
-                for bt in BranchPathTranslation.query.filter_by(path_id=b.path_id).all():
+                for bt in BranchPathTranslation.query.filter(BranchPathTranslation.path_id.in_(path_map)):
                     db.session.add(BranchPathTranslation(
-                        path_id=nb.path_id, language=bt.language, text=bt.text))
+                        path_id=path_map[bt.path_id].path_id, language=bt.language, text=bt.text))
             for e in ContentEffect.query.filter(ContentEffect.content_id.in_(old_ids)).all():
                 db.session.add(ContentEffect(
                     content_id=id_map[e.content_id],
                     variable_id=e.variable_id,
                     delta=e.delta,
                 ))
-            for d in ContentDirective.query.filter(ContentDirective.content_id.in_(old_ids)).all():
+            for d in (ContentDirective.query.filter(ContentDirective.content_id.in_(old_ids))
+                      .order_by(ContentDirective.order_num, ContentDirective.directive_id)):
                 db.session.add(ContentDirective(
                     project_id=d.project_id,
                     content_id=id_map[d.content_id],
@@ -1867,6 +1885,8 @@ def build_project_bundle(project_id, user_id):
             'content_type': c.content_type,
             'content_text': c.content_text,
             'voice_url': c.voice_url,
+            'emotion': c.emotion,
+            'review_sources': c.review_sources,
             'branch_condition': c.branch_condition,
             'order_num': c.order_num,
         } for c in contents],
@@ -1905,6 +1925,7 @@ def build_project_bundle(project_id, user_id):
             'source_content_id': b.source_content_id,
             'target_content_id': b.target_content_id,
             'choice_text': b.choice_text,
+            'image_url': b.image_url,
             'conditions': b.conditions,
         } for b in branches],
         'endings': [{
@@ -2104,6 +2125,10 @@ def import_project_bundle(user_id, bundle):
 
         # 对话 / 描述 / 选择（scene_id、character_id、avatar_id 都要重映射）
         content_map = {}
+        translated = {}
+        for t in bundle.get('translations') or []:
+            if (t.get('text') or '').strip():
+                translated.setdefault(t.get('content_id'), set()).add((t.get('language') or '').strip())
         for c in bundle.get('script_contents') or []:
             new_sid = scene_map.get(c.get('scene_id'))
             if not new_sid:
@@ -2117,6 +2142,9 @@ def import_project_bundle(user_id, bundle):
                 content_type=content_type,
                 content_text=c.get('content_text') or '',
                 voice_url=c.get('voice_url'),
+                emotion=c.get('emotion') if c.get('emotion') in EMOTION_OPTIONS else None,
+                review_sources=imported_sources(c.get('review_sources'), c.get('voice_url'),
+                                                translated.get(c.get('content_id'), ())),
                 branch_condition=c.get('branch_condition'),
                 order_num=c.get('order_num') or 1,
             )
@@ -2151,6 +2179,7 @@ def import_project_bundle(user_id, bundle):
                     source_content_id=src,
                     target_content_id=tgt,
                     choice_text=b.get('choice_text'),
+                    image_url=b.get('image_url'),
                     conditions=b.get('conditions'),
                 )
                 db.session.add(nb)

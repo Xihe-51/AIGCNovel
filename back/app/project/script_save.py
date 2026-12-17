@@ -9,6 +9,7 @@ from .branch_service import (_branch_to_dict, _content_ids_of_project,
                              _normalize_conditions, _validate_edge)
 from .edit_conflict import EditConflict, check_choices, check_effects, use_remote_line
 from .permissions import ROLE_EDITOR, _owned_project
+from .line_review import review_status
 from .services import delete_script_rows, save_dialogue
 from .translation_views import _branch_translations_of, _translations_of, TRANSLATION_LANGUAGES
 from .variable_views import MAX_DELTA
@@ -138,7 +139,7 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
     avatars = {a.avatar_id: a.character_id for a in CharacterAvatar.query.filter(
         CharacterAvatar.character_id.in_(chars))}
     variables = {v.variable_id: v.label for v in ProjectVariable.query.filter_by(project_id=pid)}
-    translations = _translations_of(posted)
+    translations = _translations_of(posted, for_update=True)
     result = []
     valid_ids = _content_ids_of_project(pid) - set(replace_ids)
     for order, row in enumerate(rows, 1):
@@ -162,7 +163,8 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
                 raise EditConflict('台词顺序或类型已改变，请重新载入场景后核对。')
             obj = previous
         else:
-            obj, error = save_dialogue(data, row.get('content_id'), commit=False)
+            obj, error = save_dialogue(data, row.get('content_id'), commit=False,
+                                       translations=translations.get(row.get('content_id'), {}))
             if error:
                 raise ValueError(f'第 {order} 条台词：{error}')
         valid_ids.add(obj.content_id)
@@ -172,6 +174,7 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
         if merged:
             saved['_merged'] = True
         saved['translations'] = translations.get(obj.content_id, {})
+        saved['review'] = review_status(obj.review_sources)
         if obj.content_type == '选择' and 'choices' in row:
             saved['choices'] = replace_choices(pid, obj.content_id, row['choices'], valid_ids, origin.get('choices'))
         elif was_choice and obj.content_type != '选择':

@@ -13,8 +13,8 @@ export interface SaveSlotsContext {
   projectId: () => number
   /** 采集当前播放状态与存档摘要 */
   capture: () => { state: Record<string, any>; summary: string }
-  /** 把存档状态写回播放器（含逐字恢复、音量应用） */
-  apply: (state: Record<string, any>) => Promise<void> | void
+  /** 恢复播放状态。返回 false 表示原位置失效，播放器已单独提示恢复方式。 */
+  apply: (state: Record<string, any>) => Promise<void | boolean> | void | boolean
   /** 云端保存失败时回退本地 */
   onCloudSaveFailed: () => void
   /** 云端读取失败时回退本地 */
@@ -84,9 +84,9 @@ export function useSaveSlots(ctx: SaveSlotsContext) {
     try {
       isRestoring.value = true
       const detail = await getSave(ctx.projectId(), slot)
-      await ctx.apply(detail.state || {})
+      const restored = await ctx.apply(detail.state || {})
       saveDialogVisible.value = false
-      ElMessage.success(ctx.t('save.loaded'))
+      if (restored !== false) ElMessage.success(ctx.t('save.loaded'))
     } catch (e) {
       console.warn('读取云端存档失败，尝试本地:', e)
       ctx.onCloudLoadFailed()

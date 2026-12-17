@@ -30,6 +30,9 @@
 
 			<!-- 分支选项：选择后跳到目标节点，而不是线性继续 -->
 			<div v-if="choices.length" class="choice-panel" @click.stop>
+				<p v-if="allChoicesLocked" class="choice-unavailable" role="status">
+					{{ t('choice.noneAvailable') }}
+				</p>
 				<button
 					v-for="choice in choices"
 					:key="choice.id"
@@ -155,6 +158,7 @@ const emit = defineEmits<{
 }>()
 
 const t = (key: string) => playerText(props.language, key)
+const allChoicesLocked = computed(() => props.choices.every(choice => choice.locked))
 
 const bubbleAvatarSrc = computed(() => (
 	props.boxStyle === 'bubble' && props.contentType === '对话' && props.avatarSrc ? props.avatarSrc : ''
@@ -305,6 +309,13 @@ const bubbleAvatarSrc = computed(() => (
   flex-direction: column;
   gap: 10px;
   margin: 8px 0 16px;
+}
+
+.choice-unavailable {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
 }
 
 .choice-option {

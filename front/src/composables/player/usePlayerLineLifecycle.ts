@@ -16,6 +16,7 @@ export interface PlayerLineLifecycleContext {
   dialogueIndex: Ref<number>
   settings: Ref<any>
   isPlaying: Ref<boolean>
+  isLoading?: () => boolean
 
   /** 变量效果结算 */
   applyEffectsForCurrent: () => void
@@ -42,7 +43,8 @@ export interface PlayerLineLifecycleContext {
 
 export function usePlayerLineLifecycle(ctx: PlayerLineLifecycleContext) {
   const startTyping = () => {
-    if (!ctx.currentDialogue.value) return
+    // 本地进度先于分支和效果表恢复，此时不能将尚未结算的台词标为已结算。
+    if (ctx.isLoading?.() || !ctx.currentDialogue.value) return
 
     ctx.applyEffectsForCurrent()
 

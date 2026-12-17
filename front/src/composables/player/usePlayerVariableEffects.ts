@@ -109,8 +109,12 @@ export function usePlayerVariableEffects(ctx: PlayerVariableEffectsContext) {
     if (!dialogue?.content_id) return
 
     const key = `${ctx.getSceneIndex()}:${ctx.getDialogueIndex()}:${dialogue.content_id}`
-    if (key === ctx.getLastEffectKey()) return
+    const last = ctx.getLastEffectKey()
+    if (key === last) return
     ctx.setLastEffectKey(key)
+    // 旧存档的前两个下标会随插入、排序改变。只比较上一次结算的稳定台词 ID，
+    // 保持存档格式兼容。经过其他节点后再回到此处仍应正常结算。
+    if (/^\d+:\d+:(\d+)$/.exec(last)?.[1] === String(dialogue.content_id)) return
 
     const effects = (ctx.getVariableEffects() || []).filter((e) => e.content_id === dialogue.content_id)
     if (!effects.length) return

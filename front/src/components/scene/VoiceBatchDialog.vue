@@ -2,14 +2,15 @@
 	<el-dialog
 		v-model="visibleModel"
 		title="批量配音"
-		width="460px"
+		width="min(460px, 94vw)"
 		append-to-body
 		:close-on-click-modal="!running"
 		:close-on-press-escape="!running"
 		:show-close="!running"
 	>
-		<div class="voice-batch-hint">
-			将按当前筛选处理 <b>{{ queue.length }}</b> 条台词（已选 {{ selectedCount }} 条），生成后写入对应台词的配音。
+		<div class="voice-batch-hint" aria-live="polite">
+			已选 {{ selectedCount }} 条，按当前筛选将处理 <b>{{ preview.queue.length }} 条</b>。
+			选择节点和空白台词会自动跳过。
 		</div>
 		<div class="voice-batch-row">
 			<span class="voice-batch-label">音色</span>
@@ -30,11 +31,25 @@
 				<el-option v-for="e in emotionOptions" :key="e" :label="`仅 ${e}`" :value="e" />
 			</el-select>
 		</div>
-		<div class="voice-batch-checks">
+		<fieldset class="batch-scope" :disabled="running">
+			<legend>配音范围</legend>
 			<label class="voice-batch-check">
-				<input v-model="overwrite" type="checkbox" :disabled="running" />
-				<span>覆盖已有配音</span>
+				<input v-model="scope" type="radio" value="missing" name="batch-scope" />
+				仅补未配音 <b>{{ preview.missing }} 条</b>
 			</label>
+			<label class="voice-batch-check">
+				<input v-model="scope" type="radio" value="review" name="batch-scope" />
+				补未配音，并重配待校对的 {{ preview.review }} 条
+				<b>{{ preview.missing + preview.review }} 条</b>
+			</label>
+			<label class="voice-batch-check">
+				<input v-model="scope" type="radio" value="all" name="batch-scope" />
+				全部生成，覆盖已有配音 <b>{{ preview.missing + preview.review + preview.voiced }} 条</b>
+			</label>
+			<div v-if="scope === 'review'" class="batch-note">保留其余 {{ preview.voiced }} 条已有配音。</div>
+			<div v-if="scope === 'all'" class="batch-note">将替换 {{ preview.voiced + preview.review }} 条已有配音。</div>
+		</fieldset>
+		<div class="voice-batch-checks">
 			<label class="voice-batch-check">
 				<input v-model="useCharacter" type="checkbox" :disabled="running" />
 				<span>优先使用角色默认音色（角色未设置时用上面的音色）</span>
@@ -55,12 +70,13 @@
 			</div>
 			<div class="voice-batch-current">{{ current }}</div>
 		</div>
-		<div v-if="errors.length" class="voice-batch-errors">
-			失败 {{ errors.length }} 条：{{ errors.join('；') }}
+		<div v-if="errors.length" class="voice-batch-errors" role="alert">
+			请核对以下 {{ errors.length }} 条台词
+			<div v-for="(error, i) in errors" :key="i">{{ error }}</div>
 		</div>
 		<template #footer>
 			<el-button :disabled="running" @click="visibleModel = false">关闭</el-button>
-			<el-button type="primary" :loading="running" @click="startRun">
+			<el-button type="primary" :loading="running" :disabled="running || !preview.queue.length" @click="startRun">
 				{{ running ? '生成中…' : '开始生成' }}
 			</el-button>
 		</template>
@@ -68,7 +84,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { planVoiceBatch, type VoiceBatchRequest } from '@/composables/scene/useSceneVoiceBatch'
 
 interface BatchItem {
 	index: number
@@ -89,15 +106,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(e: 'update:visible', value: boolean): void
-	(e: 'run', payload: {
-		voice: string
-		emotionFilter: string
-		overwrite: boolean
-		useCharacter: boolean
-		useEmotion: boolean
-		autoTag: boolean
-		queue: number[]
-	}): void
+	(e: 'run', payload: VoiceBatchRequest): void
 }>()
 
 const visibleModel = computed({
@@ -114,46 +123,66 @@ const voiceOptions = [
 ]
 
 const voice = ref('BV001_streaming')
-const overwrite = ref(false)
+const scope = ref<'missing' | 'review' | 'all'>('missing')
+watch(() => props.visible, visible => {
+	if (visible) scope.value = 'missing'
+})
 const useCharacter = ref(true)
 const useEmotion = ref(true)
 const autoTag = ref(true)
 const emotionFilter = ref('all')
 
-const emotionFilterMatches = (dialogue: any) => {
-	const filter = emotionFilter.value
-	if (filter === 'all') return true
-	// 非标准值一律视为未标注，避免历史脏数据绕过筛选
-	const labeled = props.emotionOptions.includes(dialogue.emotion)
-	if (filter === 'none') return !labeled
-	return dialogue.emotion === filter
-}
-
-// 队列预览：与父级实际执行的筛选条件保持一致
-const queue = computed(() => props.items.filter(({ dialogue }) => {
-	const d = dialogue
-	return d &&
-		d.content_type !== '选择' &&
-		String(d.content_text || '').trim() &&
-		(overwrite.value || !d.voice_url) &&
-		emotionFilterMatches(d)
+const filter = computed(() => ({
+	emotionFilter: emotionFilter.value,
+	overwrite: scope.value === 'all',
+	includeReview: scope.value === 'review',
 }))
+const plan = computed(() => planVoiceBatch(props.items, filter.value, props.emotionOptions))
+// 逐条回填会改变可配音数量，执行期间固定显示提交时的范围。
+const submitted = shallowRef<ReturnType<typeof planVoiceBatch>>()
+const preview = computed(() => props.running && submitted.value ? submitted.value : plan.value)
 
 const percent = computed(() =>
 	props.total ? Math.round(props.done * 100 / props.total) : 0
 )
 
 const startRun = () => {
+	if (props.running || !plan.value.queue.length) return
+	submitted.value = plan.value
 	emit('run', {
+		...filter.value,
 		voice: voice.value,
-		emotionFilter: emotionFilter.value,
-		overwrite: overwrite.value,
 		useCharacter: useCharacter.value,
 		useEmotion: useEmotion.value,
 		autoTag: autoTag.value,
-		queue: queue.value.map(item => item.index),
+		queue: plan.value.queue,
 	})
 }
 </script>
 
 <style src="./voiceDialog.css"></style>
+
+<style scoped>
+.batch-scope, .voice-batch-checks {
+	display: grid;
+	gap: 8px;
+}
+.batch-scope {
+	border: 1px solid var(--mk-border, #d8d2c4);
+	border-radius: 8px;
+	margin: 12px 0;
+	padding: 8px 12px 12px;
+}
+.batch-scope legend {
+	font-size: 12px;
+	padding: 0 5px;
+}
+.batch-scope b {
+	margin-left: auto;
+	white-space: nowrap;
+}
+.batch-note, .voice-batch-hint b {
+	color: var(--mk-accent-2, #b3462f);
+	font-size: 12px;
+}
+</style>

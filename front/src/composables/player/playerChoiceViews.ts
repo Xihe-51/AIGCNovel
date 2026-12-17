@@ -30,7 +30,7 @@ export function buildChoiceViews(
 ): PlayerChoiceView[] {
   return (choices || []).map((choice) => {
     const locked = !!choice?.locked
-    const condition = locked ? deps.conditionText(choice?.conditions) : ''
+    const condition = locked ? deps.conditionText(choice?.lockConditions ?? choice?.conditions) : ''
     return {
       id: choice?.path_id,
       label: deps.localizedChoice(choice) || deps.t('choice.continue'),

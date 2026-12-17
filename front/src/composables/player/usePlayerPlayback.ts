@@ -36,6 +36,8 @@ export function usePlayerPlayback(ctx: PlayerPlaybackContext) {
 
   // 快进至下一场景：先留快照再推进，避免绕过回退
   const skipToNextScene = () => {
+    const choices = ctx.getChoices()
+    if (choices.length && choices.every(choice => choice.locked)) return
     ctx.pushLineSnapshot()
     ctx.nextScene()
   }

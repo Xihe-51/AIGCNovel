@@ -401,7 +401,7 @@ describe('nextDialogue', () => {
   })
 
   it('自动跳转目标被锁时提示并继续按顺序推进', () => {
-    const { api, state } = createFlow({
+    const { api, state, spies } = createFlow({
       scenes: [{ scene_id: 1, title: '第一幕' }, { scene_id: 2, title: '第二幕' }],
       allDialogues: { 1: [{ content_id: 1 }, { content_id: 2 }], 2: [{ content_id: 202 }] },
       branches: [{ source_content_id: 1, choice_text: '', target_content_id: 202 }],
@@ -411,6 +411,8 @@ describe('nextDialogue', () => {
     api.nextDialogue()
 
     expect(ElMessage.warning).toHaveBeenCalledWith('toast.targetSceneLocked')
+    expect(state.history.value).toHaveLength(1)
+    expect(spies.markVisitedEdge).not.toHaveBeenCalled()
     expect(state.sceneIndex.value).toBe(0)
     expect(state.dialogueIndex.value).toBe(1)
   })
@@ -443,10 +445,29 @@ describe('selectBranch', () => {
   })
 
   it('空分支直接返回', () => {
-    const { spies } = createFlow(baseOptions())
+    const { api, spies } = createFlow(baseOptions())
 
-    spies.commitHesitation.mockClear()
+    api.selectBranch(null)
+    expect(spies.commitHesitation).not.toHaveBeenCalled()
     expect(ElMessage.warning).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['目标台词被锁', { lockedNodes: [20] }, { target_content_id: 20 }],
+    ['目标场景被锁', { lockedScenes: [2] }, { target_content_id: 20 }],
+    ['目标已移除', {}, { target_content_id: 999 }],
+    ['分支不满足', {}, { target_content_id: 20, conditions: { ok: false } }],
+    ['点击了上一节点的旧选项', {}, { target_content_id: 20, source_content_id: 999 }],
+  ] as const)('%s 不记录回想、选择、回退点或犹豫时间', (_, options, branch) => {
+    const { api, spies, state } = createFlow({ ...baseOptions(), ...options })
+    api.selectBranch(branch)
+    expect(state.history.value).toEqual([])
+    expect(spies.logPlayEvent).not.toHaveBeenCalled()
+    expect(spies.markVisitedEdge).not.toHaveBeenCalled()
+    expect(spies.commitHesitation).not.toHaveBeenCalled()
+    expect(spies.pushLineSnapshot).not.toHaveBeenCalled()
+    expect(spies.clearWait).not.toHaveBeenCalled()
+    expect(spies.clearAutoTimer).not.toHaveBeenCalled()
   })
 
   it('条件不满足的分支只提示不跳转', () => {

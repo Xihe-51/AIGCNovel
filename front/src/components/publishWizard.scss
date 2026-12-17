@@ -137,6 +137,22 @@
 		line-height: 1.55;
 	}
 
+	.pw-review-items summary,
+	.pw-review-items button {
+		cursor: pointer;
+		color: var(--mk-accent-2, #b3462f);
+	}
+
+	.pw-review-items button {
+		display: block;
+		padding: 3px 0;
+		border: none;
+		background: transparent;
+		font: inherit;
+		text-align: left;
+		text-decoration: underline;
+	}
+
 	.pw-issues-empty {
 		font-size: 12px;
 		color: var(--mk-ink-3, #94a0ae);

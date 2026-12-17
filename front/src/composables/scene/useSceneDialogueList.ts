@@ -55,6 +55,12 @@ export const mergeSavedDialogue = (previous: any, saved: any) => ({
 export const savedDialogueIds = (list: any[]) =>
   list.filter(d => d.content_id).map(d => d.content_id)
 
+// 译文和校对标志单独落库，保存期间继续输入也需要回填这两项。
+function syncReview(row: any, saved: any) {
+  if (saved.review) row.review = saved.review
+  if (saved.translations) row.translations = saved.translations
+}
+
 /** 去掉指定台词的数值变化记录，返回新对象（不修改入参）。纯函数。 */
 export const omitDialogueEffects = (effects: Record<string, any>, contentId: any) => {
   const rest = { ...effects }
@@ -101,22 +107,36 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
   }
 
   const saveDialogue = async (index: number) => {
+    if (loading.value) return
     try {
       loading.value = true
       const dialogue = dialogues.value[index]
       if (!dialogue) return
       dialogue.order_num = index + 1
+      const isNew = !dialogue.content_id
+      const before = JSON.stringify(dialogue)
       const saved = await ctx.saveDialogues(dialogue)
-      dialogues.value[index] = mergeSavedDialogue(dialogue, saved)
-      if (!dialogue.content_id && saved.content_id) {
-        ctx.clearHistory()
+      // 网络请求期间可移动行或继续输入，不能按原下标覆盖其他台词。
+      const currentIndex = dialogues.value.indexOf(dialogue)
+      if (currentIndex < 0) return
+      const pending = before !== JSON.stringify(dialogue)
+      if (pending) {
+        dialogue.content_id = saved.content_id
+        syncReview(dialogue, saved)
         ctx.markDirty()
+      } else {
+        dialogues.value[currentIndex] = mergeSavedDialogue(dialogue, saved)
+      }
+      if (isNew && saved.content_id) {
+        ctx.clearHistory()
+        if (!pending) ctx.markDirty()
       }
       // 新保存的节点要能立刻作为其它节点的跳转目标
       if (saved?.content_id && !projectNodes.value.some(n => n.content_id === saved.content_id)) {
         projectNodes.value.push({ ...saved, scene_title: scene.value?.title })
       }
-      ElMessage.success('对话保存成功')
+      if (pending) ElMessage.info('保存期间有新改动，已保留草稿，请再次保存')
+      else ElMessage.success('对话保存成功')
     } catch (err: any) {
       console.error('保存对话失败:', err)
       ElMessage.error(formatErrorMessage('保存对话失败', err))
@@ -132,7 +152,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
       const original = dialogues.value.slice()
       const before = JSON.stringify(original)
       const replaceIds = original.flatMap(d => d._replaceIds || [])
-      const payload = original.map(({ _choices, _effects, _choicesFailed, _replaceIds, ...line }, i) => {
+      const payload = original.map(({ _choices, _effects, _choicesFailed, _replaceIds, review, ...line }, i) => {
         const item: any = { ...line, order_num: i + 1 }
         if (line.content_type === '选择' && (_choicesFailed || Array.isArray(_choices))) {
           item.choices = encodeChoices(original[i])
@@ -164,6 +184,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         const row = original[i]
         delete row._replaceIds
         row.content_id = line.content_id
+        if (changed) syncReview(row, line)
         if (effects) effectsMap.value[line.content_id] = effects
         if (!changed) {
           Object.assign(row, line)
@@ -266,6 +287,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
   }
 
   const reorderDialogues = async () => {
+    if (loading.value) return
     try {
       loading.value = true
       const orderedContentIds = dialogues.value.map(d => d.content_id)

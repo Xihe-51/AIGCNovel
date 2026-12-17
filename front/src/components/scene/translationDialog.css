@@ -54,3 +54,10 @@
   font-size: 11px;
   color: var(--mk-ink-3, #94a0ae);
 }
+
+.dlg-translation-review {
+  margin: 0;
+  color: var(--mk-accent-2, #b3462f);
+  font-size: 12px;
+  line-height: 1.5;
+}

@@ -7,8 +7,7 @@
 - 每个 (user_id, project_id, slot) 唯一；保存时 upsert
 
 state_json 由播放器决定，当前包含：
-  { sceneIndex, dialogueIndex, historyDialogues, savedAt }
-后续变量系统会在这里追加 variables。
+  { scene_id, content_id, sceneIndex, dialogueIndex, historyDialogues, variables, savedAt }
 """
 import json
 from collections import defaultdict
@@ -150,21 +149,38 @@ def _scene_content_index(project_id):
     by_scene = defaultdict(list)
     for c in contents:
         by_scene[int(c.scene_id)].append(c)
-    return scenes, by_scene
+    scene_positions = {s.scene_id: i for i, s in enumerate(scenes)}
+    nodes_by_id = {c.content_id: c for c in contents}
+    return scenes, by_scene, scene_positions, nodes_by_id
 
 
-def _resolve_save_state(state, scenes, by_scene):
-    """把存档里的 sceneIndex/dialogueIndex 折算成可直接定位的 scene_id/content_id。"""
+def _resolve_save_state(state, index):
+    """与播放器一致，先找台词 ID，再找原场景。只有未记录 ID 的旧档依赖场景序号。"""
+    scenes, by_scene, scene_positions, nodes_by_id = index
     state = state if isinstance(state, dict) else {}
-    try:
-        scene_index = int(state.get('sceneIndex') or 0)
-        dialogue_index = int(state.get('dialogueIndex') or 0)
-    except (TypeError, ValueError):
-        scene_index, dialogue_index = 0, 0
 
+    def number(key):
+        try:
+            return int(state.get(key) or 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0
+
+    cid, sid = number('content_id'), number('scene_id')
+    node = nodes_by_id.get(cid)
+    if node is not None:
+        scene_index = scene_positions.get(node.scene_id, -1)
+    elif sid or cid:
+        scene_index = scene_positions.get(sid, -1)
+    else:
+        scene_index = number('sceneIndex')
     scene = scenes[scene_index] if 0 <= scene_index < len(scenes) else None
-    nodes = by_scene.get(int(scene.scene_id), []) if scene else []
-    node = nodes[dialogue_index] if 0 <= dialogue_index < len(nodes) else None
+    if scene and node is None:
+        nodes = by_scene.get(scene.scene_id, [])
+        position = number('dialogueIndex')
+        if sid and nodes:
+            position = min(max(position, 0), len(nodes) - 1)
+        if 0 <= position < len(nodes):
+            node = nodes[position]
 
     return {
         'scene_id': int(scene.scene_id) if scene else None,
@@ -215,10 +231,10 @@ def list_project_saves(project_id):
             .filter(SaveSlot.project_id == project_id)
             .order_by(SaveSlot.updated_at.desc())
             .all())
-    scenes, by_scene = _scene_content_index(project_id)
+    index = _scene_content_index(project_id)
 
     items = [
-        _inspector_item(row, username, _resolve_save_state(row.state_json, scenes, by_scene))
+        _inspector_item(row, username, _resolve_save_state(row.state_json, index))
         for row, username in rows
     ]
     players = len({item['user_id'] for item in items})
@@ -243,12 +259,12 @@ def load_project_save(project_id, user_id, slot):
     if not row:
         return jsonify({'success': False, 'message': '存档不存在'}), 404
 
-    scenes, by_scene = _scene_content_index(project_id)
+    index = _scene_content_index(project_id)
     username = db.session.get(User, user_id)
     item = _inspector_item(
         row,
         username.username if username else '',
-        _resolve_save_state(row.state_json, scenes, by_scene),
+        _resolve_save_state(row.state_json, index),
     )
     return jsonify({
         'success': True,

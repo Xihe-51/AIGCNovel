@@ -14,6 +14,11 @@ export interface Scene {
   translations?: Record<string, { title?: string; description?: string }>;
 }
 
+export interface DialogueReview {
+  voice: boolean;
+  languages: string[];
+}
+
 export interface Dialogue {
   content_id?: number;
   project_id: number;
@@ -25,6 +30,8 @@ export interface Dialogue {
   /** 逐句译文：{ zh-TW: '…', en: '…', ja: '…' }，缺失时回退 content_text */
   translations?: Record<string, string>;
   voice_url?: string;
+  /** 由服务端按当前原文判断，仅通过单独的校对操作确认。 */
+  review?: DialogueReview;
   /** 配音导演：台词情绪（平静/犹豫/生气/哭腔/低声） */
   emotion?: string;
   branch_condition?: any;
@@ -117,19 +124,32 @@ export async function getDialoguesBySceneId(sceneId: number): Promise<Dialogue[]
  */
 export async function saveDialogues(dialogue: Dialogue, base?: Record<string, any>): Promise<Dialogue> {
   try {
+    const { review, ...payload } = dialogue;
     if (dialogue.content_id) {
       // 更新现有对话
-      const response = await request.put(`/project/dialogues/${dialogue.content_id}`, base ? { ...dialogue, base } : dialogue);
+      const response = await request.put(`/project/dialogues/${dialogue.content_id}`, base ? { ...payload, base } : payload);
       return response.data.data;
     } else {
       // 创建新对话
-      const response = await request.post('/project/dialogues', dialogue);
+      const response = await request.post('/project/dialogues', payload);
       return response.data.data;
     }
   } catch (error) {
     console.error('保存对话失败:', error);
     throw error;
   }
+}
+
+/** 只确认本次试听的原文和音频，冲突时保留待校对状态。 */
+export async function confirmDialogueVoice(
+  contentId: number,
+  sourceText: string,
+  voiceUrl: string
+): Promise<{ review: DialogueReview }> {
+  const response = await request.put(`/project/dialogues/${contentId}/confirm_voice`, {
+    source_text: sourceText, voice_url: voiceUrl,
+  });
+  return response.data.data;
 }
 
 /**

@@ -34,7 +34,7 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
   const variableNoticeTimers = new Set<ReturnType<typeof setTimeout>>()
   let variableNoticeSeq = 0
   let metaSaveTimer: ReturnType<typeof setTimeout> | null = null
-  let hesitationStartedAt = 0
+  let hesitationStartedAt: number | null = null
   let hesitationContentId: number | string | null = null
 
   const clampVariable = (v: any, value: any): number => {
@@ -158,12 +158,19 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
     hesitationStartedAt = Date.now()
   }
 
-  const commitHesitation = () => {
-    if (!hesitationStartedAt) return
-    const seconds = Math.min(60, Math.floor((Date.now() - hesitationStartedAt) / 1000))
-    hesitationStartedAt = 0
+  // 点击时先试算本次犹豫秒数。场景锁或目标台词未通过时不消费计时器。
+  const pendingHesitation = () => {
+    const def = behaviorDefOf(BEHAVIOR_HESITATION)
+    if (!def || hesitationStartedAt === null) return undefined
+    const seconds = Math.floor((Date.now() - hesitationStartedAt) / 1000)
+    return clampVariable(def, Math.max(0, Math.min(60, seconds)))
+  }
+
+  const commitHesitation = (seconds = pendingHesitation()) => {
+    if (hesitationStartedAt === null) return
+    hesitationStartedAt = null
     hesitationContentId = null
-    setBehaviorVariable(BEHAVIOR_HESITATION, seconds)
+    if (seconds !== undefined) setBehaviorVariable(BEHAVIOR_HESITATION, seconds)
   }
 
   const bumpBehaviorReview = () => {
@@ -200,6 +207,7 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
     pushVariableNotices,
     setBehaviorVariable,
     markHesitationStart,
+    pendingHesitation,
     commitHesitation,
     bumpBehaviorReview,
   }

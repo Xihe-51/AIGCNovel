@@ -24,6 +24,7 @@ from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, Scri
     ProjectMember
 from ..security import current_user_id
 from .edit_conflict import EditConflict, use_remote_line
+from .line_review import mark_reviewed, review_status
 from .services import _UNSET
 from .published import playback_response, public_metadata, published_snapshot
 from .save_views import _owned_project
@@ -1537,6 +1538,7 @@ def get_dialogues(scene_id):
             'content_type': d.content_type,
             'content_text': d.content_text,
             'translations': translations.get(int(d.content_id), {}),
+            'review': review_status(d.review_sources),
             'emotion': d.emotion,
             'branch_condition': d.branch_condition,
             'voice_url': d.voice_url,
@@ -1596,7 +1598,7 @@ def create_dialogue():
         dialogue, error = save_dialogue(data)
 
         if error:
-            status_code = 400 if '缺少必要字段' in error else 500
+            status_code = 500 if error.startswith('保存对话失败') else 400
             return jsonify({
                 'success': False,
                 'message': error
@@ -1621,6 +1623,7 @@ def create_dialogue():
                 'emotion': dialogue.emotion,
                 'branch_condition': dialogue.branch_condition,
                 'voice_url': dialogue.voice_url,
+                'review': review_status(dialogue.review_sources),
                 'character_id': dialogue.character_id,
                 'avatar_id': dialogue.avatar_id,
                 'avatar_type': avatar_type,
@@ -1634,6 +1637,25 @@ def create_dialogue():
         }), 500
 
 
+@project.route('/dialogues/<int:content_id>/confirm_voice', methods=['PUT'])
+def confirm_voice(content_id):
+    """只确认作者实际核对过的文本和音频，不能误确认另一窗口的新稿。"""
+    row = (ScriptContent.query.filter_by(content_id=content_id)
+           .populate_existing().with_for_update().first_or_404())
+    _, err = _require_owned_project(row.project_id)
+    if err:
+        return err
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('source_text'), str) or not data.get('voice_url'):
+        return jsonify(success=False, message='请提供核对过的原文和配音地址'), 400
+    if data['source_text'] != row.content_text or data['voice_url'] != row.voice_url:
+        return jsonify(success=False, message='原文或配音已变化，请保存或重新载入后核对'), 409
+    mark_reviewed(row, 'voice')
+    status = review_status(row.review_sources)
+    db.session.commit()
+    return jsonify(success=True, data={'review': status})
+
+
 @project.route('/dialogues/<int:content_id>', methods=['PUT'])
 def update_dialogue(content_id):
     """
@@ -1645,7 +1667,8 @@ def update_dialogue(content_id):
         data = request.json
         if not isinstance(data, dict):
             return jsonify({'success': False, 'message': '无效的请求数据'}), 400
-        existing = db.session.get(ScriptContent, content_id)
+        existing = (ScriptContent.query.filter_by(content_id=content_id)
+                    .populate_existing().with_for_update().first())
         if not existing:
             return jsonify({'success': False, 'message': '对话不存在'}), 404
         _, err = _require_owned_project(existing.project_id)
@@ -1665,12 +1688,8 @@ def update_dialogue(content_id):
         if not scene_row or int(scene_row.project_id) != int(existing.project_id):
             return jsonify({'success': False, 'message': '场景不属于当前项目'}), 400
         if data.get('base') is not None:
-            current = (ScriptContent.query.filter_by(content_id=content_id)
-                       .populate_existing().with_for_update().first())
-            if current is None:
-                return jsonify(success=False, message='台词已删除，请重新载入场景'), 409
             try:
-                use_remote_line(current, data['base'], None, '该台词')
+                use_remote_line(existing, data['base'], None, '该台词')
             except ValueError as exc:
                 return jsonify(success=False, message=str(exc)), 400
             except EditConflict as exc:
@@ -1679,7 +1698,9 @@ def update_dialogue(content_id):
         dialogue, error = save_dialogue(data, content_id)
 
         if error:
-            status_code = 404 if error == '对话不存在' else 400 if '缺少必要字段' in error else 500
+            status_code = 500 if error.startswith('保存对话失败') else 400
+            if error == '对话不存在':
+                status_code = 404
             return jsonify({
                 'success': False,
                 'message': error
@@ -1704,6 +1725,7 @@ def update_dialogue(content_id):
                 'emotion': dialogue.emotion,
                 'branch_condition': dialogue.branch_condition,
                 'voice_url': dialogue.voice_url,
+                'review': review_status(dialogue.review_sources),
                 'character_id': dialogue.character_id,
                 'avatar_id': dialogue.avatar_id,
                 'avatar_type': avatar_type,

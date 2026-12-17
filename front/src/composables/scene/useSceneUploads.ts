@@ -42,7 +42,8 @@ export function useSceneUploads(ctx: SceneUploadsContext) {
       const formData = buildSceneUploadForm(params?.file, projectId.value, fileType)
       const response = await uploadSceneFile(formData)
       if (!response?.success) throw new Error(response?.message || `${label}上传失败`)
-      apply(response.data?.url)
+      if (!response.data?.url) throw new Error('未返回素材地址')
+      apply(response.data.url)
       ElMessage.success(`${label}上传成功`)
       params?.onSuccess?.(response)
     } catch (err: any) {
@@ -62,13 +63,23 @@ export function useSceneUploads(ctx: SceneUploadsContext) {
       scene.value.music_url = url
     })
 
-  const handleVoiceUpload = (params: any, index: number) =>
-    runUpload(params, 'voice', '语音', (url) => {
-      if (dialogues.value[index]) {
-        dialogues.value[index].voice_url = url
-        ctx.markDirty?.()
+  const handleVoiceUpload = (params: any, index: number) => {
+    // 上传期间可能重排、删除或改写台词。只给原来那一句绑定录音。
+    const target = dialogues.value[index]
+    const text = target?.content_text
+    const previous = target?.voice_url
+    const pid = projectId.value
+    const sid = scene.value?.scene_id
+    return runUpload(params, 'voice', '语音', (url) => {
+      if (!target) return
+      if (pid !== projectId.value || sid !== scene.value?.scene_id ||
+          !dialogues.value.includes(target) || target.content_text !== text || target.voice_url !== previous) {
+        throw new Error('台词或配音已变化，未关联录音，请核对后重试')
       }
+      target.voice_url = url
+      ctx.markDirty?.()
     })
+  }
 
   return { handleBackgroundUpload, handleMusicUpload, handleVoiceUpload }
 }

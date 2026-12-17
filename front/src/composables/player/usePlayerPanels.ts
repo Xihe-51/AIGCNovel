@@ -106,6 +106,11 @@ export function usePlayerPanels(core: PlayerCore) {
     sceneTitleOf: (scene) => core.localizedSceneTitle(scene),
     textOf: (dialogue) => core.localizedText(dialogue),
     initVariableValues: () => core.initVariableValues(),
+    recoverStart: () => {
+      // 开局时变量和场景锁尚未到齐，由 onLoaded 统一起播。手动读档时可立即定位。
+      core.markSkipRestoredLine()
+      if (!core.loading.value) core.startPreview()
+    },
     clearLineSnapshots: () => core.clearLineSnapshots(),
     syncProjectMeta: (immediate) => core.syncProjectMeta(immediate),
     startTyping: () => core.startTyping(),

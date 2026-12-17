@@ -105,6 +105,7 @@
 					@content-type-change="onContentTypeChange"
 					@character-change="handleCharacterChange"
 					@open-translation="openTranslationDialog"
+					@confirm-voice="confirmVoice"
 					@set-jump="(payload) => setJumpTarget(payload.dialogue, payload.target)"
 					@open-choice-translation="openChoiceTranslationDialog"
 					@remove-choice="(payload) => removeChoice(payload.dialogue, payload.optionIndex)"
@@ -280,6 +281,7 @@ const {
 	onContentTypeChange,
 	handleCharacterChange,
 	openTranslationDialog,
+	confirmVoice,
 	setJumpTarget,
 	openChoiceTranslationDialog,
 	removeChoice,

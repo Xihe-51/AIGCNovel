@@ -56,8 +56,20 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
     redoStack.value = []
   }
 
+  // 这些字段由服务端单独保存，不能被旧的撤销快照或本机草稿还原。
+  const withCurrentReviews = (rows: any[]) => {
+    const current = new Map(ctx.getDialogues().map(line => [line.content_id, line]))
+    for (const row of rows) {
+      const saved = row?.content_id && current.get(row.content_id)
+      if (!saved) continue
+      if (saved.review) row.review = saved.review
+      if (saved.translations) row.translations = saved.translations
+    }
+    return rows
+  }
+
   const applySnapshot = (snap: any[]) => {
-    ctx.setDialogues(JSON.parse(JSON.stringify(snap)))
+    ctx.setDialogues(withCurrentReviews(JSON.parse(JSON.stringify(snap))))
     ctx.clearSelection()
     if (ctx.getCurrentIndex() >= ctx.getDialogues().length) {
       ctx.setCurrentIndex(Math.max(0, ctx.getDialogues().length - 1))
@@ -161,6 +173,7 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
       if (!raw) return
       const draft = JSON.parse(raw)
       if (!draft || !Array.isArray(draft.dialogues)) return
+      withCurrentReviews(draft.dialogues)
       const original = serialized()
       if (JSON.stringify(draft.dialogues) === original) {
         if (localStorage.getItem(key) === raw) localStorage.removeItem(key)

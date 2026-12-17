@@ -33,6 +33,7 @@ export const EN: Dict = {
 
   'choice.continue': 'Continue',
   'choice.locked': 'Locked · {cond}',
+  'choice.noneAvailable': 'No choices are available. Go back one line or load another save.',
   'choice.conditionNotMet': 'Condition not met: {cond}',
 
   'ending.congrats': 'You have reached this ending.',
@@ -66,6 +67,7 @@ export const EN: Dict = {
   'save.deleteFailed': 'Failed to delete save',
   'save.saved': 'Saved',
   'save.loaded': 'Save loaded',
+  'save.positionMissing': 'The saved position no longer exists in this version. Starting at the first playable line. Your save is unchanged.',
   'save.autoSaved': 'Autosave updated',
   'save.saveFailed': 'Failed to save. Please try again.',
   'save.cloudSaveFailed': 'Cloud save failed; saved locally instead.',
@@ -158,6 +160,7 @@ export const EN: Dict = {
   'toast.targetDialogueLocked': 'Target dialogue condition not met: {cond}',
   'toast.branchMissing': 'Branch target no longer exists; it may have been deleted.',
   'toast.progressLoaded': 'Loaded the last saved progress',
+  'toast.noPlayableStart': 'There is no playable starting line. Check the scene and dialogue conditions.',
 
   'character.unnamed': 'Unnamed character',
 };

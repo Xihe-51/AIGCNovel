@@ -141,6 +141,15 @@ describe('PlayerDialogueBox', () => {
     expect(wrapper.findComponent(PlayerDialogueBox).emitted('advance')).toBeUndefined()
   })
 
+  it('仅在所有选项都已锁定时提示回退或读档', async () => {
+    const locked = { id: 1, label: '进入', locked: true }
+    const wrapper = mountBox({ choices: [locked] })
+    expect(wrapper.get('[role="status"]').text()).toContain('请回退到上一句或读取其他存档')
+    expect(wrapper.get('.choice-option').attributes('disabled')).toBe('')
+    await wrapper.setProps({ boxProps: { ...BASE_PROPS, choices: [locked, { id: 2, label: '等待' }] } })
+    expect(wrapper.find('.choice-unavailable').exists()).toBe(false)
+  })
+
   it('7 个功能键事件逐层透传', async () => {
     const wrapper = mountBox()
     const funcButtons = wrapper.findComponent(PlayerFunctionButtons)

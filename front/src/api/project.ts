@@ -289,28 +289,45 @@ export const exportProjectStoryboard = async (projectId: number, endingId?: numb
   return response.data as Blob;
 };
 
-/**
- * 导出可独立部署的静态网页包（zip：离线播放器 + 作品数据 + 素材）
- */
+interface MissingAsset {
+  where: string
+  url: string
+  reason: string
+}
+
+export class StaticExportError extends Error {
+  constructor(message: string, readonly missingAssets: MissingAsset[]) {
+    super(message);
+  }
+}
+
+/** 错误响应也会被 Axios 包成 Blob。保留素材位置和路径，供导出入口逐项显示。 */
+async function staticExportError(body: any, fallback: string): Promise<StaticExportError> {
+  try {
+    if (body instanceof Blob) body = await body.text();
+    if (typeof body === 'string') body = JSON.parse(body);
+  } catch {
+    return new StaticExportError(fallback, []);
+  }
+  const missing = body?.data?.missing_assets;
+  return new StaticExportError(body?.message || fallback, Array.isArray(missing) ? missing : []);
+}
+
+/** 导出静态网页包（离线播放器、作品数据和素材）。 */
 export const exportProjectStaticPackage = async (projectId: number): Promise<Blob> => {
+  let blob: Blob;
   try {
     const response = await request.get(`/project/project/${projectId}/static_export`, {
       responseType: 'blob',
     });
-    return response.data as Blob;
+    blob = response.data;
   } catch (error: any) {
-    // 后端错误以 JSON 返回，但 responseType=blob 时需要手动解析出提示
-    const data = error?.response?.data;
-    let message = '';
-    if (data instanceof Blob) {
-      try {
-        message = JSON.parse(await data.text())?.message || '';
-      } catch {
-        message = '';
-      }
-    }
-    throw new Error(message || error?.message || '导出静态网页包失败');
+    throw await staticExportError(error?.response?.data, error?.message || '导出静态网页包失败');
   }
+  if (!(blob instanceof Blob) || !blob.size || /json|text\//i.test(blob.type)) {
+    throw await staticExportError(blob, '未收到有效的静态网页包，请重试');
+  }
+  return blob;
 };
 
 /**

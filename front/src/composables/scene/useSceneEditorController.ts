@@ -437,6 +437,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     translationSaving,
     translationTarget,
     openTranslationDialog,
+    confirmVoice,
     saveTranslation,
     sceneTransVisible,
     sceneTransSaving,
@@ -449,7 +450,10 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     choiceTransTarget,
     openChoiceTranslationDialog,
     saveChoiceTranslation,
-  } = useSceneTranslations({ scene })
+  } = useSceneTranslations({
+    scene, dialogues, loading, voiceBatchRunning,
+    getSavedLine: id => base.get()[id]?.line,
+  })
 
   // 跳到剧情图并定位当前台词（没有台词时定位场景首个节点）
   const openGraph = () => {
@@ -815,6 +819,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     runVoiceBatch,
     runEmotionAutoTag,
     applyEmotionTags,
+    confirmVoice,
     saveTranslation,
     saveSceneTranslations,
     saveChoiceTranslation,

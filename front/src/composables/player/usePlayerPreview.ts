@@ -15,6 +15,8 @@ export interface PlayerPreviewContext {
   getCurrentDialogue: () => any
   /** 当前章节的全部分支 */
   getBranches: () => any[]
+  getAllDialogues?: () => Record<string, any[]>
+  getSceneLock?: (sceneId: any) => any
   /** 按头像取差分层（基础图 + 叠加层） */
   avatarLayersOf: (avatarId: number) => string[]
   /** 按角色取默认立绘分层 */
@@ -52,12 +54,17 @@ export const pickPreviewLayers = (
 export const buildPreviewChoices = (
   dialogue: any,
   branches: any[] | null | undefined,
-  evalCondition: (conditions: any) => boolean
+  evalCondition: (conditions: any) => boolean,
+  targetConditions?: (id: any) => any[],
 ): any[] => {
   if (!dialogue || dialogue.content_type !== '选择') return []
   return (branches || [])
     .filter(b => b && b.source_content_id === dialogue.content_id)
-    .map(b => ({ ...b, locked: !evalCondition(b.conditions) }))
+    .map(b => {
+      if (!evalCondition(b.conditions)) return { ...b, locked: true }
+      const lock = targetConditions?.(b.target_content_id).find(cond => cond && !evalCondition(cond))
+      return lock ? { ...b, locked: true, lockConditions: lock } : { ...b, locked: false }
+    })
 }
 
 export function usePlayerPreview(ctx: PlayerPreviewContext) {
@@ -71,8 +78,19 @@ export function usePlayerPreview(ctx: PlayerPreviewContext) {
 
   const previewAvatarSrc = computed(() => previewAvatarLayers.value[0] || '')
 
-  const currentChoices = computed(() => (
-    buildPreviewChoices(ctx.getCurrentDialogue(), ctx.getBranches(), ctx.evalCondition)
+  // 同一场景可能有很多选项，建立一次目标索引，变量变化只需重算当前选项。
+  const targets = computed(() => {
+    const map = new Map<number, any>()
+    for (const list of Object.values(ctx.getAllDialogues?.() ?? {})) {
+      for (const node of list) map.set(Number(node.content_id), node)
+    }
+    return map
+  })
+  const currentChoices = computed(() => buildPreviewChoices(
+    ctx.getCurrentDialogue(), ctx.getBranches(), ctx.evalCondition, (id) => {
+      const node = targets.value.get(Number(id))
+      return node ? [ctx.getSceneLock?.(node.scene_id), node.branch_condition] : []
+    },
   ))
 
   return {

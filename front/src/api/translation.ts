@@ -1,4 +1,5 @@
 import request from '@/utils/request';
+import type { DialogueReview } from './dialogue';
 
 export interface TranslationLanguage {
   code: string;
@@ -21,6 +22,7 @@ export interface ContentTranslationItem {
   content_id: number;
   language: string;
   text: string;
+  review?: DialogueReview;
 }
 
 export interface ProjectTranslations {
@@ -45,9 +47,13 @@ export async function listProjectTranslations(projectId: number): Promise<Projec
 export async function saveContentTranslation(
   contentId: number,
   language: string,
-  text: string
+  text: string,
+  sourceText: string,
+  previousText: string
 ): Promise<ContentTranslationItem> {
-  const response = await request.put(`/project/translations/${contentId}/${language}`, { text });
+  const response = await request.put(`/project/translations/${contentId}/${language}`, {
+    text, source_text: sourceText, previous_text: previousText,
+  });
   return response.data.data;
 }
 

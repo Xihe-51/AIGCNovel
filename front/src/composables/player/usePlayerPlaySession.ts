@@ -34,8 +34,8 @@ export const resolveStartPosition = (params: ResolveStartPositionParams): StartP
     scenes, dialogues, scenePlayable, sceneHasPlayableDialogues,
     nodePlayable, firstPlayableNodeIndex,
   } = params
-  let sceneIndex = params.sceneIndex
-  let dialogueIndex = params.dialogueIndex
+  let sceneIndex = scenes[params.sceneIndex] ? params.sceneIndex : 0
+  let dialogueIndex = sceneIndex === params.sceneIndex ? params.dialogueIndex : 0
 
   if (scenes[sceneIndex] && (
     !scenePlayable(scenes[sceneIndex].scene_id) ||
@@ -54,7 +54,7 @@ export const resolveStartPosition = (params: ResolveStartPositionParams): StartP
 
   const sceneId = scenes[sceneIndex]?.scene_id
   const list = dialogues[sceneId] || []
-  if (list.length && !nodePlayable(list[dialogueIndex])) {
+  if (list.length && (!list[dialogueIndex] || !nodePlayable(list[dialogueIndex]))) {
     let di = firstPlayableNodeIndex(sceneId, dialogueIndex)
     if (di >= list.length) di = firstPlayableNodeIndex(sceneId, 0)
     if (di < list.length) dialogueIndex = di
@@ -82,6 +82,7 @@ export interface PlayerPlaySessionContext {
   stopBackgroundMusic: () => void
   clearAutoTimer: () => void
   startTyping: () => void
+  onNoPlayableStart?: () => void
 
   resetEndings: () => void
   resetAchievementState: () => void
@@ -119,6 +120,13 @@ export function usePlayerPlaySession(ctx: PlayerPlaySessionContext) {
 
   const startPreview = () => {
     settleStartPosition()
+    const scene = ctx.scenes.value[ctx.sceneIndex.value]
+    const line = scene && ctx.allDialogues.value[scene.scene_id]?.[ctx.dialogueIndex.value]
+    if (!line || !ctx.scenePlayable(scene.scene_id) || !ctx.nodePlayable(line)) {
+      ctx.isPlaying.value = false
+      ctx.onNoPlayableStart?.()
+      return
+    }
     ctx.isPlaying.value = true
     ctx.playBackgroundMusic()
     ctx.startTyping()

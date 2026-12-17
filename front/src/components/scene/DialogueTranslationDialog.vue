@@ -12,20 +12,24 @@
 			</div>
 			<div class="dlg-translation-row">
 				<span class="dlg-translation-label">目标语言</span>
-				<el-select v-model="lang" size="small" style="width: 160px" @change="onLangChange">
+				<el-select v-model="lang" size="small" style="width: 180px" :disabled="saving" @change="onLangChange">
 					<el-option
 						v-for="item in TRANSLATION_LANGUAGES"
 						:key="item.code"
-						:label="item.label"
+						:label="pendingLanguages.includes(item.code) ? item.label + ' · 待校对' : item.label"
 						:value="item.code"
 					/>
 				</el-select>
-				<button type="button" class="dlg-translation-copy" @click="text = target.content_text || ''">
+				<button type="button" class="dlg-translation-copy" :disabled="saving" @click="text = target.content_text || ''">
 					复制原文
 				</button>
 			</div>
+			<p v-if="needsReview" class="dlg-translation-review" role="status">
+				原文已修改，请核对 {{ translationLabel(lang) }} 译文。如仍然适用，可直接确认保留。
+			</p>
 			<el-input
 				v-model="text"
+				:disabled="saving"
 				type="textarea"
 				:rows="5"
 				placeholder="留空保存会删除该语言译文；缺失时播放器自动回退原文"
@@ -36,7 +40,7 @@
 		</div>
 		<template #footer>
 			<el-button @click="visibleModel = false">取消</el-button>
-			<el-button type="primary" :loading="saving" @click="emit('save', { lang, text })">保存译文</el-button>
+			<el-button type="primary" :loading="saving" @click="emit('save', { lang, text })">{{ saveLabel }}</el-button>
 		</template>
 	</el-dialog>
 </template>
@@ -63,20 +67,29 @@ const visibleModel = computed({
 
 const lang = ref(TRANSLATION_LANGUAGES[0]?.code || 'zh-TW')
 const text = ref('')
+const pendingLanguages = computed<string[]>(() => props.target?.review?.languages || [])
+const needsReview = computed(() => pendingLanguages.value.includes(lang.value))
+const saveLabel = computed(() => {
+	const previous = props.target?.translations?.[lang.value]
+	if (previous && !text.value.trim()) return '删除该语言译文'
+	if (!needsReview.value) return '保存译文'
+	return text.value === previous ? '确认保留原译文' : '保存并确认校对'
+})
 
 const onLangChange = () => {
 	text.value = props.target?.translations?.[lang.value] || ''
 }
 
 watch(
-	() => props.visible,
-	(open: boolean) => {
-		if (!open) return
-		// 优先切到还没有译文的语言，方便继续补全
+	[() => props.visible, () => props.target],
+	([open]) => {
+		if (!open || !props.target) return
+		const pending = TRANSLATION_LANGUAGES.find(item => pendingLanguages.value.includes(item.code))
 		const missing = TRANSLATION_LANGUAGES.find(item => !props.target?.translations?.[item.code])
-		lang.value = (missing || TRANSLATION_LANGUAGES[0]).code
+		lang.value = (pending || missing || TRANSLATION_LANGUAGES[0]).code
 		onLangChange()
-	}
+	},
+	{ immediate: true }
 )
 </script>
 

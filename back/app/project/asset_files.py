@@ -3,7 +3,7 @@ import json
 import os
 from urllib.parse import urlsplit
 
-from sqlalchemy import select, union_all
+from sqlalchemy import or_, select, union_all
 
 from .. import db, models as m
 
@@ -14,6 +14,17 @@ _DRAFT_URLS = (
     m.CharacterAvatar.image_url, m.CharacterAvatarLayer.image_url,
     m.ScriptContent.voice_url, m.ProjectCG.image_url, m.BranchPath.image_url,
 )
+# 舞台拖入图片写入 image_url，背景、前景、音乐及音效使用 url。
+_DIRECTIVE_KEYS = ('url', 'image_url')
+_DIRECTIVE_URLS = tuple(m.ContentDirective.payload[key].as_string() for key in _DIRECTIVE_KEYS)
+
+
+def directive_urls(payload):
+    """只采集素材字段，同一条指令引用相同文件只计一次。"""
+    if not isinstance(payload, dict):
+        return ()
+    return tuple(dict.fromkeys(payload[k] for k in _DIRECTIVE_KEYS
+                               if isinstance(payload.get(k), str) and payload[k]))
 
 
 def local_path(url):
@@ -36,12 +47,12 @@ def _snapshot_urls(snapshot):
                 if name.endswith('_url'):
                     yield value
     for row in snapshot.get('directives', []):
-        yield (row.get('payload') or {}).get('url')
+        yield from directive_urls(row.get('payload'))
 
 
 def referenced_files(prefix):
     """一次查一组地址，包含其他项目、回收站、普通快照及发布快照。"""
-    columns = (*_DRAFT_URLS, m.ContentDirective.payload['url'].as_string(),
+    columns = (*_DRAFT_URLS, *_DIRECTIVE_URLS,
                m.MarketResource.file_url, m.MusicUnlock.music_url, m.User.avatar_url)
     query = union_all(*(select(c).where(c.contains(prefix, autoescape=True)) for c in columns))
     paths = {local_path(url) for url in db.session.scalars(query)}
@@ -101,6 +112,10 @@ def replace_draft_url(project_id, old, new):
         else:
             scope = model.project_id == project_id
         model.query.filter(scope, column == old).update({column: new}, synchronize_session=False)
-    for directive in m.ContentDirective.query.filter_by(project_id=project_id).filter(
-            m.ContentDirective.payload['url'].as_string() == old):
-        directive.payload = {**directive.payload, 'url': new}
+    matches = or_(*(column == old for column in _DIRECTIVE_URLS))
+    for directive in m.ContentDirective.query.filter_by(project_id=project_id).filter(matches):
+        payload = dict(directive.payload)
+        for key in _DIRECTIVE_KEYS:
+            if payload.get(key) == old:
+                payload[key] = new
+        directive.payload = payload

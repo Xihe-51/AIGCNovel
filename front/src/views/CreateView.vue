@@ -161,6 +161,7 @@
 				:can-publish="ready"
 				:project-id="projectId"
 				@published="onPublished"
+				@locate="onLocateSearchResult"
 				@rolledback="onProjectRestored"
 			/>
 

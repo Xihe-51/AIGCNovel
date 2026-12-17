@@ -59,7 +59,7 @@ AIGCNovel 是一个面向\*\*中文视觉小说（Galgame）\*\*的一体化创�
 
 - 键盘、手柄、触屏操作，内置调试面板
 
-- 静态导出包：`npm run build:player` 产出 `dist-player/`，相对路径 + 本地适配层，解压到任意目录即可离线打开
+- 在 `front/` 运行 `npm run build:player` 生成 `dist-player/`，再从作品列表导出静态网页包。解压后可部署到静态 HTTP 服务的子目录。导出时会列出缺失、空白或无法打包的本地素材，补齐后再试。第三方链接保留原地址，离线使用前请先将外链素材导入项目。
 
 ## 技术栈
 
@@ -117,7 +117,7 @@ CREATE DATABASE aigc DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 #### 已有数据库升级
 
-先备份数据库及 `back/static`。在 `back` 目录激活虚拟环境，确认 `.env` 指向要升级的数据库。以下命令适用于已由 Alembic 管理、当前版本为 `7b5c1d9e4a20` 的库，在启动新版服务前执行。
+先备份数据库及 `back/static`。在 `back` 目录激活虚拟环境，确认 `.env` 指向要升级的数据库。以下命令适用于已由 Alembic 管理、当前版本为 `7b5c1d9e4a20`、`4f2dac9be731` 或 `d23c6a87be94` 的库，在启动新版服务前执行。
 
 ```powershell
 $env:AUTO_CREATE_TABLES = "false"
@@ -127,6 +127,8 @@ python -m flask --app manage:app db current
 ```
 
 本次迁移先增加成就归档字段（`4f2dac9be731`），再解除已读、结局进度对草稿行的外键依赖（`d23c6a87be94`），保留玩家和作品约束。玩家进度若仍引用仅在发布版中存在的节点或结局，降级前要先恢复对应的草稿行。
+
+升级到 `c8f6e2a413bd` 后，编辑器会跟踪改稿前已有的配音和逐句译文。单条保存、保存全场和全局替换都会保留原资源，分别标记需要校对的配音和语种。撤回原文、确认保留、更新或移除对应资源可解除相应提示。发布检查会提醒作者，允许确认后继续发布。迁移不会推测历史录音或译文是否匹配，降级会丢失校对标记。
 
 如果旧库由 `create_all()` 建表且 `db current` 没有版本号，请先在备份副本中核对现有结构与历史迁移。仅在结构与 `7b5c1d9e4a20` 一致时执行 `python -m flask --app manage:app db stamp 7b5c1d9e4a20` 登记基线，再运行升级。直接对已有表重放建库迁移会报错。
 

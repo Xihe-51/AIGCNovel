@@ -29,7 +29,8 @@
 			</div>
 
 			<div :class="['pw-verdict', check.ready ? 'is-ok' : 'is-blocked']">
-				<template v-if="check.ready">结构检查通过，可以发布。</template>
+				<template v-if="check.ready && check.issues.some(isReview)">结构检查通过。改稿后仍有内容待校对，建议先核对再发布。</template>
+				<template v-else-if="check.ready">结构检查通过，可以发布。</template>
 				<template v-else>还有 {{ check.error_count }} 个错误，修复后再发布更稳妥。</template>
 			</div>
 
@@ -40,7 +41,20 @@
 					:class="['pw-issue', it.level]"
 				>
 					<span class="pw-issue-tag">{{ it.level === 'error' ? '错误' : '提醒' }}</span>
-					<span class="pw-issue-text">{{ it.message }}</span>
+					<div class="pw-issue-text">
+						{{ it.message }}
+						<details v-if="isReview(it) && it.detail?.items?.length" class="pw-review-items">
+							<summary>定位待校对台词{{ it.detail.count > it.detail.items.length ? '（前 ' + it.detail.items.length + ' 条）' : '' }}</summary>
+							<button
+								v-for="item in it.detail.items" :key="item.content_id"
+								type="button" :disabled="saving"
+								@click="locate(item.scene_id, item.content_id)"
+							>
+								{{ item.scene_title || '场景 ' + item.scene_id }} · 第 {{ item.order_num }} 条
+								{{ item.languages?.map(translationLabel).join('、') }}
+							</button>
+						</details>
+					</div>
 				</div>
 			</div>
 			<div v-else class="pw-issues-empty">没有发现问题。</div>
@@ -72,7 +86,7 @@
 						type="button"
 						class="pw-btn primary"
 						:disabled="saving || !check"
-						@click="publishNewVersion"
+						@click="publish('version')"
 					>{{ saving ? '处理中…' : '发布新版本' }}</button>
 				</div>
 				<div v-if="releasesLoading" class="pw-release-empty">加载发布记录…</div>
@@ -102,7 +116,7 @@
 		</template>
 
 		<template #footer>
-			<button type="button" class="pw-btn ghost" :disabled="loading" @click="loadCheck">
+			<button type="button" class="pw-btn ghost" :disabled="loading || saving" @click="loadCheck">
 				{{ loading ? '检查中…' : '重新检查' }}
 			</button>
 			<span class="pw-footer-spacer"></span>
@@ -111,15 +125,15 @@
 				v-if="check && check.is_public"
 				type="button"
 				class="pw-btn danger"
-				:disabled="saving"
+				:disabled="saving || loading"
 				@click="unpublish"
 			>{{ saving ? '处理中…' : '取消公开' }}</button>
 			<button
 				v-else
 				type="button"
 				class="pw-btn primary"
-				:disabled="saving || !check"
-				@click="publish"
+				:disabled="saving || loading || !check"
+				@click="publish('project')"
 			>{{ saving ? '发布中…' : '发布作品' }}</button>
 		</template>
 	</el-dialog>
@@ -130,7 +144,8 @@
 	import { ElMessage } from 'element-plus'
 	import { confirmAction } from '@/utils/confirm'
 	import { checkProjectPublish, updateProjectPublish } from '@/api/publish'
-	import type { PublishCheck } from '@/api/publish'
+	import type { PublishCheck, PublishIssue } from '@/api/publish'
+	import { translationLabel } from '@/api/translation'
 	import { createProjectRelease, listProjectReleases, rollbackProjectRelease } from '@/api/release'
 	import type { ProjectRelease } from '@/api/release'
 	import { formatErrorMessage } from '@/utils/errorMessage'
@@ -145,6 +160,7 @@
 		(e: 'update:modelValue', value: boolean): void
 		(e: 'published', isPublic: boolean): void
 		(e: 'rolledback'): void
+		(e: 'locate', sceneId: number, contentId: number): void
 	}>()
 
 	const visible = computed({
@@ -158,22 +174,35 @@
 	const releases = ref<ProjectRelease[]>([])
 	const releasesLoading = ref(false)
 	const releaseNotes = ref('')
+	const isReview = (issue: PublishIssue) => issue.code === 'STALE_VOICE' || issue.code === 'STALE_TRANSLATION'
+
+	const locate = (sceneId: number, contentId: number) => {
+		visible.value = false
+		emit('locate', sceneId, contentId)
+	}
 
 	const shareLink = computed(() => {
 		if (!check.value) return ''
 		return window.location.origin + (check.value.share_path || `/view/${props.projectId}?release=1`)
 	})
 
+	let checkRequest = 0
 	const loadCheck = async () => {
 		if (!props.projectId) return
+		const request = ++checkRequest
 		loading.value = true
 		try {
-			check.value = await checkProjectPublish(Number(props.projectId))
+			const result = await checkProjectPublish(Number(props.projectId))
+			// 向导关闭后重新打开时，前一次检查不能再触发发布或覆盖新结果。
+			if (request !== checkRequest) return
+			check.value = result
+			return check.value
 		} catch (e: any) {
+			if (request !== checkRequest) return
 			check.value = null
 			ElMessage.error(formatErrorMessage('发布检查失败', e))
 		} finally {
-			loading.value = false
+			if (request === checkRequest) loading.value = false
 		}
 	}
 
@@ -217,29 +246,6 @@
 		return false
 	}
 
-	const publishNewVersion = async () => {
-		if (!check.value) return
-		const warn = check.value.ready
-			? ''
-			: `当前还有 ${check.value.error_count} 个错误，发布后玩家可能遇到问题。`
-		const confirmed = await confirmAction(
-			`${warn}将保存当前剧本快照并作为新版本发布，是否继续？`,
-			{ title: '发布新版本', confirmButtonText: '发布' }
-		)
-		if (!confirmed || !stillReady()) return
-		saving.value = true
-		try {
-			const release = await recordRelease(releaseNotes.value)
-			check.value.is_public = true
-			emit('published', true)
-			ElMessage.success(`已发布 v${release.release_no}`)
-		} catch (e: any) {
-			ElMessage.error(formatErrorMessage('发布失败', e))
-		} finally {
-			saving.value = false
-		}
-	}
-
 	const rollbackRelease = async (release: ProjectRelease) => {
 		const confirmed = await confirmAction(
 			`回滚会用 v${release.release_no} 的剧本快照覆盖当前剧本（${release.stats.scene_count} 场景 / ${release.stats.content_count} 节点），操作前会自动备份。${release.legacy ? '旧版快照只记录了场景、台词、分支和结局。' : '作品设置、角色、立绘配置和译文等也将一起恢复。'}素材文件只保留引用。公开作品会新增一条发布记录并切换玩家版本，下架作品仍保持下架。是否继续？`,
@@ -259,23 +265,39 @@
 		}
 	}
 
-	const publish = async () => {
-		if (!check.value) return
-		let force = false
-		if (!check.value.ready) {
-			const confirmed = await confirmAction(
-				`还有 ${check.value.error_count} 个错误（可能是缺失素材或剧情断点）。强制发布后玩家仍可能遇到问题，是否继续？`,
-				{ title: '强制发布', confirmButtonText: '仍然发布', cancelButtonText: '返回修复' }
-			)
-			if (!confirmed) return
-			force = true
-		}
-		if (!stillReady()) return
+	const publish = async (mode: 'project' | 'version') => {
+		if (!check.value || loading.value || saving.value || !stillReady()) return
 		saving.value = true
 		try {
+			// 两个发布入口都重新读取体检结果，避免用打开向导时的旧状态跳过校对提醒。
+			const current = await loadCheck()
+			if (!current || !visible.value || current.project_id !== Number(props.projectId)) return
+			const force = !current.ready
+			const reminders = current.issues.filter(isReview).map(issue => issue.message.replace(/。?$/, '。'))
+			if (force || reminders.length || mode === 'version') {
+				const message = [
+					force ? `还有 ${current.error_count} 个错误，强制发布后玩家可能遇到问题。` : '',
+					...reminders,
+					mode === 'version' ? '将保存当前剧本快照并作为新版本发布，是否继续？' : '是否继续发布作品？',
+				].filter(Boolean).join(' ')
+				const confirmed = await confirmAction(message, {
+					title: force ? '强制发布' : mode === 'version' ? '发布新版本' : '发布作品',
+					confirmButtonText: force || reminders.length ? '仍然发布' : '发布',
+					cancelButtonText: force ? '返回修复' : reminders.length ? '返回校对' : '取消',
+				})
+				if (!confirmed) return
+			}
+			if (!visible.value || current !== check.value || current.project_id !== Number(props.projectId) || !stillReady()) return
+			if (mode === 'version') {
+				const release = await recordRelease(releaseNotes.value)
+				current.is_public = true
+				emit('published', true)
+				ElMessage.success(`已发布 v${release.release_no}`)
+				return
+			}
 			const res = await updateProjectPublish(Number(props.projectId), true, force, releaseNotes.value)
 			if (res.check) check.value = res.check
-			else check.value.is_public = true
+			else current.is_public = true
 			emit('published', true)
 			ElMessage.success('发布成功，分享链接已生成')
 			releaseNotes.value = ''

@@ -221,6 +221,8 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
       if (startId) {
         const position = findStartPosition(scenes.value, allDialogues.value, startId)
         if (position) {
+          // 从作者指定的节点开始调试，没有一条可推断的前置路线。
+          historyDialogues.value = []
           ctx.setSceneIndex(position.sceneIndex)
           ctx.setDialogueIndex(position.dialogueIndex)
         } else {

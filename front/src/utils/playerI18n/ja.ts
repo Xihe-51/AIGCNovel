@@ -33,6 +33,7 @@ export const JA: Dict = {
 
   'choice.continue': '続ける',
   'choice.locked': '未解放 · {cond}',
+  'choice.noneAvailable': '選べる項目がありません。ひとつ前の台詞に戻るか、別のセーブを読み込んでください。',
   'choice.conditionNotMet': '条件を満たしていません：{cond}',
 
   'ending.congrats': 'このエンディングに到達しました。',
@@ -66,6 +67,7 @@ export const JA: Dict = {
   'save.deleteFailed': 'セーブの削除に失敗しました',
   'save.saved': 'セーブしました',
   'save.loaded': 'セーブをロードしました',
+  'save.positionMissing': 'このバージョンに保存した位置がないため、再生できる最初の台詞から始めます。元のセーブはそのままです。',
   'save.autoSaved': 'オートセーブを更新しました',
   'save.saveFailed': '保存に失敗しました。もう一度お試しください。',
   'save.cloudSaveFailed': 'クラウドセーブに失敗しました。ローカルに保存しました。',
@@ -158,6 +160,7 @@ export const JA: Dict = {
   'toast.targetDialogueLocked': '移動先の台詞の条件を満たしていません：{cond}',
   'toast.branchMissing': '分岐先が存在しません。削除された可能性があります。',
   'toast.progressLoaded': '前回保存した進行を読み込みました',
+  'toast.noPlayableStart': '再生できる開始台詞がありません。シーンと台詞の条件を確認してください。',
 
   'character.unnamed': '名前のないキャラクター',
 };

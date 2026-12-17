@@ -85,6 +85,29 @@ describe('useSceneUploads', () => {
     expect(successMock).toHaveBeenCalledWith('语音上传成功')
   })
 
+  it('上传时重排台词，录音跟随目标行', async () => {
+    uploadMock.mockResolvedValueOnce({ success: true, data: { url: '/static/a.mp3' } } as any)
+    const { uploads, dialogues } = createUploads()
+    const job = uploads.handleVoiceUpload({}, 0)
+    dialogues.value.reverse()
+    await job
+    expect(dialogues.value[1].voice_url).toBe('/static/a.mp3')
+    expect(dialogues.value[0].voice_url).toBeUndefined()
+  })
+
+  it.each(['content_text', 'voice_url'])('上传中变更 %s 时不再沿用旧录音', async key => {
+    uploadMock.mockResolvedValueOnce({ success: true, data: { url: '/static/a.mp3' } } as any)
+    const { uploads, dialogues } = createUploads()
+    const onError = vi.fn()
+    const job = uploads.handleVoiceUpload({ onError }, 0)
+    dialogues.value[0][key] = '新内容'
+    await job
+    expect(dialogues.value[0][key]).toBe('新内容')
+    expect(dialogues.value[0].voice_url).not.toBe('/static/a.mp3')
+    expect(onError).toHaveBeenCalledOnce()
+    expect(successMock).not.toHaveBeenCalled()
+  })
+
   it('接口返回 success=false 时走 onError 且不写回字段', async () => {
     uploadMock.mockResolvedValueOnce({ success: false, message: '文件过大' } as any)
     const { uploads, scene } = createUploads()

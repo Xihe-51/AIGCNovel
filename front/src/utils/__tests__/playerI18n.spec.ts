@@ -68,7 +68,10 @@ describe('字典完整性', () => {
   const baseKeys = Object.keys(ZH_CN)
 
   it('简体中文包含全部界面文案', () => {
-    expect(baseKeys.length).toBe(146)
+    expect(baseKeys.length).toBe(149)
+    expect(baseKeys).toEqual(expect.arrayContaining([
+      'choice.noneAvailable', 'save.positionMissing', 'toast.noPlayableStart',
+    ]))
   })
 
   it.each([

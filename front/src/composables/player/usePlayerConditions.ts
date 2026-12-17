@@ -5,6 +5,10 @@
  * 便于单独测试 —— 条件判断错了会让台词被静默跳过，是最需要测试兜底的一块。
  */
 import type { Ref } from 'vue'
+import { BEHAVIOR_HESITATION } from './usePlayerVariables'
+
+// 选项显示时犹豫时长还在变化，点击时传入本次实测秒数，其他地方读取已提交的值。
+type ChoiceTime = number | 'pending'
 
 export interface PlayerConditionsContext {
   /** 项目变量定义（含 label / initial_value / min_value / max_value） */
@@ -18,11 +22,13 @@ export interface PlayerConditionsContext {
 }
 
 export function usePlayerConditions(ctx: PlayerConditionsContext) {
-  const evalSingleCondition = (cond: any): boolean => {
+  const evalSingleCondition = (cond: any, hesitation?: ChoiceTime): boolean => {
     if (!cond || !cond.variable) return true
     const v = ctx.projectVariables.value.find(x => x.name === cond.variable)
     if (!v) return false
-    const current = Number(ctx.variableValues.value[cond.variable] ?? v.initial_value)
+    const timed = cond.variable === BEHAVIOR_HESITATION && hesitation !== undefined
+    if (timed && hesitation === 'pending') return true
+    const current = Number(timed ? hesitation : ctx.variableValues.value[cond.variable] ?? v.initial_value)
     const target = Number(cond.value)
     switch (cond.op) {
       case '>': return current > target
@@ -36,24 +42,24 @@ export function usePlayerConditions(ctx: PlayerConditionsContext) {
   }
 
   // 兼容单条件 {variable,op,value} 与条件组 {mode:'and'|'or', items:[...]}
-  const evalCondition = (cond: any): boolean => {
+  const evalCondition = (cond: any, hesitation?: ChoiceTime): boolean => {
     if (!cond || typeof cond !== 'object') return true
     if (Array.isArray(cond.items)) {
       const items = cond.items.filter((c: any) => c && c.variable)
       if (!items.length) return true
-      return cond.mode === 'or'
-        ? items.some(evalSingleCondition)
-        : items.every(evalSingleCondition)
+      const matches = (item: any) => evalSingleCondition(item, hesitation)
+      return cond.mode === 'or' ? items.some(matches) : items.every(matches)
     }
-    return evalSingleCondition(cond)
+    return evalSingleCondition(cond, hesitation)
   }
 
   // 场景播放条件（剧情锁）
-  const scenePlayable = (sceneId: number | string): boolean =>
-    evalCondition(ctx.sceneLocks.value[String(sceneId)] || null)
+  const scenePlayable = (sceneId: number | string, hesitation?: ChoiceTime): boolean =>
+    evalCondition(ctx.sceneLocks.value[String(sceneId)] || null, hesitation)
 
   // 台词级显示条件：未配置或条件满足时才会播放
-  const nodePlayable = (node: any): boolean => evalCondition(node?.branch_condition || null)
+  const nodePlayable = (node: any, hesitation?: ChoiceTime): boolean =>
+    evalCondition(node?.branch_condition || null, hesitation)
 
   // 从 from 开始找下一条可播放台词；返回列表长度表示本场景没有更多可播放内容
   const firstPlayableNodeIndex = (sceneId: number | string, from = 0): number => {

@@ -5,6 +5,7 @@
  * 注入，composable 只负责入栈 / 去重 / 截断 / 回退时的状态还原与演出重排。
  */
 import { computed, nextTick, ref } from 'vue'
+import { BEHAVIOR_REVIEW } from './usePlayerVariables'
 
 /** 环形缓冲上限：保留最近 30 个回退点 */
 export const LINE_SNAPSHOT_LIMIT = 30
@@ -88,7 +89,6 @@ export function usePlayerRewind(ctx: PlayerRewindContext) {
     const snap = lineSnapshots.value[lineSnapshots.value.length - 1]
     if (!snap) return
     lineSnapshots.value = lineSnapshots.value.slice(0, -1)
-    ctx.bumpBehaviorReview()
 
     // 停掉正在进行的逐字、停顿与自动推进，避免回退后继续往前跑
     ctx.clearWait()
@@ -101,7 +101,12 @@ export function usePlayerRewind(ctx: PlayerRewindContext) {
     // 回退期间不记录埋点（已读记录本身按 content_id 去重）
     ctx.setSceneIndex(snap.sceneIndex)
     ctx.setDialogueIndex(snap.dialogueIndex)
-    ctx.setVariables({ ...snap.variables })
+    // 剧情变量回到快照，本局回看次数要保留玩家已经执行的回退与打开回想次数。
+    const variables = { ...snap.variables }
+    const review = ctx.getVariables()[BEHAVIOR_REVIEW]
+    if (review != null) variables[BEHAVIOR_REVIEW] = review
+    ctx.setVariables(variables)
+    ctx.bumpBehaviorReview()
     ctx.setLastEffectKey(snap.lastEffectKey)
     ctx.setEndings(new Set(snap.endings))
     ctx.setHistory(ctx.getHistory().slice(0, snap.historyLength))

@@ -9,6 +9,8 @@ from .. import db
 from ..models import BranchPath, Character, Scene, ScriptContent
 from . import project
 from .permissions import ROLE_EDITOR
+from .line_review import update_line_text
+from .translation_views import _translations_of
 from .save_views import _owned_project
 
 MAX_TEXT_RESULTS = 60
@@ -157,10 +159,8 @@ def replace_project_text(project_id):
         return jsonify({'success': False, 'message': '查找内容过长（最多 200 字）'}), 400
 
     like = f'%{query}%'
-    contents = (ScriptContent.query
-                .filter_by(project_id=project_id)
-                .filter(ScriptContent.content_text.like(like))
-                .all())
+    matches = ScriptContent.query.filter_by(project_id=project_id).filter(ScriptContent.content_text.like(like))
+    contents = (matches if dry_run else matches.populate_existing().with_for_update()).all()
     branches = (BranchPath.query
                 .filter_by(project_id=project_id)
                 .filter(BranchPath.choice_text.like(like))
@@ -206,10 +206,11 @@ def replace_project_text(project_id):
     if not occurrences:
         return jsonify({'success': True, 'data': result, 'message': '没有找到可替换的内容'})
 
+    translations = _translations_of([c.content_id for c in contents], for_update=True)
     for c in contents:
         new_text, n = _replace_occurrences(c.content_text, query, replacement)
         if n:
-            c.content_text = new_text
+            update_line_text(c, new_text, c.voice_url, translations.get(c.content_id, {}))
     for b in branches:
         new_text, n = _replace_occurrences(b.choice_text, query, replacement)
         if n:
@@ -222,9 +223,9 @@ def replace_project_text(project_id):
         if n2:
             s.description = new_desc
 
-    db.session.commit()
+    db.session.flush()
 
-    # 字数会随替换变化，顺手把项目缓存字数刷新掉
+    # 字数缓存和台词、校对标志一起提交，失败时整体回滚。
     total = (db.session.query(db.func.sum(db.func.char_length(ScriptContent.content_text)))
              .filter(ScriptContent.project_id == project_id)
              .scalar() or 0)

@@ -33,6 +33,7 @@ export const ZH_CN: Dict = {
 
   'choice.continue': '继续',
   'choice.locked': '未解锁 · {cond}',
+  'choice.noneAvailable': '当前没有可用选项，请回退到上一句或读取其他存档。',
   'choice.conditionNotMet': '条件未满足：{cond}',
 
   'ending.congrats': '恭喜达成这个结局。',
@@ -66,6 +67,7 @@ export const ZH_CN: Dict = {
   'save.deleteFailed': '删除存档失败',
   'save.saved': '存档成功',
   'save.loaded': '已读取存档',
+  'save.positionMissing': '此版本已找不到存档位置，将从首个可播放节点重新开始。原存档未覆盖。',
   'save.autoSaved': '自动存档已更新',
   'save.saveFailed': '保存进度失败，请重试',
   'save.cloudSaveFailed': '云端存档失败，已保存到本地',
@@ -158,6 +160,7 @@ export const ZH_CN: Dict = {
   'toast.targetDialogueLocked': '目标台词条件未满足：{cond}',
   'toast.branchMissing': '分支目标不存在，可能已被删除',
   'toast.progressLoaded': '已加载上次保存的进度',
+  'toast.noPlayableStart': '当前没有满足条件的起始台词，请检查场景锁和台词显示条件。',
 
   'character.unnamed': '未命名角色',
 };
