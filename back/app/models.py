@@ -126,8 +126,10 @@ class SceneLock(db.Model):
 
 class ScriptContent(db.Model):
     __tablename__ = 'script_contents'
+    # 已发布快照长期引用这些 ID，SQLite 下也不能复用已删除的最大 ID。
+    __table_args__ = {'sqlite_autoincrement': True}
 
-    content_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    content_id = Column(BigInteger().with_variant(Integer, 'sqlite'), primary_key=True, autoincrement=True)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     scene_id = Column(BigInteger, ForeignKey('scenes.scene_id'), nullable=False)
     character_id = Column(BigInteger, ForeignKey('characters.character_id'))
@@ -296,6 +298,8 @@ class Achievement(db.Model):
     # {"type": "ending"|"variable"|"finish", ...}
     condition = Column(JSON)
     created_at = Column(DateTime, nullable=False, default=func.current_timestamp())
+    # 草稿删除不撤销玩家进度，旧发布版仍可通过原 ID 解锁。
+    deleted_at = Column(DateTime, nullable=True)
 
 
 class AchievementUnlock(db.Model):
@@ -320,7 +324,8 @@ class ReadRecord(db.Model):
     read_id = Column(BigInteger, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
-    content_id = Column(BigInteger, ForeignKey('script_contents.content_id'), nullable=False)
+    # 指向当前播放版本的台词，可能已从编辑中的草稿删除。
+    content_id = Column(BigInteger, nullable=False)
     read_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (
@@ -410,8 +415,9 @@ class ContentDirective(db.Model):
 class Ending(db.Model):
     """结局定义：到达 content_id 时，若 conditions 全部成立则触发。"""
     __tablename__ = 'endings'
+    __table_args__ = {'sqlite_autoincrement': True}
 
-    ending_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    ending_id = Column(BigInteger().with_variant(Integer, 'sqlite'), primary_key=True, autoincrement=True)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     title = Column(String(100), nullable=False)
     description = Column(Text)
@@ -427,7 +433,8 @@ class EndingUnlock(db.Model):
     unlock_id = Column(BigInteger, primary_key=True, autoincrement=True)
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
-    ending_id = Column(BigInteger, ForeignKey('endings.ending_id'), nullable=False)
+    # 发布后由快照校验，草稿删除不能抹掉玩家已经达成的结局。
+    ending_id = Column(BigInteger, nullable=False)
     unlocked_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (

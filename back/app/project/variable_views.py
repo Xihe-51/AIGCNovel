@@ -14,6 +14,7 @@ from .. import db
 from ..models import ContentEffect, ProjectVariable, ScriptContent, BranchPath, Character
 from ..security import current_user_id
 from . import project
+from .edit_conflict import EditConflict, check_effects
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
@@ -307,12 +308,19 @@ def replace_content_effects(project_id, content_id):
         cleaned[vid] = delta
 
     try:
+        if 'base' in data:
+            existing = (ContentEffect.query.filter_by(content_id=content_id)
+                        .populate_existing().with_for_update().all())
+            check_effects(existing, data['base'])
         ContentEffect.query.filter_by(content_id=content_id).delete(synchronize_session=False)
         db.session.add_all([
             ContentEffect(content_id=content_id, variable_id=vid, delta=delta)
             for vid, delta in cleaned.items()
         ])
         db.session.commit()
+    except (EditConflict, ValueError) as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409 if isinstance(exc, EditConflict) else 400
     except Exception as e:
         db.session.rollback()
         return jsonify({'success': False, 'message': f'保存失败: {e}'}), 500

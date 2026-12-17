@@ -115,11 +115,11 @@ export async function getDialoguesBySceneId(sceneId: number): Promise<Dialogue[]
  * @param dialogue 对话数据
  * @returns 保存后的对话
  */
-export async function saveDialogues(dialogue: Dialogue): Promise<Dialogue> {
+export async function saveDialogues(dialogue: Dialogue, base?: Record<string, any>): Promise<Dialogue> {
   try {
     if (dialogue.content_id) {
       // 更新现有对话
-      const response = await request.put(`/project/dialogues/${dialogue.content_id}`, dialogue);
+      const response = await request.put(`/project/dialogues/${dialogue.content_id}`, base ? { ...dialogue, base } : dialogue);
       return response.data.data;
     } else {
       // 创建新对话
@@ -183,12 +183,12 @@ export async function getCharacterAvatars(characterId: number): Promise<Characte
  * @param {number[]} orderedContentIds - 按新顺序排列的对话ID数组
  * @returns {Promise} - 返回排序结果
  */
-export const reorderDialoguesApi = async (sceneId: number, orderedContentIds: number[]) => {
+export const reorderDialoguesApi = async (sceneId: number, orderedContentIds: number[], base?: Record<number, unknown>) => {
   const response = await request({
     url: `project/dialogues/reorder/${sceneId}`,
     method: 'POST',
     data: {
-      ordered_content_ids: orderedContentIds
+      ordered_content_ids: orderedContentIds, base
     }
   });
   return response.data;
@@ -224,7 +224,7 @@ export async function autoTagEmotions(
 }
 
 /** 台词、顺序、分支、数值变化与自动版本由后端在同一个事务中写入。 */
-export async function saveSceneScript(sceneId: number, dialogues: Dialogue[], replaceIds?: number[]): Promise<any[]> {
-  const response = await request.put(`/project/scenes/${sceneId}/script`, { dialogues, replace_ids: replaceIds })
+export async function saveSceneScript(sceneId: number, dialogues: Dialogue[], replaceIds?: number[], base?: Record<number, unknown>): Promise<any[]> {
+  const response = await request.put(`/project/scenes/${sceneId}/script`, { dialogues, replace_ids: replaceIds, base })
   return response.data.data
 }

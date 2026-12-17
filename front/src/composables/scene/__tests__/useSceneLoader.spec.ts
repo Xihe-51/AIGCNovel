@@ -257,3 +257,17 @@ it('按角色编号批量读取并归组立绘，包含无立绘角色', async (
   expect(state.characters.value[0].avatars).toEqual([])
   expect(state.characters.value[1].avatars[0].avatar_id).toBe(5)
 })
+
+it('台词卡首次初始化数值后再进入恢复草稿流程', async () => {
+  mockHappyPath()
+  const { state, deps, loader } = createLoader()
+  let effectsAtPrompt: any
+  deps.resetHistory.mockImplementation(() => {
+    nextTick(() => { state.dialogues.value[0]._effects = [{ delta: 2 }] })
+  })
+  deps.maybeRestoreDraft.mockImplementation(async () => {
+    effectsAtPrompt = state.dialogues.value[0]._effects
+  })
+  await loader.fetchSceneData()
+  expect(effectsAtPrompt).toEqual([{ delta: 2 }])
+})

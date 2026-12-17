@@ -61,15 +61,18 @@ export function usePlayerNarrative(ctx: PlayerNarrativeContext) {
     nextTick(() => ctx.logCurrentScene())
   })
 
-  // 进入使用某首 BGM 的场景时解锁曲目，同一首只上报一次
-  const unlockedMusic = ref<string[]>([])
+  // 首场景可能先于台词到达。装载完成且最终起播场景可用时再记录。
+  const unlockedMusic = new Set<string>()
   watch(
-    () => currentScene.value.music_url,
+    () => {
+      if (ctx.getLoading() || ctx.getError()) return ''
+      const scene = currentScene.value
+      return scene.music_url && ctx.sceneHasDialogues(scene.scene_id) ? scene.music_url : ''
+    },
     (url) => {
-      if (!url || ctx.getLoading() || !ctx.sceneHasDialogues(currentScene.value.scene_id)) return
-      if (unlockedMusic.value.includes(url)) return
-      unlockedMusic.value.push(url)
-      ctx.unlockMusic(ctx.projectId(), url).catch(() => { /* 非作者或未登录时忽略 */ })
+      if (!url || unlockedMusic.has(url)) return
+      unlockedMusic.add(url)
+      ctx.unlockMusic(ctx.projectId(), url).catch(() => unlockedMusic.delete(url))
     },
     { immediate: true }
   )

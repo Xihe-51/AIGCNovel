@@ -133,35 +133,41 @@ def find_terminal_nodes(node_map, adj) -> List[Any]:
 
 
 def detect_cycles(node_map, adj) -> List[List[Any]]:
-    """DFS 三色标记法检测有向环，返回若干条环路（首尾相同）。"""
-    WHITE, GRAY, BLACK = 0, 1, 2
-    color = {cid: WHITE for cid in node_map}
-    stack: List[Any] = []
+    """用显式栈深度优先遍历，按发现顺序返回环路（首尾相同）。"""
+    finished = set()
     cycles: List[List[Any]] = []
     seen_cycles = set()
 
-    def dfs(u):
-        color[u] = GRAY
-        stack.append(u)
-        for e in adj.get(u, []):
-            v = e.get('target_content_id')
-            if v not in color:
+    for root in node_map:
+        if root in finished:
+            continue
+
+        # 每层保存未遍历的出边，回退时从下一条边继续，保持递归 DFS 的访问顺序。
+        path = [root]
+        positions = {root: 0}
+        frames = [iter(adj.get(root, ()))]
+        while frames:
+            edge = next(frames[-1], None)
+            if edge is None:
+                frames.pop()
+                u = path.pop()
+                del positions[u]
+                finished.add(u)
                 continue
-            if color[v] == WHITE:
-                dfs(v)
-            elif color[v] == GRAY and v in stack:
-                idx = stack.index(v)
-                cyc = stack[idx:] + [v]
-                key = frozenset(cyc)
+
+            v = edge.get('target_content_id')
+            if v not in node_map or v in finished:
+                continue
+            if v in positions:
+                cycle = path[positions[v]:] + [v]
+                key = frozenset(cycle)
                 if key not in seen_cycles:
                     seen_cycles.add(key)
-                    cycles.append(list(cyc))
-        stack.pop()
-        color[u] = BLACK
-
-    for cid in node_map:
-        if color[cid] == WHITE:
-            dfs(cid)
+                    cycles.append(cycle)
+            else:
+                positions[v] = len(path)
+                path.append(v)
+                frames.append(iter(adj.get(v, ())))
     return cycles
 
 

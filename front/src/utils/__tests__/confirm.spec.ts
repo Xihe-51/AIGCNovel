@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ElMessageBox } from 'element-plus'
 import {
   confirmAction,
+  confirmChoice,
   confirmDanger,
   DEFAULT_CANCEL_TEXT,
   DEFAULT_CONFIRM_TEXT,
@@ -77,6 +78,27 @@ describe('confirmAction', () => {
       customClass: 'delete-confirm',
       dangerouslyUseHTMLString: true,
     })
+  })
+})
+
+describe('confirmChoice', () => {
+  it('只有点击取消按钮才返回 cancel', async () => {
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel')
+    await expect(confirmChoice('恢复吗？', { cancelButtonText: '丢弃' })).resolves.toBe('cancel')
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith('恢复吗？', DEFAULT_CONFIRM_TITLE,
+      expect.objectContaining({ distinguishCancelAndClose: true, cancelButtonText: '丢弃' }))
+  })
+
+  it('Esc、关闭按钮与遮罩统一按 close 处理，调用方不能意外关闭区分选项', async () => {
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('close')
+    await expect(confirmChoice('恢复吗？', { distinguishCancelAndClose: false })).resolves.toBe('close')
+    expect(ElMessageBox.confirm).toHaveBeenLastCalledWith('恢复吗？', DEFAULT_CONFIRM_TITLE,
+      expect.objectContaining({ distinguishCancelAndClose: true }))
+  })
+
+  it('异常不会触发取消按钮的操作', async () => {
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce(new Error('无法显示弹窗'))
+    await expect(confirmChoice('恢复吗？')).resolves.toBe('close')
   })
 })
 

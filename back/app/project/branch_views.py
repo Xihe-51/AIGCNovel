@@ -27,6 +27,7 @@ from .branch_service import (
     update_branch,
     validate_project_story,
 )
+from .edit_conflict import EditConflict
 from .permissions import ROLE_EDITOR, ROLE_VIEWER
 from .save_views import _owned_project
 
@@ -79,7 +80,11 @@ def batch_branches(project_id):
     if not isinstance(branches, list):
         return jsonify({'success': False, 'message': 'branches 必须是数组'}), 400
     replace = bool(data.get('replace', True))
-    ok, result = batch_replace_branches(project_id, branches, replace=replace)
+    try:
+        ok, result = batch_replace_branches(project_id, branches, replace=replace,
+                                            base_revision=data.get('base_revision'))
+    except EditConflict as exc:
+        return jsonify(success=False, message=str(exc)), 409
     if not ok:
         return jsonify({'success': False, 'message': result}), 400
     return jsonify({'success': True, 'data': result, 'message': '分支已保存'})

@@ -207,6 +207,7 @@ const props = defineProps({
 const emit = defineEmits(['scene-updated', 'open-graph'])
 
 const {
+	pending, busy, savePending,
 	// 外壳
 	isPanelOpen,
 	panelTab,
@@ -342,6 +343,8 @@ const {
 	paused: () => props.paused,
 	emit
 })
+
+defineExpose({ pending, busy, savePending })
 </script>
 
 <style scoped src="./scene/sceneShell.css"></style>

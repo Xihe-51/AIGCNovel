@@ -21,6 +21,8 @@ import {
 import { formatErrorMessage } from '@/utils/errorMessage'
 
 export interface SceneBranchesContext {
+  getChoiceBase?: (id: number) => any[] | undefined
+  setChoiceBase?: (id: number, branches: any[]) => void
   projectId: Ref<string | number>
   dialogues: Ref<any[]>
   projectNodes: Ref<any[]>
@@ -125,7 +127,9 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
     }
     try {
       const all = await listBranches(Number(projectId.value))
-      dialogue._choices = loadChoices(all.filter(b => b.source_content_id === dialogue.content_id))
+      const rows = all.filter(b => b.source_content_id === dialogue.content_id)
+      ctx.setChoiceBase?.(dialogue.content_id, rows)
+      dialogue._choices = loadChoices(rows)
       delete dialogue._choicesFailed
     } catch (e) {
       dialogue._choices ??= []
@@ -229,7 +233,10 @@ export function useSceneBranches(ctx: SceneBranchesContext) {
     }
     try {
       const pending = dialogue._choices.slice()
-      const saved = await saveNodeChoices(Number(projectId.value), dialogue.content_id, choices)
+      const base = ctx.getChoiceBase?.(dialogue.content_id)
+      const saved = await saveNodeChoices(Number(projectId.value), dialogue.content_id, choices,
+        ...(base ? [base] : []))
+      ctx.setChoiceBase?.(dialogue.content_id, saved)
       // 仅回填主键，保留请求期间继续输入的文案和配图。
       saved.forEach((branch, i) => { pending[i].path_id = branch.path_id })
       ElMessage.success(`已保存 ${saved.length} 个分支选项`)

@@ -7,6 +7,7 @@ from ..models import (BranchPath, BranchPathTranslation, Character, CharacterAva
 from . import project
 from .branch_service import (_branch_to_dict, _content_ids_of_project,
                              _normalize_conditions, _validate_edge)
+from .edit_conflict import EditConflict, check_choices, check_effects, use_remote_line
 from .permissions import ROLE_EDITOR, _owned_project
 from .services import delete_script_rows, save_dialogue
 from .translation_views import _branch_translations_of, _translations_of, TRANSLATION_LANGUAGES
@@ -14,11 +15,12 @@ from .variable_views import MAX_DELTA
 from .version_service import create_version
 
 
-def replace_choices(pid, source, items, valid_ids):
+def replace_choices(pid, source, items, valid_ids, base=None):
     if not isinstance(items, list):
         raise ValueError('选项必须是数组')
     existing = {b.path_id: b for b in BranchPath.query.filter_by(
-        project_id=pid, source_content_id=source).with_for_update()}
+        project_id=pid, source_content_id=source).populate_existing().with_for_update()}
+    check_choices(existing.values(), base)
     targets, kept, result = set(), set(), []
     for i, item in enumerate(items, 1):
         if not isinstance(item, dict):
@@ -74,7 +76,7 @@ def replace_choices(pid, source, items, valid_ids):
     return [_branch_to_dict(edge, translations.get(edge.path_id, {})) for edge in result]
 
 
-def _replace_effects(content_id, effects, variables):
+def _replace_effects(content_id, effects, variables, base=None):
     if not isinstance(effects, list):
         raise ValueError('数值变化必须是数组')
     changes = {}
@@ -88,7 +90,9 @@ def _replace_effects(content_id, effects, variables):
             raise ValueError('同一节点不能重复设置同一个变量')
         if delta:
             changes[vid] = delta
-    existing = {r.variable_id: r for r in ContentEffect.query.filter_by(content_id=content_id)}
+    existing = {r.variable_id: r for r in ContentEffect.query.filter_by(
+        content_id=content_id).populate_existing().with_for_update()}
+    check_effects(existing.values(), base)
     for vid, obj in existing.items():
         if vid not in changes:
             db.session.delete(obj)
@@ -100,18 +104,34 @@ def _replace_effects(content_id, effects, variables):
     return [{'variable_id': vid, 'delta': delta, 'label': variables[vid]} for vid, delta in changes.items()]
 
 
-def _save_scene(scene, rows, replace_ids, user_id):
+def _save_scene(scene, rows, replace_ids, user_id, base=None):
     if not isinstance(rows, list) or not rows or not all(isinstance(d, dict) for d in rows):
         raise ValueError('请提供场景内全部台词')
     pid, sid = scene.project_id, scene.scene_id
     current = {r.content_id: r for r in ScriptContent.query.filter_by(
-        project_id=pid, scene_id=sid).with_for_update()}
+        project_id=pid, scene_id=sid).populate_existing().with_for_update()}
     posted = [d['content_id'] for d in rows if d.get('content_id') is not None]
     # 只有明确选择「替换导入」才允许删除旧行。普通保存缺行视为并发修改。
     if not isinstance(replace_ids, list) or any(type(i) is not int for i in posted + replace_ids):
         raise ValueError('台词编号格式错误')
     if set(posted + replace_ids) != set(current) or len(posted + replace_ids) != len(current):
         raise ValueError('场景中的台词已增删，请刷新后重试')
+    if base is not None:
+        if not isinstance(base, dict) or any(not isinstance(base.get(str(i)), dict)
+                                             or not isinstance(base[str(i)].get('line'), dict)
+                                             for i in current):
+            raise EditConflict('场景基线不完整，未覆盖服务器内容。请重新载入场景。')
+        if replace_ids:
+            edges, effects = {}, {}
+            for edge in BranchPath.query.filter(BranchPath.source_content_id.in_(replace_ids)).with_for_update():
+                edges.setdefault(edge.source_content_id, []).append(edge)
+            for effect in ContentEffect.query.filter(ContentEffect.content_id.in_(replace_ids)).with_for_update():
+                effects.setdefault(effect.content_id, []).append(effect)
+            for cid in replace_ids:
+                old = base[str(cid)]
+                use_remote_line(current[cid], old['line'], None, '待替换台词')
+                check_choices(edges.get(cid, []), old.get('choices'))
+                check_effects(effects.get(cid, []), old.get('effects'))
     if replace_ids:
         create_version(pid, user_id, '替换导入前自动备份', dedupe=False, commit=False)
     chars = {c.character_id for c in Character.query.filter_by(project_id=pid)}
@@ -134,20 +154,30 @@ def _save_scene(scene, rows, replace_ids, user_id):
         previous = current.get(row.get('content_id'))
         was_choice = previous is not None and previous.content_type == '选择'
         data = dict(row, project_id=pid, scene_id=sid, order_num=order)
-        obj, error = save_dialogue(data, row.get('content_id'), commit=False)
-        if error:
-            raise ValueError(f'第 {order} 条台词：{error}')
+        origin = base[str(previous.content_id)] if previous and base is not None else {}
+        merged = previous is not None and use_remote_line(
+            previous, origin.get('line'), data, f'第 {order} 条台词')
+        if merged:
+            if previous.order_num != order or previous.content_type != row['content_type']:
+                raise EditConflict('台词顺序或类型已改变，请重新载入场景后核对。')
+            obj = previous
+        else:
+            obj, error = save_dialogue(data, row.get('content_id'), commit=False)
+            if error:
+                raise ValueError(f'第 {order} 条台词：{error}')
         valid_ids.add(obj.content_id)
         saved = {k: getattr(obj, k) for k in (
             'content_id', 'project_id', 'scene_id', 'character_id', 'avatar_id', 'content_type',
             'content_text', 'emotion', 'branch_condition', 'voice_url', 'order_num')}
+        if merged:
+            saved['_merged'] = True
         saved['translations'] = translations.get(obj.content_id, {})
         if obj.content_type == '选择' and 'choices' in row:
-            saved['choices'] = replace_choices(pid, obj.content_id, row['choices'], valid_ids)
+            saved['choices'] = replace_choices(pid, obj.content_id, row['choices'], valid_ids, origin.get('choices'))
         elif was_choice and obj.content_type != '选择':
-            replace_choices(pid, obj.content_id, [], valid_ids)
+            replace_choices(pid, obj.content_id, [], valid_ids, origin.get('choices'))
         if 'effects' in row:
-            saved['effects'] = _replace_effects(obj.content_id, row['effects'], variables)
+            saved['effects'] = _replace_effects(obj.content_id, row['effects'], variables, origin.get('effects'))
         result.append(saved)
     delete_script_rows(replace_ids)
     return result
@@ -164,6 +194,9 @@ def _commit_edit(pid, label, edit):
         response = jsonify(success=True, data=saved, version_id=version.version_id)
         db.session.commit()
         return response
+    except EditConflict as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409
     except (ValueError, TypeError, KeyError) as exc:
         db.session.rollback()
         return jsonify(success=False, message=str(exc) or '保存数据格式错误'), 400
@@ -178,7 +211,7 @@ def save_scene_script(scene_id):
     scene = Scene.query.filter_by(scene_id=scene_id).with_for_update().first_or_404()
     data = request.get_json(silent=True) or {}
     return _commit_edit(scene.project_id, '保存全部对话',
-                        lambda uid: _save_scene(scene, data.get('dialogues'), data.get('replace_ids', []), uid))
+                        lambda uid: _save_scene(scene, data.get('dialogues'), data.get('replace_ids', []), uid, data.get('base')))
 
 
 @project.route('/branches/<int:project_id>/source/<int:content_id>', methods=['PUT'])
@@ -189,6 +222,6 @@ def save_node_choices(project_id, content_id):
             raise ValueError('请先保存选择节点')
         data = request.get_json(silent=True) or {}
         return replace_choices(project_id, content_id, data.get('choices'),
-                               _content_ids_of_project(project_id))
+                               _content_ids_of_project(project_id), data.get('base'))
 
     return _commit_edit(project_id, '保存选项分支', edit)

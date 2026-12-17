@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { withSetup } from '@/__tests__/helpers'
-import { useSceneHistory } from '@/composables/scene/useSceneHistory'
+import { useSceneHistory, type SceneHistoryContext } from '@/composables/scene/useSceneHistory'
 
 vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: vi.fn() },
@@ -10,14 +10,19 @@ vi.mock('element-plus', () => ({
 
 const DRAFT_KEY = 'scene-draft:12'
 
-function createHistory(initial: any[] = []) {
+function createHistory(
+  initial: any[] = [],
+  saveBase: Pick<SceneHistoryContext, 'getSaveBase' | 'restoreSaveBase'> = {},
+) {
+  const sceneId = ref(12)
   const dialogues = ref<any[]>(JSON.parse(JSON.stringify(initial)))
   const currentIndex = ref(0)
   const clearSelection = vi.fn()
   const reloadDirectives = vi.fn()
 
   const { result, wrapper } = withSetup(() => useSceneHistory({
-    sceneId: () => 12,
+    ...saveBase,
+    sceneId: () => sceneId.value,
     getDialogues: () => dialogues.value,
     setDialogues: (list) => { dialogues.value = list },
     getCurrentIndex: () => currentIndex.value,
@@ -26,7 +31,7 @@ function createHistory(initial: any[] = []) {
     reloadDirectives,
   }))
 
-  return { ...result, dialogues, currentIndex, clearSelection, reloadDirectives, wrapper }
+  return { ...result, sceneId, dialogues, currentIndex, clearSelection, reloadDirectives, wrapper }
 }
 
 beforeEach(() => {
@@ -166,6 +171,17 @@ describe('useSceneHistory / 草稿', () => {
       vi.useRealTimers()
     }
   })
+
+  it('本页保存完成后不能清除其他标签页刚写入的草稿', () => {
+    const h = createHistory([{ content_text: '本页' }])
+    h.markDirty()
+    h.saveDraftNow()
+    const newer = JSON.stringify({ at: Date.now(), dialogues: [{ content_text: '另一页' }] })
+    localStorage.setItem(DRAFT_KEY, newer)
+    h.clearDraft()
+    expect(h.dirty.value).toBe(false)
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(newer)
+  })
 })
 
 describe('useSceneHistory / 文本输入历史', () => {
@@ -237,6 +253,93 @@ describe('useSceneHistory / 草稿恢复', () => {
     await h.maybeRestoreDraft()
     expect(h.dialogues.value).toEqual([{ content_text: 'draft' }])
     expect(h.dirty.value).toBe(true)
+    h.clearDraft()
+    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+  })
+
+  it('恢复时沿用草稿写入时的服务端基线', async () => {
+    const base = [{ content_id: 42, content_text: '原始台词' }]
+    const writer = createHistory([{ content_text: '草稿' }], { getSaveBase: () => base })
+    writer.markDirty()
+    writer.saveDraftNow()
+    writer.wrapper.unmount()
+
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as any)
+    const restoreSaveBase = vi.fn()
+    const h = createHistory([{ content_text: '其他页保存的台词' }], { restoreSaveBase })
+    await h.maybeRestoreDraft()
+    expect(restoreSaveBase).toHaveBeenCalledWith(base)
+    expect(h.dialogues.value).toEqual([{ content_text: '草稿' }])
+  })
+
+  it('关闭弹窗保留草稿，下次打开仍可恢复', async () => {
+    const raw = JSON.stringify({ at: Date.now(), dialogues: [{ content_text: '草稿' }] })
+    localStorage.setItem(DRAFT_KEY, raw)
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('close')
+    const restoreSaveBase = vi.fn()
+    const h = createHistory([{ content_text: '原文' }], { restoreSaveBase })
+    await h.maybeRestoreDraft()
+    expect(ElMessageBox.confirm).toHaveBeenCalledWith(expect.any(String), '恢复草稿',
+      expect.objectContaining({ distinguishCancelAndClose: true, cancelButtonText: '丢弃' }))
+    expect(h.dialogues.value).toEqual([{ content_text: '原文' }])
+    expect(h.dirty.value).toBe(false)
+    expect(restoreSaveBase).not.toHaveBeenCalled()
+    h.clearDraft()
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(raw)
+
+    vi.mocked(ElMessageBox.confirm).mockResolvedValueOnce('confirm' as any)
+    await h.maybeRestoreDraft()
+    expect(h.dialogues.value).toEqual([{ content_text: '草稿' }])
+  })
+
+  it.each(['cancel', 'confirm'])('弹窗打开后其他页面更新的草稿不受旧操作 %s 影响', async action => {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ at: 1, dialogues: [{ content_text: '旧草稿' }] }))
+    if (action === 'cancel') vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel')
+    else vi.mocked(ElMessageBox.confirm).mockResolvedValueOnce('confirm' as any)
+    const h = createHistory([{ content_text: '原文' }])
+    const pending = h.maybeRestoreDraft()
+    const newer = JSON.stringify({ at: 2, dialogues: [{ content_text: '新草稿' }] })
+    localStorage.setItem(DRAFT_KEY, newer)
+    await pending
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(newer)
+    expect(h.dialogues.value).toEqual([{ content_text: '原文' }])
+    expect(h.dirty.value).toBe(false)
+  })
+
+  it('切换场景后之前的丢弃操作不能删除任一场景的草稿', async () => {
+    const raw = JSON.stringify({ at: 1, dialogues: [{ content_text: '草稿' }] })
+    localStorage.setItem(DRAFT_KEY, raw)
+    localStorage.setItem('scene-draft:13', raw)
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel')
+    const h = createHistory()
+    const pending = h.maybeRestoreDraft()
+    h.sceneId.value = 13
+    await pending
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(raw)
+    expect(localStorage.getItem('scene-draft:13')).toBe(raw)
+  })
+
+  it('编辑器已经卸载时不再响应旧弹窗的丢弃操作', async () => {
+    const raw = JSON.stringify({ at: 1, dialogues: [{ content_text: '草稿' }] })
+    localStorage.setItem(DRAFT_KEY, raw)
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel')
+    const h = createHistory()
+    const pending = h.maybeRestoreDraft()
+    h.wrapper.unmount()
+    await pending
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(raw)
+  })
+
+  it('恢复前本页已经修改的台词不会被旧弹窗覆盖', async () => {
+    const raw = JSON.stringify({ at: 1, dialogues: [{ content_text: '草稿' }] })
+    localStorage.setItem(DRAFT_KEY, raw)
+    vi.mocked(ElMessageBox.confirm).mockResolvedValueOnce('confirm' as any)
+    const h = createHistory([{ content_text: '原文' }])
+    const pending = h.maybeRestoreDraft()
+    h.dialogues.value[0].content_text = '最新修改'
+    await pending
+    expect(h.dialogues.value[0].content_text).toBe('最新修改')
+    expect(localStorage.getItem(DRAFT_KEY)).toBe(raw)
   })
 
   it('丢弃草稿时删除 localStorage 且不改台词', async () => {

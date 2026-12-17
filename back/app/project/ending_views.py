@@ -12,6 +12,7 @@ from ..models import Ending, EndingUnlock, ProjectVariable, ScriptContent, Proje
 from ..security import current_user_id
 from . import project
 from .permissions import ROLE_EDITOR
+from .published import playback_snapshot
 from .save_views import _owned_project, _readable_project
 
 CONDITION_OPS = ('>', '>=', '<', '<=', '==', '!=')
@@ -158,7 +159,7 @@ def delete_ending(project_id, ending_id):
     # CG 图鉴若绑定该结局，解绑为「初始可见」，避免外键约束报错
     ProjectCG.query.filter_by(unlock_ending_id=ending_id).update(
         {'unlock_ending_id': None}, synchronize_session=False)
-    EndingUnlock.query.filter_by(ending_id=ending_id).delete(synchronize_session=False)
+    # 已发布的快照仍引用此 ID，玩家解锁记录随项目彻底删除。
     db.session.delete(row)
     db.session.commit()
     return jsonify({'success': True, 'message': '结局已删除'})
@@ -167,16 +168,20 @@ def delete_ending(project_id, ending_id):
 @project.route('/endings/<int:project_id>/<int:ending_id>/unlock', methods=['POST'])
 def unlock_ending(project_id, ending_id):
     """标记当前用户达成某结局（幂等）。"""
-    _, err = _readable_project(project_id)
+    project_row, err = _readable_project(project_id)
     if err:
         return err
 
-    row = Ending.query.filter_by(project_id=project_id, ending_id=ending_id).first()
-    if not row:
+    uid = current_user_id()
+    _, snap = playback_snapshot(project_row, uid)
+    if snap is None:
+        available = Ending.query.filter_by(project_id=project_id, ending_id=ending_id).first() is not None
+    else:
+        available = any(e['ending_id'] == ending_id for e in snap['endings'])
+    if not available:
         return jsonify({'success': False, 'message': '结局不存在'}), 404
 
-    uid = current_user_id()
-    existed = EndingUnlock.query.filter_by(user_id=uid, ending_id=ending_id).first()
+    existed = EndingUnlock.query.filter_by(project_id=project_id, user_id=uid, ending_id=ending_id).first()
     if not existed:
         db.session.add(EndingUnlock(user_id=uid, project_id=project_id, ending_id=ending_id))
         db.session.commit()

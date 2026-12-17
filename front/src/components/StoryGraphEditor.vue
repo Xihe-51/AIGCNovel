@@ -1,5 +1,5 @@
 <template>
-  <div ref="rootRef" class="sge-root">
+  <div ref="rootRef" class="sge-root" :inert="saving || undefined">
     <!-- 工具栏 -->
     <div class="sge-toolbar">
       <div class="sge-info">
@@ -45,7 +45,7 @@
         <span class="sge-zoom">{{ Math.round(scale * 100) }}%</span>
         <button class="sge-btn" @click="zoom(0.1)">＋</button>
         <button class="sge-btn" @click="resetView">重置视图</button>
-        <button class="sge-btn" @click="reload">刷新</button>
+        <button class="sge-btn" :disabled="loading || saving" @click="reload">刷新</button>
         <button class="sge-btn primary" :disabled="!dirty || saving" @click="saveTopology">
           {{ saving ? '保存中…' : '保存拓扑' }}
         </button>
@@ -253,20 +253,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useStoryGraphEditor } from '@/composables/storyGraph/useStoryGraphEditor'
 import { NODE_W, nodeToneClass, snippetText } from '@/utils/storyGraph'
 
-const props = defineProps<{ projectId: number; focusContentId?: number | null }>()
+const props = withDefaults(defineProps<{ projectId: number; focusContentId?: number | null; active?: boolean }>(), { active: true })
 
 const emit = defineEmits<{
   (e: 'locate', sceneId: number, contentId: number | null): void
+  (e: 'saved'): void
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLElement | null>(null)
 
 const controller = useStoryGraphEditor({
+  active: () => props.active,
+  onSaved: () => emit('saved'),
   projectId: () => props.projectId,
   focusContentId: () => props.focusContentId,
   rootRef,
@@ -340,7 +343,7 @@ const {
   saveTopology,
 } = controller
 
-defineExpose({ reload })
+defineExpose({ reload, pending: dirty, busy: computed(() => saving.value || loading.value), savePending: saveTopology })
 </script>
 
 <style scoped lang="scss" src="./storyGraphEditor.scss"></style>

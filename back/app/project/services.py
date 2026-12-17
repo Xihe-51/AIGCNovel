@@ -14,6 +14,7 @@ from ..models import Project, Character, CharacterAvatar, CharacterAvatarLayer, 
     ProjectRelease, ProjectSource, MusicUnlock, ContentTranslation, SceneTranslation, BranchPathTranslation, \
     CharacterNameTranslation, ProjectMember
 from .permissions import resolve_project_role
+from .asset_files import release_files
 
 # 配音导演：台词情绪标签（批量配音按情绪微调 TTS 语速/音调）
 EMOTION_OPTIONS = ('平静', '犹豫', '生气', '哭腔', '低声')
@@ -206,7 +207,7 @@ def _template_def(template_type):
 
 
 def _delete_endings_for_contents(content_ids):
-    """删除引用这些剧情节点的结局及其解锁记录（结局外键引用 script_contents）。"""
+    """删除引用这些剧情节点的草稿结局，保留已发布版本的解锁记录。"""
     if not content_ids:
         return 0
     ending_ids = [
@@ -218,49 +219,9 @@ def _delete_endings_for_contents(content_ids):
         ProjectCG.query.filter(
             ProjectCG.unlock_ending_id.in_(ending_ids)
         ).update({'unlock_ending_id': None}, synchronize_session=False)
-        EndingUnlock.query.filter(
-            EndingUnlock.ending_id.in_(ending_ids)
-        ).delete(synchronize_session=False)
     return Ending.query.filter(
         Ending.content_id.in_(content_ids)
     ).delete(synchronize_session=False)
-
-
-def _is_project_upload(file_url, project_id):
-    """判断文件是否属于该项目自己的上传目录（static/project/<id>/）。
-
-    删除项目时只能清理本项目目录下的文件：场景/角色/CG 可能引用其他项目
-    或市场素材的地址，直接按 URL 删除会误删别人的素材。
-    """
-    rel = str(file_url or '').lstrip('/')
-    if rel.startswith('static/'):
-        rel = rel[len('static/'):]
-    return rel.startswith(f'project/{int(project_id)}/')
-
-
-def _safe_delete_file(file_url):
-    """
-    安全删除文件
-
-    :param file_url: 文件的相对路径或URL
-    """
-    if not file_url:
-        return
-
-    try:
-        # 构建完整文件路径（基于 app/static 的绝对路径，不依赖进程工作目录）
-        rel = str(file_url).lstrip('/')
-        if rel.startswith('static/'):
-            rel = rel[len('static/'):]
-        file_path = os.path.abspath(os.path.join(STATIC_ROOT, rel))
-        # 防止路径穿越，删到 static 之外
-        if not file_path.startswith(os.path.abspath(STATIC_ROOT) + os.sep):
-            return
-        if os.path.exists(file_path):
-            os.remove(file_path)
-            print(f"文件删除成功: {file_path}")
-    except Exception as e:
-        print(f"文件删除失败 {file_url}: {e}")
 
 
 def _copy_cover_for_import(cover_url):
@@ -284,23 +245,6 @@ def _copy_cover_for_import(cover_url):
     filename = f"imported_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:8]}{ext}"
     shutil.copyfile(src, os.path.join(directory, filename))
     return f'/static/uploads/covers/{filename}'
-
-
-def _delete_project_files(project_id):
-    """
-    删除项目相关的所有文件
-
-    :param project_id: 项目ID
-    """
-    try:
-        # 删除项目的整个静态文件目录
-        project_static_dir = os.path.join(STATIC_ROOT, 'project', str(project_id))
-        if os.path.exists(project_static_dir):
-            import shutil
-            shutil.rmtree(project_static_dir)
-            print(f"项目静态目录删除成功: {project_static_dir}")
-    except Exception as e:
-        print(f"删除项目静态目录失败: {e}")
 
 
 def save_uploaded_file(file, project_id):
@@ -331,10 +275,8 @@ def save_uploaded_file(file, project_id):
     if not file_type:
         return None  # 不支持的文件类型
 
-    # 生成新的文件名 (使用当前系统时间)
-    now = datetime.now()
-    timestamp = now.strftime("%Y%m%d_%H%M%S_%f")[:-3]
-    new_filename = f"{timestamp}.{ext}"
+    # 同时上传也不能让新文件覆盖已有版本正在使用的地址。
+    new_filename = f"{uuid.uuid4().hex}.{ext}"
     upload_dir = os.path.join(STATIC_ROOT, 'project', str(project_id), file_type)
     try:
         os.makedirs(upload_dir, exist_ok=True)
@@ -653,39 +595,10 @@ def delete_project(project_id, user_id):
     try:
         print(f"开始删除项目 {project_id} 及其关联数据...")
 
-        # 1. 收集需要删除的文件路径（在删除数据库记录前收集）
-        files_to_delete = []
-
-        # 项目封面：只有没有其他项目共用同一张封面时才删除文件，
-        # 避免导入项目与源项目共用封面时误删对方文件。
-        if project.cover_url:
-            shared_cover = Project.query.filter(
-                Project.project_id != project_id,
-                Project.cover_url == project.cover_url,
-            ).first()
-            if not shared_cover:
-                files_to_delete.append(project.cover_url)
-
-        # 场景的背景和音乐
+        # 封面放在项目目录外。项目清空后再核对其他草稿与快照的素材引用。
+        cover_url = project.cover_url
         scenes = Scene.query.filter_by(project_id=project_id).all()
-        for scene in scenes:
-            if _is_project_upload(scene.background_url, project_id):
-                files_to_delete.append(scene.background_url)
-            if _is_project_upload(scene.music_url, project_id):
-                files_to_delete.append(scene.music_url)
-
-        # 角色头像
         characters = Character.query.filter_by(project_id=project_id).all()
-        for character in characters:
-            avatars = CharacterAvatar.query.filter_by(character_id=character.character_id).all()
-            for avatar in avatars:
-                if _is_project_upload(avatar.image_url, project_id):
-                    files_to_delete.append(avatar.image_url)
-
-        # CG 图鉴图片（仅删除项目内上传的，市场素材文件不属于本项目）
-        for cg in ProjectCG.query.filter_by(project_id=project_id).all():
-            if cg.image_url and not cg.resource_id and _is_project_upload(cg.image_url, project_id):
-                files_to_delete.append(cg.image_url)
 
         # 2. 先删除分支路径：branch_paths 同时外键引用 script_contents 的起点/终点，
         #    必须在删除对话之前清理，否则 MySQL 会报 1451 外键约束（实测：有分支的项目删不掉）
@@ -732,7 +645,7 @@ def delete_project(project_id, user_id):
             ).delete(synchronize_session=False)
             print(f"  删除 {scene_translation_count} 条场景译文")
 
-        # 2.2 删除玩家已读与存档（read_records 外键引用 script_contents；save_slots 引用 project）
+        # 2.2 彻底删除项目时统一清理玩家进度。
         read_count = ReadRecord.query.filter_by(project_id=project_id).delete(
             synchronize_session=False)
         save_count = SaveSlot.query.filter_by(project_id=project_id).delete(
@@ -833,12 +746,7 @@ def delete_project(project_id, user_id):
         db.session.commit()
         print(f"  数据库记录删除成功")
 
-        # 9. 删除相关文件
-        for file_url in files_to_delete:
-            _safe_delete_file(file_url)
-
-        # 10. 删除项目的整个静态文件目录
-        _delete_project_files(project_id)
+        release_files(STATIC_ROOT, project_id, cover=cover_url)
 
         print(f"项目 {project_id} 删除完成")
         return True, "项目删除成功"
@@ -883,7 +791,7 @@ def save_upload_file(file, sub_folder='covers'):
         # 安全文件名
         filename = secure_filename(file.filename)
         # 生成唯一文件名
-        unique_filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}_{filename}"
+        unique_filename = f"{uuid.uuid4().hex}_{filename}"
         # 保存路径
         save_path = os.path.join(STATIC_ROOT, 'uploads', sub_folder)
         os.makedirs(save_path, exist_ok=True)
@@ -991,7 +899,7 @@ def add_character_avatar_layer(file, avatar_id, layer_name=None,
     except Exception as e:
         print(f'差分层保存失败: {e}')
         db.session.rollback()
-        _safe_delete_file(image_url)
+        release_files(STATIC_ROOT, character.project_id, [image_url])
         return None
 
 
@@ -1026,10 +934,14 @@ def delete_character_avatar_layer(layer_id):
     if not layer:
         return False
     image_url = layer.image_url
+    project_id = (db.session.query(Character.project_id)
+                  .join(CharacterAvatar, CharacterAvatar.character_id == Character.character_id)
+                  .filter(CharacterAvatar.avatar_id == layer.avatar_id).scalar())
     try:
         db.session.delete(layer)
         db.session.commit()
-        _safe_delete_file(image_url)
+        if project_id:
+            release_files(STATIC_ROOT, project_id, [image_url])
         return True
     except Exception as e:
         print(f'差分层删除失败: {e}')
@@ -1324,25 +1236,17 @@ def delete_character_avatar(avatar_id):
         ScriptContent.query.filter_by(avatar_id=avatar_id).update(
             {'avatar_id': None}, synchronize_session=False)
 
-        # 差分层随之删除：先记下文件地址，记录删掉后再清文件
+        # 差分层跟随删除，先记下地址。已发布版本与其他草稿仍可能使用相同图片。
+        project_id = db.session.query(Character.project_id).filter_by(character_id=avatar.character_id).scalar()
+        image_url = avatar.image_url
         layer_files = [l.image_url for l in _avatar_layers_of(avatar_id)]
         CharacterAvatarLayer.query.filter_by(avatar_id=avatar_id).delete(
             synchronize_session=False)
 
-        # 构建图片文件路径（绝对路径，避免受启动目录影响）
-        rel = str(avatar.image_url or '').lstrip('/')
-        if rel.startswith('static/'):
-            rel = rel[len('static/'):]
-        image_path = os.path.abspath(os.path.join(STATIC_ROOT, rel))
-        # 删除数据库记录
         db.session.delete(avatar)
         db.session.commit()
-
-        # 删除图片文件（仅限 static 目录内）
-        if image_path.startswith(os.path.abspath(STATIC_ROOT) + os.sep) and os.path.exists(image_path):
-            os.remove(image_path)
-        for file_url in layer_files:
-            _safe_delete_file(file_url)
+        if project_id:
+            release_files(STATIC_ROOT, project_id, [image_url, *layer_files])
 
         return True
     except Exception as e:
@@ -1547,7 +1451,7 @@ def delete_script_rows(content_ids):
         BranchPathTranslation.query.filter(BranchPathTranslation.path_id.in_(paths)).delete(
             synchronize_session='fetch')
         edges.delete(synchronize_session='fetch')
-    for model in (ContentEffect, ContentTranslation, ContentDirective, ReadRecord):
+    for model in (ContentEffect, ContentTranslation, ContentDirective):
         model.query.filter(model.content_id.in_(content_ids)).delete(synchronize_session='fetch')
     _delete_endings_for_contents(content_ids)
     ScriptContent.query.filter(ScriptContent.content_id.in_(content_ids)).delete(
@@ -1835,10 +1739,11 @@ def reorder_dialogues(scene_id, ordered_content_ids):
         # 创建对话ID到对话对象的映射
         dialogue_map = {d.content_id: d for d in dialogues}
 
-        # 验证所有提供的对话ID都属于该场景
-        for content_id in ordered_content_ids:
-            if content_id not in dialogue_map:
-                return False, f"对话ID {content_id} 不属于该场景或不存在"
+        # 重排必须是整场台词的一次排列，缺行或重复行会产生相同的顺序号。
+        if (any(type(cid) is not int for cid in ordered_content_ids)
+                or len(ordered_content_ids) != len(dialogue_map)
+                or set(ordered_content_ids) != set(dialogue_map)):
+            return False, '排序必须包含当前场景的每条台词且仅一次'
 
         # 按新顺序更新order_num
         for new_order, content_id in enumerate(ordered_content_ids, 1):

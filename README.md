@@ -113,7 +113,22 @@ CREATE DATABASE aigc DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 # 服务地址 http://127.0.0.1:8088
 ```
 
-服务启动时会自动执行 `db.create_all()` 补齐**缺失的表**；但它**不会修改已有表结构**，所以升级后新增的列需要手工 `ALTER TABLE`。
+开发环境默认通过 `db.create_all()` 补齐缺失的表。已有表结构需要按迁移历史升级。
+
+#### 已有数据库升级
+
+先备份数据库及 `back/static`。在 `back` 目录激活虚拟环境，确认 `.env` 指向要升级的数据库。以下命令适用于已由 Alembic 管理、当前版本为 `7b5c1d9e4a20` 的库，在启动新版服务前执行。
+
+```powershell
+$env:AUTO_CREATE_TABLES = "false"
+python -m flask --app manage:app db current
+python -m flask --app manage:app db upgrade
+python -m flask --app manage:app db current
+```
+
+本次迁移先增加成就归档字段（`4f2dac9be731`），再解除已读、结局进度对草稿行的外键依赖（`d23c6a87be94`），保留玩家和作品约束。玩家进度若仍引用仅在发布版中存在的节点或结局，降级前要先恢复对应的草稿行。
+
+如果旧库由 `create_all()` 建表且 `db current` 没有版本号，请先在备份副本中核对现有结构与历史迁移。仅在结构与 `7b5c1d9e4a20` 一致时执行 `python -m flask --app manage:app db stamp 7b5c1d9e4a20` 登记基线，再运行升级。直接对已有表重放建库迁移会报错。
 
 > 默认关闭热重载（`watchdog` 会监视整个 `site-packages`，加载 torch 时误触发重载会直接 crash）。改完 Python 代码请手动重启，或临时设置 `FLASK_USE_RELOADER=1`。
 

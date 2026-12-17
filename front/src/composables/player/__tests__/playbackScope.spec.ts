@@ -12,6 +12,23 @@ const mockResponse = (version?: number): AxiosAdapter => async config => ({
 })
 
 describe('播放器版本选择', () => {
+  it('已读和结局解锁绑定起播版本，编辑结局不附带播放参数', async () => {
+    const stop = installPlaybackScope(3, true)
+    localStorage.setItem('token', 'test.' + btoa('{"identity":1}') + '.test')
+    try {
+      await request.get('/project/project/3', { adapter: mockResponse(8) })
+      for (const path of ['/project/reads/3', '/project/endings/3/7/unlock', '/project/music_gallery/3/unlock']) {
+        const write = await request.post(path, {}, { adapter: mockResponse() })
+        expect(write.config.params).toEqual({ play_project: 3, play_version: 8, release: 1 })
+      }
+      const draft = await request.post('/project/endings/3', {}, { adapter: mockResponse() })
+      expect(draft.config.params).toBeUndefined()
+    } finally {
+      stop()
+      localStorage.removeItem('token')
+    }
+  })
+
   it('正式链接先查版本，后续请求固定同一版，退出后不影响编辑器', async () => {
     const stop = installPlaybackScope(3, true)
     try {

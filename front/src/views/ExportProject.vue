@@ -228,7 +228,7 @@
 </template>
 
 <script setup>
-import { defineProps, getCurrentInstance, onBeforeUnmount } from 'vue'
+import { defineProps, getCurrentInstance, onUnmounted } from 'vue'
 import { installPlaybackScope } from '@/composables/player/playbackScope'
 import { useRoute } from 'vue-router'
 import { BASE_URL } from '@/utils/request'
@@ -265,9 +265,9 @@ const props = defineProps({
 })
 
 const route = useRoute()
-if (!props.releaseMode) {
-  onBeforeUnmount(installPlaybackScope(Number(props.projectId), route.query.release === '1'))
-}
+const disposePlaybackScope = props.releaseMode
+  ? null
+  : installPlaybackScope(Number(props.projectId), route.query.release === '1')
 
 // 编排层：基础状态 + 演出推进（开局装载 / 叙事位置 / 条件 / 音频 / 舞台 / 推进 / 存档副作用）
 const core = usePlayerController({
@@ -279,6 +279,8 @@ const core = usePlayerController({
 
 // 面板域：存档槽位 / 章节 / 鉴赏 / 更新日志 / 演出编辑 / 输入接入
 const panels = usePlayerPanels(core)
+// 控制器的卸载钩子会补发未提交的已读记录，保留版本选择直至补发开始。
+if (disposePlaybackScope) onUnmounted(disposePlaybackScope)
 
 const {
 	playerSettings,

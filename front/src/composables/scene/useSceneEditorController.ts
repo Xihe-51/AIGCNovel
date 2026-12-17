@@ -7,6 +7,7 @@ import { useSceneTranslations } from '@/composables/scene/useSceneTranslations'
 import { useSceneNodeEditors } from '@/composables/scene/useSceneNodeEditors'
 import { useSceneVoiceBatch, EMOTION_OPTIONS } from '@/composables/scene/useSceneVoiceBatch'
 import { useSceneVoiceDirector } from '@/composables/scene/useSceneVoiceDirector'
+import { createScriptBase } from './scriptBase'
 import { useSceneHistory } from '@/composables/scene/useSceneHistory'
 import { useSceneSelection } from '@/composables/scene/useSceneSelection'
 import { useSceneScriptImport } from '@/composables/scene/useSceneScriptImport'
@@ -53,6 +54,12 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   const dragOverBg = ref(false)
   const dragOverMusic = ref(false)
   const dialogues = ref<any[]>([])
+  const base = createScriptBase()
+  const saveLine = async (row: any) => {
+    const saved = await saveDialogues(row, base.get()[row.content_id]?.line)
+    base.setLine(saved)
+    return saved
+  }
   // 场景播放条件（剧情锁）：见 useSceneLock
   const {
     sceneLockMode,
@@ -87,6 +94,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     maybeRestoreDraft,
   } = useSceneHistory({
     sceneId,
+    getSaveBase: base.get,
+    restoreSaveBase: base.restore,
     getDialogues: () => dialogues.value,
     setDialogues: (list: any[]) => { dialogues.value = list },
     getCurrentIndex: () => currentDialogueIndex.value,
@@ -131,6 +140,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     openVoiceBatch,
     runVoiceBatch,
   } = useSceneVoiceBatch({
+    saveLine,
     onRowCreated: () => { clearHistory(); markDirty() },
     projectId,
     scene,
@@ -304,6 +314,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     removeEffect,
     saveDialogueEffects,
   } = useSceneNodeEditors({
+    getEffectBase: (id) => base.get()[id]?.effects,
+    setEffectBase: base.setEffects,
     projectId,
     dialogues,
     variables,
@@ -403,10 +415,20 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     markDirty,
     clearDraft,
     clearSelection,
-    saveDialogues,
+    saveDialogues: saveLine,
     deleteDialogueApi: apiDeleteDialogue,
-    reorderDialoguesApi,
-    saveSceneScript,
+    reorderDialoguesApi: async (id, ids) => {
+      const response = await reorderDialoguesApi(id, ids, base.get())
+      if (response.success) {
+        for (const line of response.data) {
+          const origin = base.get()[line.content_id]
+          if (origin) origin.line.order_num = line.order_num
+        }
+      }
+      return response
+    },
+    saveSceneScript: (id, rows, removed) => saveSceneScript(id, rows, removed, base.get()),
+    onSaved: base.saved,
   })
 
   // ==================== 译文：逐句 / 场景 / 选项（见 useSceneTranslations） ====================
@@ -442,6 +464,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
 
   // ==================== 素材上传：背景图 / 背景音乐 / 语音（见 useSceneUploads） ====================
   const { handleBackgroundUpload, handleMusicUpload, handleVoiceUpload } = useSceneUploads({
+    markDirty,
     projectId,
     scene,
     dialogues,
@@ -476,6 +499,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     clearChoiceImage,
     saveChoices,
   } = useSceneBranches({
+    getChoiceBase: (id) => base.get()[id]?.choices,
+    setChoiceBase: base.setChoices,
     projectId,
     dialogues,
     projectNodes,
@@ -487,6 +512,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
 
   // ==================== 场景数据装载：场景 / 节点 / 变量 / 角色 / 台词一次拉齐（见 useSceneLoader） ====================
   const { fetchSceneData } = useSceneLoader({
+    resetBase: base.reset,
     sceneId,
     focusContentId,
     scene,
@@ -649,6 +675,19 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     persistScene: () => persistSceneSettings({ silent: true, version: false }),
   })
 
+  const busy = computed(() => loading.value || sceneSaving.value || !sceneReady.value || voiceBatchRunning.value)
+  const pending = computed(() => dirty.value || sceneDirty.value)
+  const savePending = async () => {
+    if (busy.value) return false
+    flushTextHistory()
+    if (dirty.value && !await saveAllDialogues()) return false
+    if (sceneDirty.value) {
+      cancelScheduledSave()
+      await persistSceneSettings()
+    }
+    return !pending.value && !busy.value
+  }
+
   onMounted(() => {
     fetchSceneData()
   })
@@ -666,6 +705,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   })
 
   return {
+    pending, busy, savePending,
     // 外壳
     isPanelOpen,
     panelTab,

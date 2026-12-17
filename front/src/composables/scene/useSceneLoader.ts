@@ -53,6 +53,7 @@ export interface SceneLoaderContext {
   loadJumpMap: () => Promise<Map<number, any[]> | null>
   loadFsmStates: () => void
   ensureChoices: (dialogue: any, force: boolean, groups: Map<number, any[]> | null) => Promise<any>
+  resetBase?: (rows: any[], groups: Map<number, any[]> | null, effects: Record<string, any[]>) => void
   resetHistory: () => void
   maybeRestoreDraft: () => Promise<void> | void
   focusDialogueByContentId: (contentId: any) => void
@@ -130,11 +131,14 @@ export function useSceneLoader(ctx: SceneLoaderContext) {
       const rows = sortDialoguesByOrder(dialoguesData)
       await Promise.all(rows.filter(d => d.content_type === '选择')
         .map(d => ctx.ensureChoices(d, false, groups)))
+      ctx.resetBase?.(rows, groups, effectsMap.value)
       dialogues.value = rows
       ctx.loadFsmStates()
 
       // 重置历史，并检查是否有上次未保存的本地草稿
       ctx.resetHistory()
+      // 台词卡首次渲染会初始化 _effects。先完成这次渲染，再记录恢复弹窗的比较基准。
+      await nextTick()
       await ctx.maybeRestoreDraft()
 
       nextTick(() => {

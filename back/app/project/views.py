@@ -23,6 +23,7 @@ from .. import db, STATIC_ROOT
 from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, ScriptContent, Character, BranchPath, \
     ProjectMember
 from ..security import current_user_id
+from .edit_conflict import EditConflict, use_remote_line
 from .services import _UNSET
 from .published import playback_response, public_metadata, published_snapshot
 from .save_views import _owned_project
@@ -41,6 +42,13 @@ def _iso(dt):
 READONLY_POST_ENDPOINTS = frozenset({
     'project.validate_story',
     'project.story_compile_preview',
+})
+
+# 这些端点只更新当前玩家自己的进度。它们不编辑作品，也不应触发旧版作品冻结。
+PLAYER_PROGRESS_ENDPOINTS = frozenset({
+    'project.upsert_save', 'project.delete_save',
+    'project.mark_reads', 'project.clear_reads',
+    'project.unlock_ending', 'project.unlock_music',
 })
 
 
@@ -187,8 +195,7 @@ def _project_id_from_request():
 @project.before_request
 def _project_scope_guard():
     """
-    项目角色校验：除公开项目列表外，任何项目/角色/场景/对话/分支操作都必须
-    属于当前登录用户或其为项目成员；viewer（只读协作者）不允许写操作。
+    项目内容仅限有编辑权限的成员修改。可阅读作品的登录用户可记录自己的进度。
     """
     if request.method == 'OPTIONS':
         return None
@@ -232,6 +239,8 @@ def _project_scope_guard():
         return jsonify({'success': False, 'message': '项目不存在或无权访问'}), 404
 
     role = resolve_project_role(project_row, uid)
+    if request.endpoint in PLAYER_PROGRESS_ENDPOINTS and (role or project_row.is_public):
+        return None
     if role is None:
         # 公开项目的只读访问（他人可预览 /view/:projectId），写操作仍严格限制
         if request.method in ('GET', 'HEAD') and bool(project_row.is_public):
@@ -1068,20 +1077,19 @@ def cutout_character_avatar(avatar_id):
             'message': '抠图处理失败，请重试；若反复失败可换一张图片',
         }), 500
 
+    # 抠图属于草稿编辑，原始 PNG 和历史抠图结果都可能仍被发布版引用。
+    from uuid import uuid4
+    new_path = os.path.join(project_root, 'image', f'{uuid4().hex}_cutout.png')
     try:
-        ext = os.path.splitext(source_abs)[1].lower()
-        if ext == '.png':
-            result.save(source_abs, 'PNG')
-            new_url = avatar.image_url
-        else:
-            base = os.path.splitext(source_abs)[0]
-            new_path = base + '_cutout.png'
-            result.save(new_path, 'PNG')
-            new_url = '/static/' + os.path.relpath(new_path, STATIC_ROOT).replace('\\', '/')
-            avatar.image_url = new_url
-            db.session.commit()
+        os.makedirs(os.path.dirname(new_path), exist_ok=True)
+        result.save(new_path, 'PNG')
+        new_url = '/static/' + os.path.relpath(new_path, STATIC_ROOT).replace(os.sep, '/')
+        avatar.image_url = new_url
+        db.session.commit()
     except Exception as e:
         db.session.rollback()
+        if os.path.isfile(new_path):
+            os.remove(new_path)
         print(f'抠图保存失败: {e}')
         return jsonify({
             'success': False,
@@ -1656,6 +1664,18 @@ def update_dialogue(content_id):
         scene_row = db.session.get(Scene, payload_scene)
         if not scene_row or int(scene_row.project_id) != int(existing.project_id):
             return jsonify({'success': False, 'message': '场景不属于当前项目'}), 400
+        if data.get('base') is not None:
+            current = (ScriptContent.query.filter_by(content_id=content_id)
+                       .populate_existing().with_for_update().first())
+            if current is None:
+                return jsonify(success=False, message='台词已删除，请重新载入场景'), 409
+            try:
+                use_remote_line(current, data['base'], None, '该台词')
+            except ValueError as exc:
+                return jsonify(success=False, message=str(exc)), 400
+            except EditConflict as exc:
+                db.session.rollback()
+                return jsonify(success=False, message=str(exc)), 409
         dialogue, error = save_dialogue(data, content_id)
 
         if error:
@@ -1763,6 +1783,16 @@ def reorder_dialogues_api(scene_id):
         if err:
             return err
 
+        if 'base' in data:
+            base = data['base']
+            current = (ScriptContent.query.filter_by(scene_id=scene_id)
+                       .populate_existing().with_for_update().all())
+            if not isinstance(base, dict) or any(
+                    not isinstance(base.get(str(row.content_id)), dict)
+                    or not isinstance(base[str(row.content_id)].get('line'), dict)
+                    or base[str(row.content_id)]['line'].get('order_num') != row.order_num
+                    for row in current):
+                return jsonify(success=False, message='其他窗口已修改台词顺序，请重新载入场景'), 409
         # 调用业务函数处理排序
         success, error = reorder_dialogues(scene_id, data['ordered_content_ids'])
         if not success:

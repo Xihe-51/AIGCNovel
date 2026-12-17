@@ -401,7 +401,7 @@
 	onMounted(fetchScenes)
 	watch(() => props.projectId, fetchScenes)
 
-	defineExpose({ reload: fetchScenes })
+	defineExpose({ reload: fetchScenes, scenes })
 </script>
 
 <style scoped src="./scene/sceneListShell.css"></style>

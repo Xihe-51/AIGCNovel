@@ -16,16 +16,17 @@
 import os
 import shutil
 from collections import Counter
-from datetime import datetime
+from uuid import uuid4
 
 from flask import jsonify, request
 from werkzeug.utils import secure_filename
 
 from .. import db
-from ..models import Character, CharacterAvatar, Scene, ScriptContent, BranchPath, \
+from ..models import Character, CharacterAvatar, CharacterAvatarLayer, Scene, ScriptContent, BranchPath, \
     ProjectCG, ContentDirective, MarketResource, ResourceReference, AIGeneration
 from ..security import current_user_id
 from . import project
+from .asset_files import local_path, referenced_files, replace_draft_url
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
@@ -48,24 +49,8 @@ KIND_LABELS = {
 
 def _disk_path(url):
     """把落库的 URL 映射为磁盘路径；外链（http/https）返回 None。"""
-    if not url:
-        return None
-    u = str(url).strip()
-    if not u:
-        return None
-    if u.startswith('http://') or u.startswith('https://'):
-        return None
-    if u.startswith('/static/'):
-        rel = u[len('/static/'):]
-    elif u.startswith('static/'):
-        rel = u[len('static/'):]
-    else:
-        return None
-    rel = rel.replace('\\', '/').lstrip('/')
-    parts = [p for p in rel.split('/') if p and p != '..']
-    if not parts:
-        return None
-    return os.path.join(STATIC_ROOT, *parts)
+    rel = local_path(url)
+    return os.path.join(STATIC_ROOT, rel) if rel else None
 
 
 def _status_of(url):
@@ -95,11 +80,18 @@ def _collect_items(project_row):
         add('background', f'场景「{s.title}」背景', s.background_url, scene_id=s.scene_id)
         add('music', f'场景「{s.title}」音乐', s.music_url, scene_id=s.scene_id)
 
+    avatar_names = {}
     for c in Character.query.filter_by(project_id=project_id).all():
         avatars = CharacterAvatar.query.filter_by(character_id=c.character_id).all()
         for a in avatars:
+            avatar_names[a.avatar_id] = c.name
             add('avatar', f'角色「{c.name}」立绘（{a.avatar_type}）', a.image_url,
                 character_id=c.character_id, avatar_id=a.avatar_id)
+
+    if avatar_names:
+        for layer in CharacterAvatarLayer.query.filter(CharacterAvatarLayer.avatar_id.in_(avatar_names)):
+            add('avatar', f'角色「{avatar_names[layer.avatar_id]}」差分层（{layer.layer_name or layer.layer_id}）',
+                layer.image_url, avatar_id=layer.avatar_id, layer_id=layer.layer_id)
 
     for ct in ScriptContent.query.filter_by(project_id=project_id).all():
         add('voice', f'节点 #{ct.content_id} 配音', ct.voice_url, content_id=ct.content_id)
@@ -153,6 +145,14 @@ def _collect_unreferenced(project_id, known_urls):
                 'url': url,
                 'status': 'ok',
             })
+    if out:
+        # 仍由历史版本或导入副本使用的原图不属于“未引用文件”。
+        try:
+            keep = referenced_files(f'project/{project_id}/')
+        except (ValueError, AttributeError, TypeError):
+            # 损坏的旧快照无法排除引用时，仍可检查草稿，但不宣称存在可清理文件。
+            return []
+        out = [it for it in out if local_path(it['url']) not in keep]
     out.sort(key=lambda x: x['url'])
     return out
 
@@ -228,10 +228,35 @@ def check_project_assets(project_id):
     })
 
 
+def _store_asset(project_id, url, target, source):
+    """补传缺失文件时恢复原地址。替换已有文件时写新地址，旧版仍读取原文件。"""
+    directory = os.path.dirname(target)
+    os.makedirs(directory, exist_ok=True)
+    try:
+        dest = open(target, 'xb')
+    except FileExistsError:
+        filename = uuid4().hex + os.path.splitext(target)[1]
+        dest = open(os.path.join(directory, filename), 'xb')
+
+    try:
+        with dest:
+            shutil.copyfileobj(source, dest)
+        if dest.name == target:
+            return url
+        new_url = '/static/' + os.path.relpath(dest.name, STATIC_ROOT).replace(os.sep, '/')
+        replace_draft_url(project_id, url, new_url)
+        db.session.commit()
+        return new_url
+    except Exception:
+        db.session.rollback()
+        os.remove(dest.name)
+        raise
+
+
 @project.route('/assets/replace/<int:project_id>', methods=['POST'])
 def replace_project_asset(project_id):
     """
-    就地替换项目素材：用新上传的文件覆盖原 URL 对应的磁盘文件。
+    替换草稿内所有使用该素材的位置，保留其他项目和历史版本的文件。
 
     仅允许替换 /static/project/<project_id>/ 下的文件，避免越权覆盖其他项目/系统文件。
     """
@@ -260,8 +285,7 @@ def replace_project_asset(project_id):
         return jsonify({'success': False, 'message': '素材地址缺少扩展名'}), 400
 
     try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        file.save(target)
+        url = _store_asset(project_id, url, target, file.stream)
     except OSError as e:
         return jsonify({'success': False, 'message': f'写入文件失败：{e}'}), 500
 
@@ -306,7 +330,7 @@ def ai_asset_history(project_id):
 
 @project.route('/assets/ai_import/<int:project_id>', methods=['POST'])
 def import_ai_asset(project_id):
-    """把 AI 历史文件复制到项目素材位置（覆盖 target_url 指向的文件）。"""
+    """把 AI 历史文件复制到项目素材目录，替换当前草稿引用。"""
     _, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
@@ -342,8 +366,8 @@ def import_ai_asset(project_id):
         return jsonify({'success': False, 'message': 'AI 素材文件已丢失'}), 404
 
     try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(source, target)
+        with open(source, 'rb') as stream:
+            target_url = _store_asset(project_id, target_url, target, stream)
     except OSError as e:
         return jsonify({'success': False, 'message': f'复制失败：{e}'}), 500
 
@@ -386,7 +410,7 @@ def import_market_asset(project_id):
         return jsonify({'success': False, 'message': '该素材格式不支持入库'}), 400
 
     base = secure_filename(os.path.splitext(os.path.basename(source_path))[0]) or 'asset'
-    filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')[:-3]}_{base}.{ext}"
+    filename = f"{uuid4().hex}_{base}.{ext}"
     target_dir = os.path.join(STATIC_ROOT, 'project', str(project_id), sub_folder)
     target_path = os.path.join(target_dir, filename)
 

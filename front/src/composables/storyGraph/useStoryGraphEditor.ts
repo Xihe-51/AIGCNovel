@@ -1,6 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { confirmAction } from '@/utils/confirm'
 import { batchSaveBranches, getStoryGraph } from '@/api/branch'
 import { listVariables } from '@/api/variable'
 import { createProjectVersion } from '@/api/version'
@@ -26,6 +27,8 @@ import {
 } from '@/utils/storyGraph'
 
 export interface UseStoryGraphEditorOptions {
+  active?: () => boolean
+  onSaved?: () => void
   projectId: () => number
   focusContentId: () => number | null | undefined
   rootRef: Ref<HTMLElement | null>
@@ -49,6 +52,7 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
   const loading = ref(false)
   const saving = ref(false)
   const dirty = ref(false)
+  let baseRevision: string | undefined
 
   const selection = useStoryGraphSelection()
 
@@ -257,12 +261,16 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
   // ==================== 数据 ====================
 
   const reload = async () => {
+    if (loading.value) return
+    if (dirty.value && !await confirmAction('刷新会放弃尚未保存的连线修改，确定继续？',
+      { title: '刷新剧情图', confirmButtonText: '放弃并刷新' })) return
     loading.value = true
     try {
       const [graph, vars] = await Promise.all([
         getStoryGraph(options.projectId()),
         listVariables(options.projectId()).catch(() => []),
       ])
+      baseRevision = graph.branch_revision
       nodes.value = ((graph as any)?.nodes || []).map((n: any) => ({ ...n }))
       edges.value = ((graph as any)?.edges || []).map((e: any) => ({ ...e }))
       computeAutoLayout()
@@ -276,14 +284,15 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
       }
     } catch (e) {
       ElMessage.error('加载剧情节点失败')
-      nodes.value = []
-      edges.value = []
+      // 保留旧图和保存时的校验标记，读取失败不能清空已有编辑。
     } finally {
       loading.value = false
     }
   }
 
   const saveTopology = async () => {
+    if (saving.value || loading.value) return false
+    if (!dirty.value) return true
     saving.value = true
     try {
       await batchSaveBranches(
@@ -295,14 +304,17 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
           image_url: e.image_url || null,
           conditions: e.conditions || null,
         })),
-        true
+        true, baseRevision
       )
       ElMessage.success('拓扑已保存')
       createProjectVersion(options.projectId(), '保存剧情图').catch(() => {})
       dirty.value = false
+      options.onSaved?.()
       await reload()
+      return true
     } catch (e: any) {
       ElMessage.error((e && e.response && e.response.data && e.response.data.message) || '保存失败')
+      return false
     } finally {
       saving.value = false
     }
@@ -334,8 +346,12 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
     }
   }
 
+  // 剧本和剧情图共用分支表，切回图时只刷新没有未保存改动的实例。
+  if (options.active) watch(options.active, active => {
+    if (active && !dirty.value && !saving.value) reload()
+  })
   onMounted(() => {
-    reload()
+    if (!options.active || options.active()) reload()
     window.addEventListener('keydown', onKeyDown)
   })
 

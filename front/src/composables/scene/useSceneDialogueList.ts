@@ -69,6 +69,7 @@ export interface SceneDialogueListContext {
   getSceneId: () => string | number
   loading: Ref<boolean>
   dirty: Ref<boolean>
+  onSaved?: (rows: any[], pendingEdits: boolean) => void
   clearHistory: () => void
   projectNodes: Ref<any[]>
   effectsMap: Ref<Record<string, any>>
@@ -125,7 +126,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
   }
 
   const saveAllDialogues = async () => {
-    if (loading.value || !dialogues.value.length) return
+    if (loading.value || !dialogues.value.length) return false
     loading.value = true
     try {
       const original = dialogues.value.slice()
@@ -150,6 +151,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         replaceIds.length ? replaceIds : undefined)
       if (saved?.length !== original.length) throw new Error('保存响应不完整，请重新载入核对')
       const changed = before !== JSON.stringify(dialogues.value)
+      ctx.onSaved?.(saved, changed)
       if (replaceIds.length) {
         const removed = new Set(replaceIds)
         projectNodes.value = projectNodes.value.filter(n => !removed.has(n.content_id))
@@ -158,7 +160,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
       // 首次落库改变了服务端的节点集合。旧快照没有新 ID，不能据此删除已保存台词。
       const structureChanged = replaceIds.length || original.some((d, i) => !d.content_id && saved[i].content_id)
       const nodes = new Map(projectNodes.value.map(n => [n.content_id, n]))
-      saved.forEach(({ choices, effects, ...line }, i) => {
+      saved.forEach(({ choices, effects, _merged, ...line }, i) => {
         const row = original[i]
         delete row._replaceIds
         row.content_id = line.content_id
@@ -181,17 +183,20 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
         if (node) Object.assign(node, line)
         else projectNodes.value.push({ ...line, scene_title: scene.value?.title })
       })
-      if (structureChanged) ctx.clearHistory()
+      const merged = saved.some(row => row._merged)
+      if (structureChanged || merged) ctx.clearHistory()
       if (changed) {
         ctx.markDirty()
         ElMessage.info('保存期间有新改动，已保留草稿，请再次保存')
       } else {
         ctx.clearDraft()
-        ElMessage.success('已保存全部对话、分支和数值变化')
+        ElMessage.success(merged ? '已保存，并保留了其他窗口修改的台词' : '已保存全部对话、分支和数值变化')
       }
+      return !changed
     } catch (err: any) {
       ctx.markDirty()
       ElMessage.error(formatErrorMessage('保存失败', err))
+      return false
     } finally {
       loading.value = false
     }

@@ -26,6 +26,7 @@ export interface SceneUploadsContext {
   projectId: Ref<string | number>
   scene: Ref<any>
   dialogues: Ref<any[]>
+  markDirty?: () => void
 }
 
 export function useSceneUploads(ctx: SceneUploadsContext) {
@@ -63,7 +64,10 @@ export function useSceneUploads(ctx: SceneUploadsContext) {
 
   const handleVoiceUpload = (params: any, index: number) =>
     runUpload(params, 'voice', '语音', (url) => {
-      if (dialogues.value[index]) dialogues.value[index].voice_url = url
+      if (dialogues.value[index]) {
+        dialogues.value[index].voice_url = url
+        ctx.markDirty?.()
+      }
     })
 
   return { handleBackgroundUpload, handleMusicUpload, handleVoiceUpload }

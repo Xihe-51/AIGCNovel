@@ -5,7 +5,7 @@
  * 这样快照应用后的清多选、重载预览指令仍由页面决定，不反向依赖编辑器。
  */
 import { computed, nextTick, onUnmounted, ref, toRaw } from 'vue'
-import { confirmAction } from '@/utils/confirm'
+import { confirmChoice } from '@/utils/confirm'
 
 /** 撤销栈上限，超出后丢最早的快照 */
 const MAX_HISTORY = 50
@@ -14,6 +14,9 @@ export interface SceneHistoryContext {
   sceneId: () => number | string
   getDialogues: () => any[]
   setDialogues: (list: any[]) => void
+  /** 草稿沿用写入时的服务端基线，恢复后仍可检测其他页面的保存。 */
+  getSaveBase?: () => unknown
+  restoreSaveBase?: (base: any) => void
   getCurrentIndex: () => number
   setCurrentIndex: (index: number) => void
   /** 快照应用后清空多选 */
@@ -32,6 +35,9 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   let pendingBaseSnapshot: string | null = null
 
   const draftKey = computed(() => `scene-draft:${ctx.sceneId()}`)
+  // 只清理由本编辑器写入或明确恢复的版本，其他标签页可能共用此键。
+  let activeDraft: { key: string, raw: string } | null = null
+  let disposed = false
 
   const canUndo = computed(() => undoStack.value.length > 0)
   const canRedo = computed(() => redoStack.value.length > 0)
@@ -84,10 +90,14 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   const saveDraftNow = () => {
     if (!dirty.value) return
     try {
-      localStorage.setItem(draftKey.value, JSON.stringify({
+      const key = draftKey.value
+      const raw = JSON.stringify({
         at: Date.now(),
+        base: ctx.getSaveBase?.(),
         dialogues: ctx.getDialogues()
-      }))
+      })
+      localStorage.setItem(key, raw)
+      activeDraft = { key, raw }
     } catch (e) {
       console.warn('草稿保存失败:', e)
     }
@@ -105,7 +115,13 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
       clearTimeout(draftTimer)
       draftTimer = null
     }
-    try { localStorage.removeItem(draftKey.value) } catch (e) { /* ignore */ }
+    const draft = activeDraft
+    activeDraft = null
+    try {
+      if (draft && draft.key === draftKey.value && localStorage.getItem(draft.key) === draft.raw) {
+        localStorage.removeItem(draft.key)
+      }
+    } catch (e) { /* ignore */ }
   }
 
   // 只在输入确实改变内容时写入历史。弹窗关闭会把焦点还给按钮，
@@ -137,25 +153,33 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   }
 
   const maybeRestoreDraft = async () => {
-    let raw: string | null = null
-    try { raw = localStorage.getItem(draftKey.value) } catch (e) { /* ignore */ }
-    if (!raw) return
+    if (disposed) return
+    const key = draftKey.value
+    activeDraft = null
     try {
+      const raw = localStorage.getItem(key)
+      if (!raw) return
       const draft = JSON.parse(raw)
       if (!draft || !Array.isArray(draft.dialogues)) return
-      if (JSON.stringify(draft.dialogues) === JSON.stringify(ctx.getDialogues())) {
-        localStorage.removeItem(draftKey.value)
+      const original = serialized()
+      if (JSON.stringify(draft.dialogues) === original) {
+        if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
         return
       }
-      const confirmed = await confirmAction(
-        `发现 ${new Date(draft.at).toLocaleString()} 的未保存草稿，是否恢复？`,
+      const choice = await confirmChoice(
+        `发现 ${new Date(draft.at).toLocaleString()} 的未保存草稿，是否恢复？关闭弹窗可暂时保留草稿。`,
         { title: '恢复草稿', confirmButtonText: '恢复', cancelButtonText: '丢弃', type: 'info' },
       )
-      if (!confirmed) {
-        localStorage.removeItem(draftKey.value)
+      // 弹窗期间可能已经离开场景，或其他标签页已更新草稿。
+      if (choice === 'close' || disposed || key !== draftKey.value || localStorage.getItem(key) !== raw) return
+      if (choice === 'cancel') {
+        localStorage.removeItem(key)
         return
       }
+      if (serialized() !== original) return
+      ctx.restoreSaveBase?.(draft.base)
       ctx.setDialogues(draft.dialogues)
+      activeDraft = { key, raw }
       dirty.value = true
     } catch {
       return
@@ -163,6 +187,7 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   }
 
   onUnmounted(() => {
+    disposed = true
     if (draftTimer) clearTimeout(draftTimer)
     if (historyTimer) clearTimeout(historyTimer)
   })

@@ -146,7 +146,7 @@ def _project_data(name, project, snap, uid, args, version):
         return rows if cid is None else _one(rows, 'character_id', cid)
     if name == 'list_achievements':
         from .achievement_views import _achievement_json, _unlocked_ids
-        unlocked = _unlocked_ids(uid)
+        unlocked = _unlocked_ids(uid, pid)
         return [_achievement_json(SimpleNamespace(**a), a['achievement_id'] in unlocked)
                 for a in snap.get('achievements', [])]
     if name == 'list_music_gallery':

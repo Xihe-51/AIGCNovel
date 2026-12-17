@@ -2,7 +2,7 @@
 """成就系统：作者定义成就，播放器按变量/结局/通关解锁。"""
 from types import SimpleNamespace
 
-from flask import jsonify, request
+from flask import abort, jsonify, request
 
 from .published import playback_snapshot
 
@@ -72,11 +72,12 @@ def _normalize_payload(project_id, data):
     return {'title': title, 'description': description, 'condition': normalized}, None
 
 
-def _unlocked_ids(uid):
+def _unlocked_ids(uid, project_id):
     if not uid:
         return set()
     rows = (AchievementUnlock.query
-            .filter(AchievementUnlock.user_id == uid)
+            .join(Achievement)
+            .filter(AchievementUnlock.user_id == uid, Achievement.project_id == project_id)
             .with_entities(AchievementUnlock.achievement_id).all())
     return {int(r[0]) for r in rows}
 
@@ -90,9 +91,9 @@ def list_achievements(project_id):
     if resolve_project_role(project_row, uid) is None and not bool(project_row.is_public):
         return jsonify({'success': False, 'message': '项目未公开'}), 403
 
-    rows = (Achievement.query.filter_by(project_id=project_id)
+    rows = (Achievement.query.filter_by(project_id=project_id, deleted_at=None)
             .order_by(Achievement.achievement_id.asc()).all())
-    unlocked = _unlocked_ids(uid)
+    unlocked = _unlocked_ids(uid, project_id)
     return jsonify({
         'success': True,
         'data': [_achievement_json(a, int(a.achievement_id) in unlocked) for a in rows],
@@ -121,7 +122,7 @@ def update_achievement(project_id, achievement_id):
     if err:
         return err
     achievement = Achievement.query.filter_by(
-        project_id=project_id, achievement_id=achievement_id).first()
+        project_id=project_id, achievement_id=achievement_id, deleted_at=None).first()
     if not achievement:
         return jsonify({'success': False, 'message': '成就不存在'}), 404
 
@@ -143,13 +144,11 @@ def delete_achievement(project_id, achievement_id):
     if err:
         return err
     achievement = Achievement.query.filter_by(
-        project_id=project_id, achievement_id=achievement_id).first()
+        project_id=project_id, achievement_id=achievement_id, deleted_at=None).first()
     if not achievement:
         return jsonify({'success': False, 'message': '成就不存在'}), 404
 
-    AchievementUnlock.query.filter_by(achievement_id=achievement_id).delete(
-        synchronize_session=False)
-    db.session.delete(achievement)
+    achievement.deleted_at = db.func.now()
     db.session.commit()
     return jsonify({'success': True})
 
@@ -190,6 +189,27 @@ def _condition_met(cond, variables, ending_ids, finished):
     return False
 
 
+def _record_unlock(uid, project_id, achievement):
+    """只在满足条件时写入。锁定同一成就后复查，避免并发通关重复通知。"""
+    aid = achievement.achievement_id
+    parent = Achievement.query.filter_by(achievement_id=aid).with_for_update().first()
+    if parent is None:
+        # 升级前可能已从草稿物理删除。用发布快照恢复外键父行，不让它回到草稿。
+        db.session.add(Achievement(
+            achievement_id=aid, project_id=project_id, title=achievement.title,
+            description=achievement.description, condition=achievement.condition,
+            deleted_at=db.func.now()))
+        db.session.flush()
+    elif parent.project_id != project_id:
+        abort(409, '旧版本的成就编号已被其他作品使用')
+    existing = (AchievementUnlock.query.filter_by(user_id=uid, achievement_id=aid)
+                .with_for_update().first())
+    if existing:
+        return False
+    db.session.add(AchievementUnlock(user_id=uid, achievement_id=aid))
+    return True
+
+
 @project.route('/achievements/<int:project_id>/check', methods=['POST'])
 def check_achievements(project_id):
     """播放器上报变量/已达成结局/是否通关，返回新解锁的成就。"""
@@ -210,13 +230,11 @@ def check_achievements(project_id):
 
     _, snapshot = playback_snapshot(project_row, uid)
     if snapshot is None:
-        rows = Achievement.query.filter_by(project_id=project_id).all()
-        existing = {a.achievement_id for a in rows}
+        rows = (Achievement.query.filter_by(project_id=project_id, deleted_at=None)
+                .order_by(Achievement.achievement_id).all())
     else:
         rows = [SimpleNamespace(**entry) for entry in snapshot.get('achievements', [])]
-        existing = {i for i, in db.session.query(Achievement.achievement_id).filter_by(
-            project_id=project_id)} if uid else set()
-    unlocked = _unlocked_ids(uid)
+    unlocked = _unlocked_ids(uid, project_id).intersection(a.achievement_id for a in rows)
     newly = []
     for a in rows:
         if int(a.achievement_id) in unlocked:
@@ -224,10 +242,8 @@ def check_achievements(project_id):
         if not _condition_met(a.condition, variables, ending_ids, finished):
             continue
         unlocked.add(int(a.achievement_id))
-        newly.append(_achievement_json(a, True))
-        if uid and a.achievement_id in existing:
-            db.session.add(AchievementUnlock(
-                user_id=uid, achievement_id=a.achievement_id))
+        if not uid or _record_unlock(uid, project_id, a):
+            newly.append(_achievement_json(a, True))
     if uid and newly:
         db.session.commit()
 

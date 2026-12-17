@@ -4,7 +4,8 @@
  * 直接用 ElMessageBox.confirm 时，各处的写法不一致：
  * - 有的把 confirm 和业务放进同一个 try，取消也会被当成失败弹错误提示；
  * - 有的在 catch 里靠 `e === 'cancel'` 字符串判断，漏判 close 就静默吞掉真实错误。
- * 这里统一成「返回 boolean」，取消/关闭一律 false，调用方先判断再进业务 try。
+ * 普通确认使用 confirmAction 返回 boolean。取消按钮本身会触发业务操作时，
+ * 使用 confirmChoice 区分主动点击取消按钮与关闭弹窗。
  */
 import { ElMessageBox } from 'element-plus'
 import type { ElMessageBoxOptions } from 'element-plus'
@@ -24,10 +25,7 @@ export interface ConfirmDialogOptions extends Omit<ElMessageBoxOptions, 'type'> 
   type?: ConfirmDialogType
 }
 
-/**
- * 弹出确认框，确认返回 true；取消、点右上角关闭、按 ESC 一律返回 false。
- */
-export async function confirmAction(
+async function showConfirm(
   message: string,
   {
     title = DEFAULT_CONFIRM_TITLE,
@@ -36,7 +34,7 @@ export async function confirmAction(
     type = 'warning',
     ...rest
   }: ConfirmDialogOptions = {}
-): Promise<boolean> {
+): Promise<'confirm' | 'cancel' | 'close'> {
   try {
     await ElMessageBox.confirm(message, title, {
       confirmButtonText,
@@ -44,10 +42,24 @@ export async function confirmAction(
       type,
       ...rest,
     })
-    return true
-  } catch {
-    return false
+    return 'confirm'
+  } catch (reason) {
+    // 弹窗异常时也按关闭处理，避免误触发取消按钮对应的操作。
+    return reason === 'cancel' ? 'cancel' : 'close'
   }
+}
+
+/** 只有明确点击取消按钮才返回 cancel，关闭、Esc 和点击遮罩均返回 close。 */
+export function confirmChoice(message: string, options: ConfirmDialogOptions = {}) {
+  return showConfirm(message, { ...options, distinguishCancelAndClose: true })
+}
+
+/** 普通确认框只在确认时返回 true。 */
+export async function confirmAction(
+  message: string,
+  options: ConfirmDialogOptions = {}
+): Promise<boolean> {
+  return (await showConfirm(message, options)) === 'confirm'
 }
 
 /**

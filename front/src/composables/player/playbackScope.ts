@@ -1,11 +1,13 @@
 import request from '@/utils/request'
 
-/** 仅在播放器存在期间给读取请求标明作品与版本，避免翻到一半混入新发布的内容。 */
+/** 资源读取、已读与解锁都使用同一版本，避免作者中途发布导致进度落错版本。 */
 export function installPlaybackScope(projectId: number, preview: boolean) {
   let version: number | undefined
   const read = request.interceptors.request.use(config => {
     if (!config.url?.startsWith('/project/')) return config
-    if (config.method !== 'get' && !/^\/project\/(achievements|music_gallery|meta)\//.test(config.url)) return config
+    const progress = /^\/project\/(achievements|music_gallery|meta|reads)\//.test(config.url)
+      || /^\/project\/endings\/\d+\/\d+\/unlock$/.test(config.url)
+    if (config.method !== 'get' && !progress) return config
     config.params = {
       ...config.params,
       play_project: projectId,

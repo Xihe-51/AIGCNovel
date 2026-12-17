@@ -6,6 +6,7 @@
  */
 import { nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { lineBase } from '@/composables/scene/scriptBase'
 import { formatErrorMessage } from '@/utils/errorMessage'
 
 /** 演出表单字段：台词 / 差分立绘 / 场景背景 / 场景 BGM */
@@ -95,6 +96,7 @@ export function usePlayerPerform(ctx: PlayerPerformContext) {
     try {
       const updated = await ctx.saveDialogues({
         ...dlg,
+        base: lineBase(dlg),
         project_id: ctx.projectId(),
         scene_id: Number(scene.scene_id),
         content_text: text,

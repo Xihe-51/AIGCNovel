@@ -73,6 +73,7 @@ export interface StoryValidation {
 
 /** 剧情图（拓扑 + 校验） */
 export interface StoryGraph {
+  branch_revision?: string;
   project_id: number;
   nodes: StoryNode[];
   edges: BranchPath[];
@@ -132,14 +133,15 @@ export async function deleteBranch(pathId: number) {
 export async function batchSaveBranches(
   projectId: number,
   branches: { source_content_id: number; target_content_id: number; choice_text?: string; conditions?: any }[],
-  replace = true
+  replace = true,
+  baseRevision?: string
 ) {
-  const response = await request.post(`/project/branches/${projectId}/batch`, { branches, replace });
+  const response = await request.post(`/project/branches/${projectId}/batch`, { branches, replace, base_revision: baseRevision });
   return (response.data as any).data;
 }
 
 /** 只替换当前选择节点的出边，保留未删除选项的主键与译文。 */
-export async function saveNodeChoices(projectId: number, contentId: number, choices: Partial<BranchPath>[]): Promise<BranchPath[]> {
-  const response = await request.put(`/project/branches/${projectId}/source/${contentId}`, { choices })
+export async function saveNodeChoices(projectId: number, contentId: number, choices: Partial<BranchPath>[], base?: any[]): Promise<BranchPath[]> {
+  const response = await request.put(`/project/branches/${projectId}/source/${contentId}`, { choices, base })
   return response.data.data
 }

@@ -96,7 +96,7 @@
 
 			<el-dialog v-model="aiDialogVisible" title="从 AI 历史导入" width="540px" append-to-body>
 				<div class="ai-dialog-hint">
-					选择一份 AI 生成素材覆盖当前文件：{{ aiTarget?.where || '' }}
+					选择 AI 素材替换草稿中使用此文件的位置：{{ aiTarget?.where || '' }}
 				</div>
 				<div v-if="aiLoading" class="al-state">加载中…</div>
 				<div v-else-if="!aiItems.length" class="al-state">没有可用的 AI 历史素材</div>
@@ -228,7 +228,7 @@
 	}
 	onUnmounted(stopAudio)
 
-	// 就地补传/替换：只允许项目目录内的本地素材（封面走项目信息页）
+	// 补传或替换草稿：只允许项目目录内的本地素材（封面走项目信息页）
 	const replaceInput = ref<HTMLInputElement | null>(null)
 	const pendingReplace = ref<AssetItem | null>(null)
 	const replacing = ref(false)

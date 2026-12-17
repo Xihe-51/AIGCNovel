@@ -5,7 +5,7 @@
 		width="620px"
 		append-to-body
 		class="publish-wizard"
-		@open="loadCheck"
+		@open="onOpen"
 	>
 		<div v-if="loading" class="pw-state">正在检查作品…</div>
 		<div v-else-if="!check" class="pw-state">读取发布检查失败</div>
@@ -138,6 +138,7 @@
 	const props = defineProps<{
 		projectId: string | number
 		modelValue: boolean
+		canPublish?: () => boolean
 	}>()
 
 	const emit = defineEmits<{
@@ -209,6 +210,13 @@
 		}
 	}
 
+	const stillReady = () => {
+		if (!props.canPublish || props.canPublish()) return true
+		ElMessage.warning('编辑内容已变化，请先保存后重新检查')
+		visible.value = false
+		return false
+	}
+
 	const publishNewVersion = async () => {
 		if (!check.value) return
 		const warn = check.value.ready
@@ -218,7 +226,7 @@
 			`${warn}将保存当前剧本快照并作为新版本发布，是否继续？`,
 			{ title: '发布新版本', confirmButtonText: '发布' }
 		)
-		if (!confirmed) return
+		if (!confirmed || !stillReady()) return
 		saving.value = true
 		try {
 			const release = await recordRelease(releaseNotes.value)
@@ -262,6 +270,7 @@
 			if (!confirmed) return
 			force = true
 		}
+		if (!stillReady()) return
 		saving.value = true
 		try {
 			const res = await updateProjectPublish(Number(props.projectId), true, force, releaseNotes.value)

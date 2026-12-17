@@ -35,7 +35,7 @@
 				<button type="button" class="cv-debug" title="把小说或文本剧本编译成可玩草稿" @click="compilerVisible = true">
 					导入小说
 				</button>
-				<button type="button" class="cv-publish-btn" title="发布前体检并生成分享链接" @click="publishVisible = true">
+				<button type="button" class="cv-publish-btn" title="发布前体检并生成分享链接" :disabled="preparing" @click="openPublish">
 					发布
 				</button>
 				<button
@@ -72,6 +72,7 @@
 			<main class="cv-center">
 				<div v-show="view === 'script'" class="cv-pane">
 					<SceneEdit
+						ref="scriptEditor"
 						v-if="activeSceneId"
 						:key="activeSceneId + '-' + scriptReloadKey"
 						:scene-id="activeSceneId"
@@ -87,6 +88,9 @@
 
 				<div v-show="view === 'graph'" class="cv-pane">
 					<StoryGraphEditor
+						ref="graphEditor"
+						:active="view === 'graph'"
+						@saved="onGraphSaved"
 						v-if="projectId"
 						:key="'graph-' + graphKey"
 						:project-id="Number(projectId)"
@@ -154,6 +158,7 @@
 
 		<PublishWizard
 				v-model="publishVisible"
+				:can-publish="ready"
 				:project-id="projectId"
 				@published="onPublished"
 				@rolledback="onProjectRestored"
@@ -169,7 +174,8 @@
 </template>
 
 <script setup lang="ts">
-	import { ref, onMounted } from 'vue'
+	import { ref, onMounted, watch } from 'vue'
+	import { usePublishPreparation, type PublishEditor } from '@/composables/project/usePublishPreparation'
 	import { useRoute, useRouter } from 'vue-router'
 	import { ElMessage } from 'element-plus'
 	import { jwtDecode } from 'jwt-decode'
@@ -250,6 +256,26 @@
 	// 中栏保存场景标题/封面后，左栏列表跟着刷新（桌面 + 移动抽屉两份实例）
 	const scenePanel = ref<InstanceType<typeof SceneListPanel> | null>(null)
 	const mobileScenePanel = ref<InstanceType<typeof SceneListPanel> | null>(null)
+	const scriptEditor = ref<PublishEditor | null>(null)
+	const graphEditor = ref<PublishEditor | null>(null)
+	const { prepare, preparing, ready } = usePublishPreparation(
+		() => [scriptEditor.value, graphEditor.value].filter((item): item is PublishEditor => !!item),
+		() => scenePanel.value?.scenes || []
+	)
+	const openPublish = async () => {
+		if (await prepare()) publishVisible.value = true
+	}
+
+	// 保存拓扑后回到脚本时再刷新，避免在发布前的保存流程中重新挂载隐藏编辑器。
+	const graphChanged = ref(false)
+	const onGraphSaved = () => { graphChanged.value = true }
+	watch([graphChanged, view, () => scriptEditor.value?.busy], () => {
+		if (!graphChanged.value || view.value !== 'script' || scriptEditor.value?.busy) return
+		graphChanged.value = false
+		if (!scriptEditor.value?.pending) scriptReloadKey.value++
+		else ElMessage.warning('剧情图已更新，当前剧本仍保留本地改动。保存时会检查分支冲突。')
+	})
+
 	const reloadSceneLists = () => {
 		scenePanel.value?.reload()
 		mobileScenePanel.value?.reload()

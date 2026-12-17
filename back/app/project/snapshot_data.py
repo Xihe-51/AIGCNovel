@@ -39,7 +39,7 @@ ORDER = {'scenes': ('order_num',), 'contents': ('scene_id', 'order_num'),
          'cgs': ('order_num',), 'layers': ('order',)}
 
 
-def project_rows(pid):
+def project_rows(pid, *, include_deleted_achievements=False):
     tables = {}
     for key, (model, fields) in TABLES.items():
         pk = fields.split()[0]
@@ -51,6 +51,8 @@ def project_rows(pid):
             query = model.query.filter(getattr(model, field).in_(tables[parent].keys()))
         else:
             query = model.query.filter_by(project_id=pid)
+            if key == 'achievements' and not include_deleted_achievements:
+                query = query.filter_by(deleted_at=None)
         order = [getattr(model, k) for k in (*ORDER.get(key, ()), pk)]
         tables[key] = {getattr(row, pk): row for row in query.order_by(*order)}
     return tables
@@ -105,13 +107,20 @@ def validate_snapshot(pid, snap):
 def restore_rows(pid, snap):
     """校验后在调用者的事务内按主键同步。旧快照没有记录的内容只清理失去父节点的行。"""
     ids = validate_snapshot(pid, snap)
-    current = project_rows(pid)
+    current = project_rows(pid, include_deleted_achievements=True)
     obsolete = {key: set(current[key]) - ids[key] for key in ids}
     full = snap.get('schema') == 2
     if full:
         project = db.session.get(m.Project, pid)
         for field in PROJECT_FIELDS:
             setattr(project, field, snap['project'][field])
+        # 历史版本仍可解锁已从草稿移除的成就。只切换草稿可见性，保留外键和玩家进度。
+        for aid, row in current['achievements'].items():
+            if aid in ids['achievements']:
+                row.deleted_at = None
+            elif row.deleted_at is None:
+                row.deleted_at = db.func.now()
+        obsolete['achievements'].clear()
         # 这些表有组合唯一键，先释放旧值，允许恢复同名变量、同语言译文等。
         for key in ('effects', 'variables', 'scene_translations', 'content_translations',
                     'branch_translations', 'name_translations'):
@@ -159,11 +168,7 @@ def restore_rows(pid, snap):
                 setattr(obj, field, value)
         db.session.flush()
 
-    # 仅清理确实失去父行的记录，幸存节点、结局和成就保持玩家进度。
-    for key, column in (('contents', m.ReadRecord.content_id), ('endings', m.EndingUnlock.ending_id),
-                        ('achievements', m.AchievementUnlock.achievement_id)):
-        if obsolete.get(key):
-            column.class_.query.filter(column.in_(obsolete[key])).delete(synchronize_session='fetch')
+    # 还原草稿不删除个人进度，正在播放的版本及后续回滚仍需这些记录。
     for key in reversed(ids):
         for pk in obsolete[key]:
             db.session.delete(current[key][pk])

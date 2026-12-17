@@ -8,18 +8,32 @@
 from flask import jsonify, request
 
 from .. import db
-from ..models import ReadRecord
+from ..models import ReadRecord, ScriptContent
 from ..security import current_user_id
 from . import project
+from .published import playback_snapshot
 from .save_views import _readable_project
 
 MAX_BATCH = 5000
 
 
+def _visible_ids(project_row, uid, ids):
+    """按本次播放的快照（或成员草稿）校验，避免跨版本已读记录混入列表。"""
+    if not ids:
+        return set()
+    _, snap = playback_snapshot(project_row, uid)
+    if snap is not None:
+        return set(ids).intersection(c['content_id'] for c in snap['contents'])
+    return {row[0] for row in db.session.query(ScriptContent.content_id).filter(
+        ScriptContent.project_id == project_row.project_id,
+        ScriptContent.content_id.in_(ids),
+    )}
+
+
 @project.route('/reads/<int:project_id>', methods=['GET'])
 def list_reads(project_id):
     """返回当前用户在该项目已读的 content_id 列表。"""
-    _, err = _readable_project(project_id)
+    project_row, err = _readable_project(project_id)
     if err:
         return err
 
@@ -27,14 +41,14 @@ def list_reads(project_id):
     rows = (db.session.query(ReadRecord.content_id)
             .filter_by(user_id=uid, project_id=project_id)
             .all())
-    ids = [r[0] for r in rows]
+    ids = sorted(_visible_ids(project_row, uid, [r[0] for r in rows]))
     return jsonify({'success': True, 'data': {'content_ids': ids, 'count': len(ids)}})
 
 
 @project.route('/reads/<int:project_id>', methods=['POST'])
 def mark_reads(project_id):
     """批量标记已读。body: { content_ids: [1,2,3] }"""
-    _, err = _readable_project(project_id)
+    project_row, err = _readable_project(project_id)
     if err:
         return err
 
@@ -54,6 +68,8 @@ def mark_reads(project_id):
         return jsonify({'success': True, 'data': {'added': 0}, 'message': '没有需要标记的内容'})
 
     uid = current_user_id()
+    if len(_visible_ids(project_row, uid, ids)) != len(ids):
+        return jsonify({'success': False, 'message': '包含不属于当前作品版本的台词'}), 400
     existing = {
         r[0] for r in
         db.session.query(ReadRecord.content_id)

@@ -18,6 +18,7 @@ import { extractErrorMessage } from '@/utils/errorMessage'
 export const EMOTION_OPTIONS = ['平静', '犹豫', '生气', '哭腔', '低声']
 
 export interface SceneVoiceBatchContext {
+  saveLine?: (line: any) => Promise<any>
   onRowCreated: () => void
   /** 当前项目 id（字符串形式，可能为空） */
   projectId: Ref<any>
@@ -32,6 +33,7 @@ export interface SceneVoiceBatchContext {
 }
 
 export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
+  const saveLine = ctx.saveLine ?? saveDialogues
   const voiceBatchVisible = ref(false)
   const voiceBatchRunning = ref(false)
   const voiceBatchDone = ref(0)
@@ -136,7 +138,7 @@ export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
           // 未保存的新台词先生成节点，拿到 content_id 才能定位配音文件
           if (!dialogue.content_id) {
             dialogue.order_num = index + 1
-            const saved: any = await saveDialogues(dialogue)
+            const saved: any = await saveLine(dialogue)
             dialogue = mergeSavedDialogue(dialogue, saved)
             ctx.dialogues.value[index] = dialogue
             ctx.onRowCreated()
@@ -155,9 +157,9 @@ export function useSceneVoiceBatch(ctx: SceneVoiceBatchContext) {
           const extMatch = String(sourceUrl).match(/\.([a-z0-9]+)(?:\?|$)/i)
           const ext = extMatch ? extMatch[1] : 'mp3'
           const targetUrl = `/static/project/${pid}/voice/voice_${dialogue.content_id}_${Date.now()}.${ext}`
-          await importAiAsset(pid, targetUrl, sourceUrl)
+          const imported = await importAiAsset(pid, targetUrl, sourceUrl)
 
-          const saved: any = await saveDialogues({ ...dialogue, voice_url: targetUrl })
+          const saved: any = await saveLine({ ...dialogue, voice_url: imported?.url || targetUrl })
           ctx.dialogues.value[index] = mergeSavedDialogue(dialogue, saved)
           success += 1
         } catch (e: any) {

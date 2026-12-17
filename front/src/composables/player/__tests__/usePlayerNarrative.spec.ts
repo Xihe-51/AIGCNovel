@@ -136,6 +136,26 @@ describe('usePlayerNarrative / 跟随播放位置的副作用', () => {
     expect(n.unlockMusic).toHaveBeenCalledTimes(1)
   })
 
+  it('首场景装载结束即解锁，无需玩家先切换场景', async () => {
+    const n = createNarrative({ loading: true })
+    expect(n.unlockMusic).not.toHaveBeenCalled()
+    n.loading.value = false
+    await nextTick()
+    expect(n.unlockMusic).toHaveBeenCalledWith(7, '/music/a.mp3')
+  })
+
+  it('装载失败或读档跳过首场景时不解锁首曲', async () => {
+    const n = createNarrative({ loading: true })
+    n.error.value = '下载失败'
+    n.loading.value = false
+    await nextTick()
+    expect(n.unlockMusic).not.toHaveBeenCalled()
+    n.currentSceneIndex.value = 1
+    n.error.value = null
+    await nextTick()
+    expect(n.unlockMusic).not.toHaveBeenCalled()
+  })
+
   it('没有台词或没有 BGM 的场景不解锁曲目', async () => {
     const n = createNarrative({ sceneIndex: 0 })
     n.unlockMusic.mockClear()

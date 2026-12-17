@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .. import db
 from ..models import BranchPath, BranchPathTranslation, Scene, ScriptContent, ProjectVariable
+from .edit_conflict import EditConflict, branch_revision
 from .permissions import find_project
 from .story_graph import validate_story_graph
 from .translation_views import _branch_translations_of
@@ -217,7 +218,7 @@ def delete_branch(path_id: int) -> Tuple[bool, Any]:
 
 
 def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
-                           replace: bool = True) -> Tuple[bool, Any]:
+                           replace: bool = True, base_revision=None) -> Tuple[bool, Any]:
     """
     批量写入分支。剧情树编辑器一次提交整棵树时用。
 
@@ -255,7 +256,10 @@ def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
 
     try:
         # 原地更新同一条连线。若先删再插，另一个编辑面板持有的 path_id 会失效。
-        rows = BranchPath.query.filter_by(project_id=project_id).with_for_update().all()
+        rows = (BranchPath.query.filter_by(project_id=project_id)
+                .populate_existing().with_for_update().all())
+        if replace and base_revision is not None and branch_revision(rows) != base_revision:
+            raise EditConflict('分支已在其他窗口或剧本中修改，未覆盖。请记下改动，刷新剧情图后重试。')
         existing = {(b.source_content_id, b.target_content_id): b for b in rows}
         kept = set()
         created = 0
@@ -279,6 +283,9 @@ def batch_replace_branches(project_id: int, branches: List[Dict[str, Any]],
                 BranchPath.query.filter(BranchPath.path_id.in_(removed)).delete(
                     synchronize_session='fetch')
         db.session.commit()
+    except EditConflict:
+        db.session.rollback()
+        raise
     except Exception as e:
         db.session.rollback()
         return False, f'批量写入失败：{e}'
@@ -353,6 +360,7 @@ def assemble_graph(project_id, scenes, contents, branches, with_validation):
         'project_id': project_id,
         'nodes': nodes,
         'edges': edges,
+        'branch_revision': branch_revision(edges),
         'stats': {
             'node_count': len(nodes),
             'edge_count': len(edges),

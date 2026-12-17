@@ -74,7 +74,7 @@ beforeEach(() => {
     await fn()
     return { file: 'https://cdn/voice.mp3' }
   })
-  importAiAsset.mockResolvedValue({ url: '/static/x.mp3' })
+  importAiAsset.mockImplementation(async (_pid: number, target: string) => ({ url: target }))
   saveDialogues.mockImplementation(async (d: any) => ({ ...d, content_id: d.content_id || 999 }))
   autoTagEmotions.mockResolvedValue([])
   createProjectVersion.mockResolvedValue(undefined)
@@ -188,6 +188,15 @@ describe('useSceneVoiceBatch / 执行流程', () => {
     expect(createProjectVersion).toHaveBeenCalledWith(7, '批量配音')
     expect(ElMessage.success).toHaveBeenCalledWith('已为 1 条台词生成配音')
     expect(b.voiceBatchRunning.value).toBe(false)
+  })
+
+  it('素材已存在时回填服务器分配的新地址，保留历史版本的原文件', async () => {
+    const b = createBatch({ dialogues: [{ content_id: 5, content_text: '你好' }] })
+    const url = '/static/project/7/voice/new.mp3'
+    importAiAsset.mockResolvedValueOnce({ url })
+    await b.runVoiceBatch({ ...baseArgs, queue: [0] })
+    expect(b.dialogues.value[0].voice_url).toBe(url)
+    expect(saveDialogues).toHaveBeenCalledWith(expect.objectContaining({ voice_url: url }))
   })
 
   it('未保存的新台词先落库拿到 content_id', async () => {

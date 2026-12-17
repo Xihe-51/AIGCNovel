@@ -17,6 +17,8 @@ import type { NodeConditionItem } from '@/utils/scene'
 import { formatErrorMessage } from '@/utils/errorMessage'
 
 export interface SceneNodeEditorsContext {
+  getEffectBase?: (id: number) => any[] | undefined
+  setEffectBase?: (id: number, items: any[]) => void
   projectId: Ref<string | number>
   dialogues: Ref<any[]>
   variables: Ref<any[]>
@@ -107,7 +109,10 @@ export function useSceneNodeEditors(ctx: SceneNodeEditorsContext) {
       .map((e: any) => ({ variable_id: Number(e.variable_id), delta: Math.trunc(Number(e.delta)) }))
 
     try {
-      await saveContentEffects(Number(ctx.projectId.value), dialogue.content_id, list)
+      const base = ctx.getEffectBase?.(dialogue.content_id)
+      await saveContentEffects(Number(ctx.projectId.value), dialogue.content_id, list,
+        ...(base ? [base] : []))
+      ctx.setEffectBase?.(dialogue.content_id, list)
       ctx.effectsMap.value = {
         ...ctx.effectsMap.value,
         [dialogue.content_id]: list.map((e: any) => ({

@@ -94,8 +94,9 @@ export async function getContentEffects(projectId: number, contentId: number): P
 export async function saveContentEffects(
   projectId: number,
   contentId: number,
-  effects: { variable_id: number; delta: number }[]
+  effects: { variable_id: number; delta: number }[],
+  base?: any[]
 ) {
-  const response = await request.put(`/project/effects/${projectId}/${contentId}`, { effects });
+  const response = await request.put(`/project/effects/${projectId}/${contentId}`, { effects, base });
   return (response.data as any).data;
 }
