@@ -57,6 +57,7 @@ export function findMissingBehaviorVariables(
 
 export interface ProjectVariablesContext {
   projectId: () => number
+  onConditionsChange?: () => Promise<void>
 }
 
 export function useProjectVariables(ctx: ProjectVariablesContext) {
@@ -133,6 +134,7 @@ export function useProjectVariables(ctx: ProjectVariablesContext) {
       }
       variableDialogVisible.value = false
       await fetchVariables()
+      if (variableId) await ctx.onConditionsChange?.()
     } catch (e: any) {
       ElMessage.error(extractErrorMessage(e, '保存变量失败'))
     } finally {
@@ -142,7 +144,7 @@ export function useProjectVariables(ctx: ProjectVariablesContext) {
 
   const removeVariable = async (row: ProjectVariable) => {
     const confirmed = await confirmDanger(
-      `删除变量「${row.label}」？引用它的节点数值变化也会被清除。`,
+      `删除变量「${row.label}」？这会移除对应的数值变化和场景、台词、分支、结局中的相关条件，可能提前开放剧情。`,
       { title: '删除变量' },
     )
     if (!confirmed) return
@@ -150,6 +152,7 @@ export function useProjectVariables(ctx: ProjectVariablesContext) {
       await deleteVariable(ctx.projectId(), row.variable_id)
       ElMessage.success('变量已删除')
       await fetchVariables()
+      await ctx.onConditionsChange?.()
     } catch (e) {
       ElMessage.error(formatErrorMessage('删除变量失败', e))
     }

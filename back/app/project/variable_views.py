@@ -11,50 +11,16 @@ import re
 from flask import jsonify, request
 
 from .. import db
-from ..models import ContentEffect, ProjectVariable, ScriptContent, BranchPath, Character
+from ..models import ContentEffect, ProjectVariable, ScriptContent, Character
 from ..security import current_user_id
 from . import project
+from .condition_references import VariableReferenceError, rewrite_variable
 from .edit_conflict import EditConflict, check_effects
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project, _readable_project
 
 NAME_RE = re.compile(r'^[A-Za-z_][A-Za-z0-9_]{0,49}$')
 MAX_DELTA = 9999
-
-
-def _rewrite_condition_variable(cond, old_name, new_name):
-    """变量改名时同步更新单条件/条件组；返回新的条件对象（None 表示清空）。"""
-    if not isinstance(cond, dict):
-        return cond
-    items = cond.get('items')
-    if isinstance(items, list):
-        changed = False
-        new_items = []
-        for item in items:
-            if isinstance(item, dict) and item.get('variable') == old_name:
-                new_items.append({**item, 'variable': new_name})
-                changed = True
-            else:
-                new_items.append(item)
-        return {**cond, 'items': new_items} if changed else cond
-    if cond.get('variable') == old_name:
-        return {**cond, 'variable': new_name}
-    return cond
-
-
-def _drop_condition_variable(cond, name):
-    """删除变量时移除引用；条件组删空则整体置空。"""
-    if not isinstance(cond, dict):
-        return cond
-    items = cond.get('items')
-    if isinstance(items, list):
-        new_items = [i for i in items if not (isinstance(i, dict) and i.get('variable') == name)]
-        if not new_items:
-            return None
-        return {**cond, 'items': new_items}
-    if cond.get('variable') == name:
-        return None
-    return cond
 
 
 def _var_to_dict(v):
@@ -198,10 +164,8 @@ def update_variable(project_id, variable_id):
     if 'persist' in data:
         row.persist = bool(data.get('persist'))
 
-    # 变量改名时同步更新分支条件（单条件 / 条件组）里引用的变量名
     if row.name != old_name:
-        for bp in BranchPath.query.filter_by(project_id=project_id).all():
-            bp.conditions = _rewrite_condition_variable(bp.conditions, old_name, row.name)
+        rewrite_variable(project_id, old_name, row.name)
 
     db.session.commit()
     return jsonify({'success': True, 'data': _var_to_dict(row), 'message': '变量已更新'})
@@ -217,10 +181,12 @@ def delete_variable(project_id, variable_id):
     if not row:
         return jsonify({'success': False, 'message': '变量不存在'}), 404
 
+    try:
+        rewrite_variable(project_id, row.name)
+    except VariableReferenceError as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409
     ContentEffect.query.filter_by(variable_id=variable_id).delete(synchronize_session=False)
-    # 分支条件引用该变量时移除，避免留下永远不成立的条件
-    for bp in BranchPath.query.filter_by(project_id=project_id).all():
-        bp.conditions = _drop_condition_variable(bp.conditions, row.name)
     db.session.delete(row)
     db.session.commit()
     return jsonify({'success': True, 'message': '变量已删除'})

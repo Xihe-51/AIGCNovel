@@ -255,7 +255,10 @@ const {
   openEditVariable,
   handleSaveVariable,
   removeVariable,
-} = useProjectVariables({ projectId: () => Number(props.projectId) })
+} = useProjectVariables({
+  projectId: () => Number(props.projectId),
+  onConditionsChange: () => fetchEndings(),
+})
 
 // 结局：列表读写、触发节点下拉与弹窗编排都在 useProjectEndings 内
 const {

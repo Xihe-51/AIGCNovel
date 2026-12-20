@@ -58,6 +58,23 @@ beforeEach(() => {
 })
 
 describe('改稿后的发布检查', () => {
+  it.each(['发布作品', '发布新版本'])('%s 遇到失效变量时停止发布并可跳到问题台词', async label => {
+    const { wrapper, click } = await openWizard()
+    vi.mocked(checkProjectPublish).mockResolvedValueOnce(report({
+      ready: false, error_count: 1, issues: [{
+        level: 'error', code: 'UNKNOWN_VARIABLE', message: '找不到 trust',
+        detail: { scene_id: 4, content_id: 28 },
+      }],
+    }))
+    await click(label)
+    expect(confirmAction).not.toHaveBeenCalled()
+    expect(updateProjectPublish).not.toHaveBeenCalled()
+    expect(createProjectRelease).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('找不到 trust')
+    await click('定位台词')
+    expect(wrapper.emitted('locate')).toEqual([[4, 28]])
+  })
+
   it.each(['发布作品', '发布新版本'])('%s 重新体检，选择返回校对不会发布，可定位具体台词', async label => {
     const { wrapper, click } = await openWizard()
     vi.mocked(checkProjectPublish).mockResolvedValueOnce(review())
