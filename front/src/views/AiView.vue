@@ -10,7 +10,7 @@
             <span class="title-main">AI魔法工坊</span>
             <span class="title-sub">创作助手</span>
           </h1>
-          <p class="studio-desc">用AI的力量创造你的视觉小说世界 ✨</p>
+          <p class="studio-desc">用AI的力量创造你的视觉小说世界 <Sparkles :size="16" aria-hidden="true" /></p>
         </div>
       </div>
 
@@ -130,6 +130,7 @@
 </template>
 
 <script setup>
+import { Sparkles } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
 import {
   MagicStick, Clock, Delete, Download, QuestionFilled, Edit 

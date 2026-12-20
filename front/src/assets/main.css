@@ -79,3 +79,13 @@ h1, h2, h3, h4,
 	font-family: inherit;
 	letter-spacing: normal;
 }
+
+/* 行内图标跟随文字、悬停和夜间主题，不依赖系统表情字体。 */
+svg.lucide {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.17em;
+  stroke-width: 1.75;
+  pointer-events: none;
+}
+.style-btn svg.lucide { margin-right: 5px; }

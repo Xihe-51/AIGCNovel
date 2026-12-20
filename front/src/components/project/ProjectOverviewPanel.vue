@@ -25,23 +25,23 @@
         </div>
         <div class="hero-actions">
           <button class="hero-primary" @click="goCreate">
-            <el-icon><Edit /></el-icon>
+            <el-icon><PenLine :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>开始创作</span>
           </button>
           <button class="hero-ghost" @click="openPlayer">
-            <el-icon><VideoPlay /></el-icon>
+            <el-icon><Play :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>试玩</span>
           </button>
           <button class="hero-ghost" @click="openReleasePreview">
-            <el-icon><Promotion /></el-icon>
+            <el-icon><Send :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>发布预览</span>
           </button>
           <button class="hero-ghost" @click="showFeaturePreview = true">
-            <el-icon><View /></el-icon>
+            <el-icon><Workflow :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>剧情树预览</span>
           </button>
           <button class="hero-ghost" @click="assetDialogVisible = true">
-            <el-icon><WarningFilled /></el-icon>
+            <el-icon><ScanSearch :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>素材体检</span>
           </button>
         </div>
@@ -52,7 +52,7 @@
     <div class="stats-grid">
       <div class="stat-card">
         <div class="stat-icon user">
-          <el-icon><User /></el-icon>
+          <el-icon><Users :stroke-width="1.75" aria-hidden="true" /></el-icon>
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ characterCount }}</span>
@@ -62,7 +62,7 @@
 
       <div class="stat-card">
         <div class="stat-icon picture">
-          <el-icon><Picture /></el-icon>
+          <el-icon><Images :stroke-width="1.75" aria-hidden="true" /></el-icon>
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ avatarCount }}</span>
@@ -72,7 +72,7 @@
 
       <div class="stat-card">
         <div class="stat-icon film">
-          <el-icon><Film /></el-icon>
+          <el-icon><Clapperboard :stroke-width="1.75" aria-hidden="true" /></el-icon>
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ sceneCount }}</span>
@@ -82,7 +82,7 @@
 
       <div class="stat-card">
         <div class="stat-icon chat">
-          <el-icon><ChatLineRound /></el-icon>
+          <el-icon><MessageSquareText :stroke-width="1.75" aria-hidden="true" /></el-icon>
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ dialogueCount }}</span>
@@ -124,10 +124,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  Edit, VideoPlay, Promotion, View, WarningFilled,
-  User, Picture, Film, ChatLineRound,
-} from '@element-plus/icons-vue'
+import { PenLine, Play, Send, Workflow, ScanSearch, Users, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
 import type { Project } from '@/api/project'
 import { BASE_URL } from '@/utils/request'
 import StoryGraphEditor from '@/components/StoryGraphEditor.vue'

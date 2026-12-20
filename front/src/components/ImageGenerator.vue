@@ -26,7 +26,7 @@
               @click="toggleStyle(style)"
               class="style-btn"
             >
-              {{ style.icon }} {{ style.name }}
+              <component :is="style.icon" :size="16" aria-hidden="true" /> {{ style.name }}
             </el-button>
           </div>
           <div v-if="selectedStyle" class="style-tip">
@@ -64,6 +64,7 @@
 </template>
 
 <script setup>
+import { Building2, Castle, Palette, WandSparkles } from '@lucide/vue'
 import { ref } from 'vue'
 import { MagicStick, Picture, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -83,7 +84,7 @@ const showStylePanel = ref(false)
 const stylePresets = [
   {
     name: '二次元',
-    icon: '🎨',
+    icon: Palette,
     prompt: 'anime style, 2D illustration, cel shading, clean lines, vibrant colors',
     negative: 'realistic, 3D, photograph, blurry, low quality',
     steps: 28,
@@ -91,7 +92,7 @@ const stylePresets = [
   },
   {
     name: '古风',
-    icon: '🏯',
+    icon: Castle,
     prompt: 'traditional Chinese art style, ink wash painting influence, elegant, flowing lines, soft colors',
     negative: 'modern, western, neon, graffiti, low quality',
     steps: 28,
@@ -99,7 +100,7 @@ const stylePresets = [
   },
   {
     name: '现代',
-    icon: '🌃',
+    icon: Building2,
     prompt: 'modern anime style, urban setting, clean design, natural lighting, detailed background',
     negative: 'traditional, ancient, rustic, low quality, blurry',
     steps: 28,
@@ -107,7 +108,7 @@ const stylePresets = [
   },
   {
     name: '奇幻',
-    icon: '🪄',
+    icon: WandSparkles,
     prompt: 'fantasy anime style, magical atmosphere, ethereal lighting, detailed costume, sparkling effects',
     negative: 'realistic, mundane, plain, low quality, blurry',
     steps: 28,

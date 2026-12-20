@@ -88,7 +88,7 @@
 				<template v-for="g in sceneGroups" :key="g.key">
 					<div v-if="g.title" class="slp-chapter-head" @click="toggleGroup(g.key)">
 						<span class="slp-chapter-title">
-							<span class="slp-chapter-caret">{{ isCollapsed(g.key) ? '▸' : '▾' }}</span>
+							<span class="slp-chapter-caret"><component :is="isCollapsed(g.key) ? ChevronRight : ChevronDown" :size="14" aria-hidden="true" /></span>
 							{{ g.title }}
 						</span>
 						<span class="slp-chapter-count">{{ g.scenes.length }}</span>
@@ -118,9 +118,9 @@
 						@drop.prevent="onDrop(s)"
 					>
 						<span v-if="batchMode" class="slp-check" :class="{ on: isChecked(s.scene_id) }">
-							{{ isChecked(s.scene_id) ? '✓' : '' }}
+							<Check v-if="isChecked(s.scene_id)" :size="13" aria-hidden="true" />
 						</span>
-						<span v-else class="slp-grip" title="拖动排序">⠿</span>
+						<span v-else class="slp-grip" title="拖动排序"><GripVertical :size="15" aria-hidden="true" /></span>
 						<div class="slp-thumb">
 							<img
 								v-if="s.background_url && !brokenThumbs.includes(s.scene_id)"
@@ -141,14 +141,14 @@
 							class="slp-dup"
 							title="复制场景（含对话、分支、演出）"
 							@click.stop="handleDuplicate(s)"
-						>复</button>
+						><Copy :size="14" aria-hidden="true" /></button>
 						<button
 							v-if="!batchMode"
 							type="button"
 							class="slp-del"
 							title="删除场景"
 							@click.stop="handleDelete(s)"
-						>×</button>
+						><Trash2 :size="14" aria-hidden="true" /></button>
 					</div>
 				</template>
 			</div>
@@ -258,6 +258,7 @@
 </template>
 
 <script setup lang="ts">
+import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Trash2 } from '@lucide/vue'
 	import { computed, onMounted, watch } from 'vue'
 	import type { Scene } from '@/api/scenes'
 	import { BASE_URL } from '@/utils/request'

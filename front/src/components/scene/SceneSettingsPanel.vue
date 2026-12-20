@@ -137,7 +137,7 @@
 					accept="image/*"
 					:show-file-list="false">
 					<button type="button" class="bg-empty">
-						<span class="bg-empty-icon">＋</span>
+						<span class="bg-empty-icon"><ImagePlus :size="17" aria-hidden="true" /></span>
 						<span>上传背景图</span>
 					</button>
 				</el-upload>
@@ -157,8 +157,8 @@
 				@drop.prevent="emit('music-drop', $event)"
 			>
 				<div v-if="scene.music_url" class="music-card">
-					<button type="button" class="music-play" @click="emit('toggle-music')">
-						{{ musicPlaying ? '❚❚' : '▶' }}
+					<button type="button" class="music-play" :aria-label="musicPlaying ? '暂停音乐' : '播放音乐'" @click="emit('toggle-music')">
+						<component :is="musicPlaying ? Pause : Play" :size="15" aria-hidden="true" />
 					</button>
 					<div class="music-main">
 						<input
@@ -198,7 +198,7 @@
 					accept="audio/*"
 					:show-file-list="false">
 					<button type="button" class="bg-empty">
-						<span class="bg-empty-icon">♪</span>
+						<span class="bg-empty-icon"><Music2 :size="17" aria-hidden="true" /></span>
 						<span>上传背景音乐</span>
 					</button>
 				</el-upload>
@@ -215,6 +215,7 @@
 </template>
 
 <script setup>
+import { ImagePlus, Music2, Pause, Play } from '@lucide/vue'
 import { ref } from 'vue'
 import { formatClock } from '@/composables/scene/useSceneAudio'
 

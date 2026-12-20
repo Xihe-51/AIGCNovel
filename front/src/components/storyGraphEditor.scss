@@ -37,6 +37,7 @@
 }
 
 .sge-tools {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -192,6 +193,9 @@
   margin-bottom: 3px;
 }
 .sge-node-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0 6px;
   border-radius: 8px;
   background: var(--mk-border-4, #f5f2ea);

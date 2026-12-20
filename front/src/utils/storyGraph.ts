@@ -237,6 +237,14 @@ export function toCanvasPoint(
   }
 }
 
+/** 显式跳转取代自然顺序。场景预览和逐句编辑器共用同一规则。 */
+export function* sequencePairs(nodes: GraphNodeLike[], explicitOut: Set<number>) {
+  const ordered = sortNodesByPlayOrder(nodes)
+  for (let i = 0; i + 1 < ordered.length; i++) {
+    if (!explicitOut.has(ordered[i].content_id)) yield [ordered[i], ordered[i + 1]] as const
+  }
+}
+
 /**
  * 生成 SVG 连线。
  * branch：后端保存的真实分支（可编辑）
@@ -272,11 +280,7 @@ export function buildRenderEdges(
     })
   }
 
-  const ordered = sortNodesByPlayOrder(displayNodes)
-  for (let i = 0; i < ordered.length - 1; i++) {
-    const current = ordered[i]
-    const next = ordered[i + 1]
-    if (explicitOut.has(current.content_id)) continue
+  for (const [current, next] of sequencePairs(displayNodes, explicitOut)) {
     rendered.push({
       key: 's' + current.content_id + '-' + next.content_id,
       kind: 'sequence',

@@ -24,7 +24,7 @@
     <div class="left">
       <!-- 头部区域 -->
       <div class="left-section-title">
-    <h2>Ciallo～(∠・ω<)⌒★</h2>
+    <h2>Ciallo～(∠・ω<)⌒<Star :size="18" aria-hidden="true" /></h2>
     <p class="subtitle">你的创作分析报告:</p>
     </div>
      <div class="project-header">
@@ -381,6 +381,7 @@
 </template>
 
 <script setup lang="ts">
+import { Star } from '@lucide/vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import {

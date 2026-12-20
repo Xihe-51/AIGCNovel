@@ -2,7 +2,7 @@
 	<div class="perform-panel">
 		<div class="perform-head">
 			<span>演出模式</span>
-			<button class="perform-close" @click="emit('close')">×</button>
+			<button class="perform-close" type="button" aria-label="关闭演出模式" @click="emit('close')"><X :size="16" aria-hidden="true" /></button>
 		</div>
 		<div class="perform-pos">
 			场景 {{ sceneIndex + 1 }}/{{ sceneCount }} · 节点 #{{ nodeId }}
@@ -60,6 +60,7 @@
 </template>
 
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 // 演出模式面板：只接收当前节点与表单快照用于展示，所有编辑都通过 v-model 事件上抛，
 // 保存与热更新编排仍留在 usePlayerPerform，组件自身不持有播放或保存逻辑。
 defineProps<{

@@ -22,14 +22,14 @@
               素材
               <br />
               新鲜事
-              <span>✦</span>
+              <span><Star :size="17" aria-hidden="true" /></span>
             </span>
           </div>
 
           <div class="deck-console">
             <div class="console-topline">
               <span class="console-label">
-                <span aria-hidden="true">◈</span>
+                <span aria-hidden="true"><Layers3 :size="16" aria-hidden="true" /></span>
                 选择你的素材频道
               </span>
               <button
@@ -125,7 +125,7 @@
         <p class="empty-text">
           暂无素材
           <em class="empty-face" aria-hidden="true">(´･ω･｀)</em>
-          快来上传第一个吧 ✨
+          快来上传第一个吧 <Sparkles :size="16" aria-hidden="true" />
         </p>
       </div>
 
@@ -187,6 +187,7 @@
 </template>
 
 <script setup lang="ts">
+import { Layers3, Sparkles, Star } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'

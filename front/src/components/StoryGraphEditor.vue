@@ -41,9 +41,9 @@
           title="把复制的分支挂到当前选中节点（Ctrl+V）"
           @click="pasteBranches"
         >粘贴到节点</button>
-        <button class="sge-btn" @click="zoom(-0.1)">－</button>
+        <button class="sge-btn" aria-label="缩小" title="缩小" @click="zoom(-0.1)"><Minus :size="14" aria-hidden="true" /></button>
         <span class="sge-zoom">{{ Math.round(scale * 100) }}%</span>
-        <button class="sge-btn" @click="zoom(0.1)">＋</button>
+        <button class="sge-btn" aria-label="放大" title="放大" @click="zoom(0.1)"><Plus :size="14" aria-hidden="true" /></button>
         <button class="sge-btn" @click="resetView">重置视图</button>
         <button class="sge-btn" :disabled="loading || saving" @click="reload">刷新</button>
         <button class="sge-btn primary" :disabled="!dirty || saving" @click="saveTopology">
@@ -127,7 +127,10 @@
             @keydown.space.prevent="selectByEvent(n, $event)"
           >
             <div class="sge-node-head">
-              <span class="sge-node-type">{{ n.content_type }}</span>
+              <span class="sge-node-type">
+                <component :is="n.content_type === '选择' ? Split : n.content_type === '对话' ? MessageSquareText : BookOpenText" :size="13" aria-hidden="true" />
+                {{ n.content_type }}
+              </span>
               <span class="sge-node-id">#{{ n.content_id }}</span>
             </div>
             <div class="sge-node-text">{{ snippetText(n.content_text) }}</div>
@@ -211,7 +214,7 @@
             <label>出边 {{ nodeOutEdges.length }} 条</label>
             <div v-if="nodeOutEdges.length" class="sge-edge-list">
               <div v-for="(e, i) in nodeOutEdges" :key="'oe' + i" class="sge-edge-item" @click="selectEdge(e)">
-                <span class="sge-edge-arrow">→</span>
+                <ArrowRight class="sge-edge-arrow" :size="15" aria-hidden="true" />
                 <span class="sge-edge-target">{{ nodeLabel(e.target_content_id) }}</span>
                 <span v-if="e.conditions" class="sge-edge-cond">条件</span>
                 <span v-if="!e.choice_text" class="sge-edge-note">无文案</span>
@@ -253,6 +256,7 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowRight, BookOpenText, MessageSquareText, Minus, Plus, Split } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useStoryGraphEditor } from '@/composables/storyGraph/useStoryGraphEditor'
 import { NODE_W, nodeToneClass, snippetText } from '@/utils/storyGraph'

@@ -92,7 +92,7 @@
 					:key="n.id"
 					:class="['var-notice', { 'is-down': n.delta < 0 }]"
 				>
-					<span class="var-notice-icon">{{ n.delta > 0 ? '♥' : '−' }}</span>
+					<span class="var-notice-icon"><component :is="n.delta > 0 ? Heart : Minus" :size="15" aria-hidden="true" /></span>
 					<span class="var-notice-label">{{ n.label }}</span>
 					<span class="var-notice-delta">{{ n.delta > 0 ? '+' + n.delta : n.delta }}</span>
 				</div>
@@ -118,6 +118,7 @@
 </template>
 
 <script setup lang="ts">
+import { Heart, Minus } from '@lucide/vue'
 import { computed } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { hideBrokenImage } from '@/utils/dom'

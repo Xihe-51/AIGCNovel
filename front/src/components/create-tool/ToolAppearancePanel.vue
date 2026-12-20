@@ -16,12 +16,13 @@
 				<span class="tp-theme-name">{{ t.label }}</span>
 				<span class="tp-theme-desc">{{ t.desc }}</span>
 			</span>
-			<span v-if="themeKey === t.key" class="tp-theme-check">✓</span>
+			<span v-if="themeKey === t.key" class="tp-theme-check"><Check :size="16" aria-hidden="true" /></span>
 		</button>
 	</div>
 </template>
 
 <script setup lang="ts">
+import { Check } from '@lucide/vue'
 import { onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getProject, updateProject } from '@/api/project'

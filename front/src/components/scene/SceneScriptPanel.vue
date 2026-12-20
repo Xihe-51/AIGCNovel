@@ -37,8 +37,8 @@
 			/>
 			<template v-if="query.trim()">
 				<span aria-live="polite">{{ found.length ? (matchPosition + ' / ' + found.length) : '无结果' }}</span>
-				<el-button size="small" :disabled="!found.length" aria-label="上一处" @click="find(-1)">↑</el-button>
-				<el-button size="small" :disabled="!found.length" aria-label="下一处" @click="find(1)">↓</el-button>
+				<el-button size="small" :disabled="!found.length" aria-label="上一处" @click="find(-1)"><ArrowUp :size="14" aria-hidden="true" /></el-button>
+				<el-button size="small" :disabled="!found.length" aria-label="下一处" @click="find(1)"><ArrowDown :size="14" aria-hidden="true" /></el-button>
 			</template>
 		</div>
 		<div class="script-pages" v-if="dialogues.length > PAGE_SIZE">
@@ -109,6 +109,7 @@
 </template>
 
 <script setup>
+import { ArrowDown, ArrowUp } from '@lucide/vue'
 /**
  * 左栏脚本面板：工具栏 + 批量操作条 + 台词卡片列表。
  *

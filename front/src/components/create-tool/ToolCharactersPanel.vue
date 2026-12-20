@@ -69,18 +69,18 @@
 							class="tp-av-act"
 							title="设为默认立绘"
 							@click.stop="setDefaultAvatar(a)"
-						>★</button>
+						><Star :size="14" aria-hidden="true" /></button>
 						<button
 							type="button"
 							class="tp-av-act"
 							title="删除这张立绘"
 							@click.stop="removeAvatar(a)"
-						>×</button>
+						><Trash2 :size="14" aria-hidden="true" /></button>
 					</div>
 				</div>
 
 				<button type="button" class="tp-avatar-add" @click="openUpload(c)">
-					<span class="tp-avatar-add-icon">＋</span>
+					<span class="tp-avatar-add-icon"><Plus :size="20" aria-hidden="true" /></span>
 					<span class="tp-avatar-add-text">加立绘</span>
 				</button>
 			</div>
@@ -134,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus, Star, Trash2 } from '@lucide/vue'
 import { onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmDanger } from '@/utils/confirm'

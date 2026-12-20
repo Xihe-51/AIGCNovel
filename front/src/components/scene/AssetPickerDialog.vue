@@ -13,7 +13,7 @@
 				@click="emit('select', a)"
 			>
 				<img v-if="kind === 'image'" :src="baseUrl + a.url" alt="" loading="lazy" />
-				<span v-else class="asset-pick-audio">♪</span>
+				<span v-else class="asset-pick-audio"><Music2 :size="20" aria-hidden="true" /></span>
 				<span class="asset-pick-url" :title="a.url">{{ a.url.split('/').pop() }}</span>
 				<span class="asset-pick-meta">
 					{{ a.usage_count ? '引用 ' + a.usage_count + ' 处' : '未引用' }}
@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { Music2 } from '@lucide/vue'
 import { computed } from 'vue'
 import type { AssetItem } from '@/api/asset'
 

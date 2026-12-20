@@ -42,11 +42,11 @@
 						class="stage-layer-op"
 						:title="layer.visible ? '隐藏' : '显示'"
 						@click.stop="$emit('avatar-visibility', layer.key, !layer.visible)"
-					>{{ layer.visible ? '◉' : '○' }}</span>
-					<span class="stage-layer-op" title="上移一层" @click.stop="$emit('avatar-order', layer.key, 'up')">↑</span>
-					<span class="stage-layer-op" title="下移一层" @click.stop="$emit('avatar-order', layer.key, 'down')">↓</span>
-					<span class="stage-layer-op" title="重命名图层" @click.stop="$emit('avatar-rename', layer.key)">✎</span>
-					<span class="stage-layer-op is-danger" title="删除图层" @click.stop="$emit('avatar-remove', layer.key)">×</span>
+					><component :is="layer.visible ? Eye : EyeOff" :size="13" aria-hidden="true" /></span>
+					<span class="stage-layer-op" title="上移一层" @click.stop="$emit('avatar-order', layer.key, 'up')"><ArrowUp :size="13" aria-hidden="true" /></span>
+					<span class="stage-layer-op" title="下移一层" @click.stop="$emit('avatar-order', layer.key, 'down')"><ArrowDown :size="13" aria-hidden="true" /></span>
+					<span class="stage-layer-op" title="重命名图层" @click.stop="$emit('avatar-rename', layer.key)"><PencilLine :size="12" aria-hidden="true" /></span>
+					<span class="stage-layer-op is-danger" title="删除图层" @click.stop="$emit('avatar-remove', layer.key)"><Trash2 :size="12" aria-hidden="true" /></span>
 				</span>
 			</button>
 			<button
@@ -55,20 +55,20 @@
 				:disabled="layerLimitReached"
 				:title="layerLimitReached ? `最多 ${maxLayers} 个立绘图层` : '新建立绘层'"
 				@click="$emit('avatar-add-new')"
-			>＋ 新建立绘层</button>
-			<button type="button" class="stage-layer-undo" :disabled="!canUndo" @click="$emit('undo')">↶ 撤销上一步</button>
+			><Plus :size="14" aria-hidden="true" /> 新建立绘层</button>
+			<button type="button" class="stage-layer-undo" :disabled="!canUndo" @click="$emit('undo')"><Undo2 :size="14" aria-hidden="true" /> 撤销上一步</button>
 			<button
 					type="button"
 					class="stage-layer-undo"
 					:class="{ 'is-on': gridSnap > 0 }"
 					@click="$emit('toggle-grid')"
-				>{{ gridSnap > 0 ? '⊞ 网格吸附：开' : '⊞ 网格吸附：关' }}</button>
+				><Grid2X2 :size="14" aria-hidden="true" /> 网格吸附{{ gridSnap > 0 ? '已开启' : '已关闭' }}</button>
 				<button
 					type="button"
 					class="stage-layer-undo"
 					title="强制重新拉取预览里的图片/背景，不改动剧本数据"
 					@click="$emit('reload-assets')"
-				>⟳ 热重载素材</button>
+				><RefreshCw :size="14" aria-hidden="true" /> 热重载素材</button>
 		</div>
 
 		<div v-if="editable && canEdit && primaryLayerId && selectedLayerIds.length === 1 && slots[primaryLayerId]" class="stage-inspector" @pointerdown.stop>
@@ -227,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, Eye, EyeOff, Grid2X2, PencilLine, Plus, RefreshCw, Trash2, Undo2 } from '@lucide/vue'
 	import { onBeforeUnmount, ref, watch } from 'vue'
 	import { ArrowLeft, ArrowRight, WarningFilled } from '@element-plus/icons-vue'
 	import { BASE_URL } from '@/utils/request'
