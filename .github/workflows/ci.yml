@@ -1,13 +1,6 @@
 name: CI
 
-# 最小回归门禁：
-#   - frontend：类型检查（vue-tsc）+ 生产构建（vite build）
-#   - backend ：全量语法编译门禁 + 单元/接口测试（SQLite 内存库）+ 离线路径契约脚本
-#
-# 后端测试用 back/tests/conftest.py 里的 SQLite 夹具，不依赖 MySQL / Redis / Ollama；
-# 需要真实服务与 2GB 权重的端到端脚本（docs/_src/test_audit_e2e.py、
-# test_batch12_e2e.py、test_async_chain.py、test_local_sd_e2e.py）仍在本地执行。
-
+# AI 模型与外部推理服务保持离线。MySQL 使用本次作业独占的临时库。
 on:
   push:
     branches: [main, master]
@@ -16,7 +9,7 @@ on:
 
 jobs:
   frontend:
-    name: 前端类型检查与构建
+    name: 前端测试、类型检查与双端构建
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,13 +18,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: npm
           cache-dependency-path: front/package-lock.json
       - name: 安装依赖
         run: npm ci
-      - name: 类型检查 + 构建
+      - name: 前端单元和组件测试
+        run: npm run test:run -- --threads=false
+      - name: 类型检查与主站构建
         run: npm run build
+      - name: 独立播放器构建
+        run: npm run build:player
 
   backend:
     name: 后端语法 / 单元接口测试 / 路径契约
@@ -60,3 +57,43 @@ jobs:
         run: python -m pytest back/tests -q
       - name: 音乐 / 配音路径契约（离线）
         run: python docs/_src/test_music_voice_paths.py
+
+  mysql:
+    name: MySQL 8 空库迁移与后端回归
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-local
+          MYSQL_DATABASE: aigc_test_ci
+          MYSQL_USER: aigc_ci
+          MYSQL_PASSWORD: ci-local
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_NAME: aigc_test_ci
+      DB_USER: aigc_ci
+      DB_PASSWORD: ci-local
+      AUTO_CREATE_TABLES: 'false'
+      HEALTH_WARMUP: 'false'
+      CACHE_ENABLED: 'false'
+      TEST_DATABASE_URI: mysql+pymysql://aigc_ci:ci-local@127.0.0.1:3306/aigc_test_ci?charset=utf8mb4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: 安装测试与迁移依赖
+        run: python -m pip install flask flask-cors flask-sqlalchemy flask-migrate 'pymysql[rsa]' pyjwt python-dotenv redis requests pillow psutil pytest
+      - name: 从空库迁移至最新版本
+        working-directory: back
+        run: |
+          python -m flask --app manage:app db upgrade
+          python -m flask --app manage:app db current
+      - name: 后端单元与接口测试（MySQL）
+        run: python -m pytest back/tests -q

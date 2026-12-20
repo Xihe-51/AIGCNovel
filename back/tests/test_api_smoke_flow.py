@@ -96,6 +96,8 @@ def test_get_scenes_is_read_only(client, app):
     assert created.status_code == 201
     scene_id = created.get_json()['data']['scene_id']
 
+    # 结束建场景请求的事务，避免外层测试上下文在 MySQL REPEATABLE READ 下保留旧快照。
+    db.session.remove()
     with app.app_context():
         scene = db.session.get(Scene, scene_id)
         scene.order_num = 7

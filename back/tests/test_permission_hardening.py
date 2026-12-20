@@ -15,7 +15,7 @@ from flask import request as flask_request
 
 from app import db
 from app.models import (BranchPath, Character, CharacterAvatar,
-                        CharacterAvatarLayer, Scene)
+                        CharacterAvatarLayer, Scene, ScriptContent)
 from app.project import (branch_views, gallery_views, publish_views,
                          version_views, views)
 
@@ -159,11 +159,15 @@ def test_add_branch_guard_levels_at_view_layer(app, client, make_user, make_proj
 
 def test_branch_detail_guard_resolves_project_from_path(app, client, make_user,
                                                         make_project, make_member, bearer):
-    _, project, viewer, _ = _setup(
+    _, project, viewer, scene_id = _setup(
         client, make_user, make_project, make_member, bearer, role='viewer')
 
-    path = BranchPath(project_id=project.project_id,
-                      source_content_id=1, target_content_id=2)
+    lines = [ScriptContent(project_id=project.project_id, scene_id=scene_id, order_num=i,
+                           content_type='描述', content_text=f'第{i}行') for i in (1, 2)]
+    db.session.add_all(lines)
+    db.session.flush()
+    path = BranchPath(project_id=project.project_id, source_content_id=lines[0].content_id,
+                      target_content_id=lines[1].content_id)
     db.session.add(path)
     db.session.commit()
 
