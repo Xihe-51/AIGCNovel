@@ -88,7 +88,7 @@ it('续读保留真实选择和选项编号，隐藏未访问台词，旧档缺�
   first.core.handleChoiceSelect(2)
   await flushPromises()
   first.core.panelPort.saveProgress(true)
-  const saved = JSON.parse(localStorage.getItem('gameProgress_7')!)
+  const saved = JSON.parse(localStorage.getItem('aigc:player:v2:guest:reader:7:progress')!)
   expect(saved.historyDialogues).toMatchObject([{ content_id: 1, chosen: 'B', chosen_path_id: 2 }])
   close()
   const resumed = await openPlayer(api)
@@ -97,7 +97,7 @@ it('续读保留真实选择和选项编号，隐藏未访问台词，旧档缺�
   expect(resumed.core.historyItemViews.value).toMatchObject([{ text: '决定', choiceText: 'B' }])
   close()
   delete saved.historyDialogues
-  localStorage.setItem('gameProgress_7', JSON.stringify(saved))
+  localStorage.setItem('aigc:player:v2:guest:reader:7:progress', JSON.stringify(saved))
   const legacy = await openPlayer(api)
   expect(legacy.core.historyDialogues.value).toEqual([])
 })
@@ -156,7 +156,7 @@ it.each(['本地', '云端'])('%s原场景和台词均被移除时从首个可�
     ...stale, currentSceneId: 77, currentContentId: 99, currentSceneIndex: 5, currentDialogueIndex: 8,
   })
   const oldCloud = { state: { ...stale, scene_id: 77, content_id: 99, sceneIndex: 5, dialogueIndex: 8 } }
-  if (mode === '本地') localStorage.setItem('gameProgress_7', oldLocal)
+  if (mode === '本地') localStorage.setItem('aigc:player:v2:guest:reader:7:progress', oldLocal)
   else api['/project/saves/7/1'] = oldCloud
   const { core, panels } = await openPlayer(api)
   if (mode === '云端') {
@@ -171,7 +171,7 @@ it.each(['本地', '云端'])('%s原场景和台词均被移除时从首个可�
   expect(core.triggeredEndings.value.size).toBe(0)
   expect(core.variableValues.value.affection).toBe(0)
   expect(ElMessage.warning).toHaveBeenCalledWith(expect.stringContaining('存档位置'))
-  expect(localStorage.getItem('gameProgress_7')).toBe(mode === '本地' ? oldLocal : null)
+  expect(localStorage.getItem('aigc:player:v2:guest:reader:7:progress')).toBe(mode === '本地' ? oldLocal : null)
   if (mode === '云端') expect(api['/project/saves/7/1']).toBe(oldCloud)
 })
 

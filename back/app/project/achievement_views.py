@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from flask import abort, jsonify, request
 
-from .published import playback_snapshot
+from .published import playback_snapshot, progress_mode
 
 from .. import db
 from ..models import (Achievement, AchievementUnlock, Ending, Project,
@@ -77,7 +77,8 @@ def _unlocked_ids(uid, project_id):
         return set()
     rows = (AchievementUnlock.query
             .join(Achievement)
-            .filter(AchievementUnlock.user_id == uid, Achievement.project_id == project_id)
+            .filter(AchievementUnlock.user_id == uid, Achievement.project_id == project_id,
+                    AchievementUnlock.play_mode == progress_mode(project_id, uid))
             .with_entities(AchievementUnlock.achievement_id).all())
     return {int(r[0]) for r in rows}
 
@@ -202,11 +203,12 @@ def _record_unlock(uid, project_id, achievement):
         db.session.flush()
     elif parent.project_id != project_id:
         abort(409, '旧版本的成就编号已被其他作品使用')
-    existing = (AchievementUnlock.query.filter_by(user_id=uid, achievement_id=aid)
+    mode = progress_mode(project_id, uid)
+    existing = (AchievementUnlock.query.filter_by(user_id=uid, achievement_id=aid, play_mode=mode)
                 .with_for_update().first())
     if existing:
         return False
-    db.session.add(AchievementUnlock(user_id=uid, achievement_id=aid))
+    db.session.add(AchievementUnlock(user_id=uid, achievement_id=aid, play_mode=mode))
     return True
 
 

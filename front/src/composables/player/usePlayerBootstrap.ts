@@ -14,7 +14,7 @@ import {
 } from '@/api/dialogue'
 import { getScenes as getProjectScenes } from '@/api/scenes'
 import { listBranches } from '@/api/branch'
-import { getProject } from '@/api/project'
+import { getProject, type Project } from '@/api/project'
 
 export interface StartPosition {
   sceneIndex: number
@@ -113,6 +113,7 @@ export interface PlayerBootstrapContext {
   setSceneIndex: (index: number) => void
   setDialogueIndex: (index: number) => void
   loadDirectives?: () => Promise<any> | void
+  configureStorage?: (project?: Project) => void
   loadProgress: () => void
   loadStoryGraph: (projectId: number) => void | Promise<any>
   loadReads: () => Promise<any>
@@ -151,11 +152,13 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
       // 作品皮肤：作者可在创作页「外观」里切换
       try {
         const projectInfo = await getProject(projectIdNum)
+        ctx.configureStorage?.(projectInfo)
         playTheme.value = projectInfo.ui_theme || 'classic'
         projectCoverUrl.value = projectInfo.cover_url || ''
         ctx.setProjectOwnerId(Number(projectInfo.user_id) || 0)
       } catch (e) {
         playTheme.value = 'classic'
+        ctx.configureStorage?.()
         ctx.setProjectOwnerId(0)
       }
 

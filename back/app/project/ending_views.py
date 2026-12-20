@@ -12,7 +12,7 @@ from ..models import Ending, EndingUnlock, ProjectVariable, ScriptContent, Proje
 from ..security import current_user_id
 from . import project
 from .permissions import ROLE_EDITOR
-from .published import playback_snapshot
+from .published import playback_snapshot, progress_mode
 from .save_views import _owned_project, _readable_project
 
 CONDITION_OPS = ('>', '>=', '<', '<=', '==', '!=')
@@ -68,7 +68,7 @@ def list_endings(project_id):
             .all())
     unlocked = {
         r[0] for r in db.session.query(EndingUnlock.ending_id)
-        .filter_by(user_id=uid, project_id=project_id).all()
+        .filter_by(user_id=uid, project_id=project_id, play_mode=progress_mode(project_id, uid)).all()
     }
     return jsonify({'success': True, 'data': [_ending_to_dict(e, unlocked) for e in rows]})
 
@@ -181,9 +181,10 @@ def unlock_ending(project_id, ending_id):
     if not available:
         return jsonify({'success': False, 'message': '结局不存在'}), 404
 
-    existed = EndingUnlock.query.filter_by(project_id=project_id, user_id=uid, ending_id=ending_id).first()
+    mode = progress_mode(project_id, uid)
+    existed = EndingUnlock.query.filter_by(project_id=project_id, user_id=uid, play_mode=mode, ending_id=ending_id).first()
     if not existed:
-        db.session.add(EndingUnlock(user_id=uid, project_id=project_id, ending_id=ending_id))
+        db.session.add(EndingUnlock(user_id=uid, project_id=project_id, play_mode=mode, ending_id=ending_id))
         db.session.commit()
 
     return jsonify({

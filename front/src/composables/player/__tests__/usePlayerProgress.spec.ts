@@ -87,7 +87,7 @@ describe('usePlayerProgress', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    localStorage.setItem('token', 'test-token')
+    localStorage.setItem('token', 'test.' + btoa('{"identity":1}') + '.test')
   })
 
   it('保存进度写入本地存储并提示', () => {
@@ -95,7 +95,7 @@ describe('usePlayerProgress', () => {
 
     api.saveProgress()
 
-    const stored = JSON.parse(localStorage.getItem('gameProgress_7') || '{}')
+    const stored = JSON.parse(localStorage.getItem('aigc:player:v2:user-1:reader:7:progress') || '{}')
     expect(stored).toMatchObject({
       projectId: 7,
       currentSceneIndex: 2,
@@ -114,7 +114,7 @@ describe('usePlayerProgress', () => {
 
     api.saveProgress(true)
 
-    expect(localStorage.getItem('gameProgress_7')).toBeTruthy()
+    expect(localStorage.getItem('aigc:player:v2:user-1:reader:7:progress')).toBeTruthy()
     expect(ElMessage.success).not.toHaveBeenCalled()
   })
 
@@ -142,6 +142,21 @@ describe('usePlayerProgress', () => {
 
     expect(putSave).not.toHaveBeenCalled()
     expect(ElMessage.info).toHaveBeenCalledWith('save.loginRequired')
+  })
+
+  it('不加载旧的无归属进度，切换账号后旧实例的延迟保存不会覆盖新用户', async () => {
+    localStorage.setItem('gameProgress_7', JSON.stringify({
+      currentSceneIndex: 0, currentDialogueIndex: 0, variables: { hp: 777 },
+    }))
+    const { api, state } = createProgress()
+    api.loadProgress()
+    expect(state.variables.value.hp).toBe(5)
+    localStorage.setItem('token', 'test.' + btoa('{"identity":2}') + '.test')
+    api.saveProgress(true)
+    await api.saveToSlot(0, true)
+    expect(putSave).not.toHaveBeenCalled()
+    expect(localStorage.getItem('aigc:player:v2:user-2:reader:7:progress')).toBeNull()
+    expect(localStorage.getItem('gameProgress_7')).toContain('777')
   })
 
   it('存档摘要包含场景名与台词片段', async () => {
@@ -202,7 +217,7 @@ describe('usePlayerProgress', () => {
 
     api.saveProgress(true)
 
-    const stored = JSON.parse(localStorage.getItem('gameProgress_7') || '{}')
+    const stored = JSON.parse(localStorage.getItem('aigc:player:v2:user-1:reader:7:progress') || '{}')
     expect(stored).toMatchObject({ currentSceneId: 9, currentContentId: 11 })
   })
 
@@ -259,7 +274,7 @@ describe('usePlayerProgress', () => {
       30: [{ content_id: 30 }],
       9: [{ content_id: 10 }, { content_id: 11 }],
     }
-    localStorage.setItem('gameProgress_7', JSON.stringify({
+    localStorage.setItem('aigc:player:v2:user-1:reader:7:progress', JSON.stringify({
       currentSceneIndex: 0,
       currentDialogueIndex: 0,
       currentSceneId: 9,
@@ -293,7 +308,7 @@ describe('usePlayerProgress', () => {
 
     try {
       await api.saveToSlot(1)
-      expect(localStorage.getItem('gameProgress_7')).toBeTruthy()
+      expect(localStorage.getItem('aigc:player:v2:user-1:reader:7:progress')).toBeTruthy()
       expect(ElMessage.warning).toHaveBeenCalledWith('save.cloudSaveFailed')
       expect(ElMessage.success).not.toHaveBeenCalled()
     } finally {
@@ -337,7 +352,7 @@ describe('usePlayerProgress', () => {
     const { api, state } = createProgress()
     vi.mocked(getSave).mockRejectedValue(new Error('network'))
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    localStorage.setItem('gameProgress_7', JSON.stringify({
+    localStorage.setItem('aigc:player:v2:user-1:reader:7:progress', JSON.stringify({
       currentSceneIndex: 8,
       currentDialogueIndex: 0,
       historyDialogues: [],
@@ -359,7 +374,7 @@ describe('usePlayerProgress', () => {
 
   it('读取本地进度恢复进度、变量与结局', () => {
     const { api, state } = createProgress()
-    localStorage.setItem('gameProgress_7', JSON.stringify({
+    localStorage.setItem('aigc:player:v2:user-1:reader:7:progress', JSON.stringify({
       currentSceneIndex: 6,
       currentDialogueIndex: 3,
       historyDialogues: [{ content_id: 31 }],
@@ -395,7 +410,7 @@ describe('usePlayerProgress', () => {
 
   it('本地进度损坏时静默失败', () => {
     const { api, state } = createProgress()
-    localStorage.setItem('gameProgress_7', '{bad json')
+    localStorage.setItem('aigc:player:v2:user-1:reader:7:progress', '{bad json')
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     try {

@@ -6,7 +6,7 @@ from .. import db
 from ..models import MusicUnlock, Scene
 from ..security import current_user_id
 from . import project
-from .published import playback_snapshot
+from .published import playback_snapshot, progress_mode
 from .save_views import _readable_project
 
 
@@ -37,7 +37,7 @@ def list_music_gallery(project_id):
     if uid:
         unlocked = {
             r.music_url for r in MusicUnlock.query.filter_by(
-                user_id=uid, project_id=project_id).all()
+                user_id=uid, project_id=project_id, play_mode=progress_mode(project_id, uid)).all()
         }
 
     items = []
@@ -76,9 +76,10 @@ def unlock_music(project_id):
     if url not in available:
         return jsonify({'success': False, 'message': '该音乐不属于当前项目'}), 400
 
+    mode = progress_mode(project_id, uid)
     existed = MusicUnlock.query.filter_by(
-        user_id=uid, project_id=project_id, music_url=url).first()
+        user_id=uid, project_id=project_id, play_mode=mode, music_url=url).first()
     if not existed:
-        db.session.add(MusicUnlock(user_id=uid, project_id=project_id, music_url=url))
+        db.session.add(MusicUnlock(user_id=uid, project_id=project_id, play_mode=mode, music_url=url))
         db.session.commit()
     return jsonify({'success': True, 'data': {'music_url': url, 'unlocked': True}})

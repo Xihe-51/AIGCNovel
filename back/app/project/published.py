@@ -47,6 +47,22 @@ def published_snapshot(pid, version_id=None):
         abort(503, '发布快照不可用，请作者重新发布')
 
 
+def progress_mode(project_id, uid):
+    """仅成员在播放器内读草稿时使用独立的试玩进度。旧接口保留原存档。"""
+    if 'play_project' not in request.args:
+        return 'reader'
+    if request.args.get('play_project', type=int) != project_id:
+        abort(400, '播放项目不匹配')
+    project = find_project(project_id)
+    draft = (resolve_project_role(project, uid)
+             and (not project.is_public or request.args.get('release') != '1'))
+    mode = 'draft' if draft else 'reader'
+    # 播放中失去成员身份或作者撤回发布，禁止把旧页面的自动保存切换到另一套存档。
+    if request.args.get('play_mode', mode) != mode:
+        abort(409, '播放权限已变化，请重新打开作品')
+    return mode
+
+
 def playback_snapshot(project, uid):
     """玩家状态仍实时写入，计算条件和可选资源必须和本次播放来自同一版本。"""
     if not project or not project.is_public:
@@ -150,7 +166,8 @@ def _project_data(name, project, snap, uid, args, version):
         return [_achievement_json(SimpleNamespace(**a), a['achievement_id'] in unlocked)
                 for a in snap.get('achievements', [])]
     if name == 'list_music_gallery':
-        unlocked = {m.music_url for m in MusicUnlock.query.filter_by(project_id=pid, user_id=uid)}
+        unlocked = {m.music_url for m in MusicUnlock.query.filter_by(
+            project_id=pid, user_id=uid, play_mode='reader')}
         tracks = {}
         for scene in snap['scenes']:
             url = (scene['music_url'] or '').strip()
@@ -160,7 +177,8 @@ def _project_data(name, project, snap, uid, args, version):
         items = list(tracks.values())
         return dict(items=items, total=len(items), unlocked_count=sum(i['unlocked'] for i in items))
     if name in ('list_endings', 'get_gallery'):
-        unlocked = {r.ending_id for r in EndingUnlock.query.filter_by(project_id=pid, user_id=uid)}
+        unlocked = {r.ending_id for r in EndingUnlock.query.filter_by(
+            project_id=pid, user_id=uid, play_mode='reader')}
         if name == 'list_endings':
             return [dict(e, project_id=pid, conditions=e['conditions'] or [],
                          unlocked=e['ending_id'] in unlocked) for e in snap['endings']]

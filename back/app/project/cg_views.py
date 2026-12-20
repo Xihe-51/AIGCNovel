@@ -13,6 +13,7 @@ from .. import db
 from ..models import Project, ProjectCG, Ending, EndingUnlock, MarketResource, ResourceReference
 from ..security import current_user_id
 from . import project
+from .published import progress_mode
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
@@ -109,7 +110,7 @@ def list_cgs(project_id):
             .all())
     unlocked = {
         r[0] for r in db.session.query(EndingUnlock.ending_id)
-        .filter_by(user_id=uid, project_id=project_id).all()
+        .filter_by(user_id=uid, project_id=project_id, play_mode=progress_mode(project_id, uid)).all()
     }
     titles = {
         e.ending_id: e.title
@@ -249,7 +250,7 @@ def get_gallery(project_id):
            .all())
     unlocked = {
         r[0] for r in db.session.query(EndingUnlock.ending_id)
-        .filter_by(user_id=uid, project_id=project_id).all()
+        .filter_by(user_id=uid, project_id=project_id, play_mode=progress_mode(project_id, uid)).all()
     }
     titles = {
         e.ending_id: e.title

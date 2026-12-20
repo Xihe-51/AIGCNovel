@@ -9,6 +9,8 @@ export interface Project {
   template_type: string;
   word_count: number;
   is_public: boolean;
+  published_version_id?: number;
+  playback_mode?: 'draft' | 'reader';
   ui_theme?: string;
   role?: 'owner' | 'editor' | 'viewer';
   can_edit?: boolean;

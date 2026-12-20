@@ -82,6 +82,7 @@ export function usePlayerPanels(core: PlayerCore) {
     loadFromSlot,
     deleteSlot,
   } = usePlayerProgress({
+    storage: core.storage,
     projectId: () => core.resolveProjectId(),
     getSceneIndex: () => core.currentSceneIndex.value,
     setSceneIndex: (value) => { core.currentSceneIndex.value = value },

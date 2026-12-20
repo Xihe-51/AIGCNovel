@@ -18,6 +18,7 @@ from .. import db
 from ..models import SaveSlot, Scene, ScriptContent, User
 from ..security import current_user_id
 from . import project
+from .published import progress_mode
 from .permissions import (  # noqa: F401  兼容既有 import：多个模块从这里取这两个 helper
     ROLE_EDITOR,
     _owned_project,
@@ -50,8 +51,9 @@ def list_saves(project_id):
         return err
 
     uid = current_user_id()
+    mode = progress_mode(project_id, uid)
     rows = (SaveSlot.query
-            .filter_by(user_id=uid, project_id=project_id)
+            .filter_by(user_id=uid, project_id=project_id, play_mode=mode)
             .order_by(SaveSlot.slot.asc())
             .all())
     return jsonify({'success': True, 'data': [_slot_summary(r) for r in rows]})
@@ -65,7 +67,8 @@ def load_save(project_id, slot):
         return err
 
     uid = current_user_id()
-    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, slot=slot).first()
+    mode = progress_mode(project_id, uid)
+    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, play_mode=mode, slot=slot).first()
     if not row:
         return jsonify({'success': False, 'message': '存档不存在'}), 404
 
@@ -99,13 +102,14 @@ def upsert_save(project_id, slot):
 
     summary = str(data.get('summary') or '')[:255]
     uid = current_user_id()
+    mode = progress_mode(project_id, uid)
 
-    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, slot=slot).first()
+    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, play_mode=mode, slot=slot).first()
     if row:
         row.state_json = state
         row.summary = summary
     else:
-        row = SaveSlot(user_id=uid, project_id=project_id, slot=slot,
+        row = SaveSlot(user_id=uid, project_id=project_id, play_mode=mode, slot=slot,
                        state_json=state, summary=summary)
         db.session.add(row)
 
@@ -126,7 +130,8 @@ def delete_save(project_id, slot):
         return err
 
     uid = current_user_id()
-    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, slot=slot).first()
+    mode = progress_mode(project_id, uid)
+    row = SaveSlot.query.filter_by(user_id=uid, project_id=project_id, play_mode=mode, slot=slot).first()
     if not row:
         return jsonify({'success': False, 'message': '存档不存在'}), 404
 
@@ -215,7 +220,7 @@ def _inspector_item(row, username, scene_ctx):
 
 def _find_save(project_id, user_id, slot):
     return SaveSlot.query.filter_by(
-        project_id=project_id, user_id=user_id, slot=slot
+        project_id=project_id, user_id=user_id, slot=slot, play_mode='reader'
     ).first()
 
 
@@ -228,7 +233,7 @@ def list_project_saves(project_id):
 
     rows = (db.session.query(SaveSlot, User.username)
             .outerjoin(User, SaveSlot.user_id == User.user_id)
-            .filter(SaveSlot.project_id == project_id)
+            .filter(SaveSlot.project_id == project_id, SaveSlot.play_mode == 'reader')
             .order_by(SaveSlot.updated_at.desc())
             .all())
     index = _scene_content_index(project_id)

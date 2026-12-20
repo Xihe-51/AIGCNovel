@@ -4,6 +4,7 @@
  * 播放进度通过 getCurrentDialogue / hasChoices / skipReadEnabled 适配器注入，
  * composable 只负责已读集合与落盘去抖，不直接操作播放位置。
  */
+import { createPlayerStorage, type PlayerStorage } from './playerStorage'
 import { ref } from 'vue'
 import { listReads, markReads } from '@/api/read'
 
@@ -13,6 +14,7 @@ export const READ_FLUSH_DELAY = 1500
 export const SKIP_GUARD_LIMIT = 500
 
 export interface PlayerReadsContext {
+  storage?: PlayerStorage
   projectId: () => number
   /** 当前停留的节点（用于记录已读与判定跳过） */
   getCurrentDialogue: () => any
@@ -29,7 +31,8 @@ export function usePlayerReads(ctx: PlayerReadsContext) {
   let skipGuard = 0
   let skipRestoredLine = false
 
-  const readStorageKey = () => `aigc:reads:${ctx.projectId()}`
+  const storage = ctx.storage ?? createPlayerStorage(ctx.projectId)
+  const readStorageKey = () => storage.key('reads')
 
   const readLocal = (): number[] => {
     try {
@@ -49,6 +52,7 @@ export function usePlayerReads(ctx: PlayerReadsContext) {
   }
 
   const loadReads = async () => {
+    if (!storage.active()) return
     const local = readLocal()
     let cloud: number[] = []
     try {
@@ -62,7 +66,7 @@ export function usePlayerReads(ctx: PlayerReadsContext) {
   const flushReads = async () => {
     const ids = [...pendingReads]
     pendingReads.clear()
-    if (!ids.length) return
+    if (!ids.length || !storage.active()) return
     try {
       await markReads(ctx.projectId(), ids)
     } catch (e) {

@@ -137,7 +137,7 @@ describe('usePlayerDebugger', () => {
   })
 
   it('非调试模式不读取快照', () => {
-    localStorage.setItem('aigc:debugSnapshots:7', JSON.stringify([{ id: 1 }]))
+    localStorage.setItem('aigc:player:v2:guest:reader:7:debugSnapshots', JSON.stringify([{ id: 1 }]))
     const dbg = createDebugger()
     dbg.state.debug = false
 
@@ -148,7 +148,7 @@ describe('usePlayerDebugger', () => {
 
   it('读取快照并截断到上限，损坏数据视为空', () => {
     localStorage.setItem(
-      'aigc:debugSnapshots:7',
+      'aigc:player:v2:guest:reader:7:debugSnapshots',
       JSON.stringify(Array.from({ length: DEBUG_SNAPSHOT_LIMIT + 3 }, (_, i) => ({ id: i })))
     )
     const dbg = createDebugger()
@@ -156,7 +156,7 @@ describe('usePlayerDebugger', () => {
     dbg.loadDebugSnapshots()
     expect(dbg.debugSnapshots.value).toHaveLength(DEBUG_SNAPSHOT_LIMIT)
 
-    localStorage.setItem('aigc:debugSnapshots:7', 'not-json')
+    localStorage.setItem('aigc:player:v2:guest:reader:7:debugSnapshots', 'not-json')
     dbg.loadDebugSnapshots()
     expect(dbg.debugSnapshots.value).toEqual([])
   })
@@ -174,7 +174,7 @@ describe('usePlayerDebugger', () => {
       variables: { hp: 80 },
       visited: [10, 11],
     })
-    const stored = JSON.parse(localStorage.getItem('aigc:debugSnapshots:7') || '[]')
+    const stored = JSON.parse(localStorage.getItem('aigc:player:v2:guest:reader:7:debugSnapshots') || '[]')
     expect(stored).toHaveLength(1)
     expect(ElMessage.success).toHaveBeenCalledWith('已保存状态快照')
   })
@@ -227,7 +227,7 @@ describe('usePlayerDebugger', () => {
     dbg.deleteDebugSnapshot(id)
 
     expect(dbg.debugSnapshots.value).toEqual([])
-    expect(JSON.parse(localStorage.getItem('aigc:debugSnapshots:7') || '[]')).toEqual([])
+    expect(JSON.parse(localStorage.getItem('aigc:player:v2:guest:reader:7:debugSnapshots') || '[]')).toEqual([])
   })
 
   it('变量热改按定义截断并记录历史', () => {

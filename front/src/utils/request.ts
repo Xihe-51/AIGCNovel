@@ -2,6 +2,12 @@ import axios from "axios"
 import { jwtDecode } from "jwt-decode";
 import { buildLoginRedirect } from "./redirect"
 
+declare module 'axios' {
+  interface InternalAxiosRequestConfig {
+    isPlaybackSessionCurrent?: () => boolean
+  }
+}
+
 // 接口地址由构建时环境变量 VITE_API_BASE_URL 决定（见 front/.env.development / .env.production）。
 // 未配置时回落到本机后端，保证开发环境开箱可用；显式配置为空串表示与页面同源（由反向代理转发）。
 const ENV_BASE_URL = import.meta.env.VITE_API_BASE_URL
@@ -88,7 +94,10 @@ const isWriteMethod = (method?: string) => {
 request.interceptors.request.use(
   config => {
     config.timeout = resolveRequestTimeout(config)
-    const token = localStorage.getItem('token');
+    if (config.isPlaybackSessionCurrent && !config.isPlaybackSessionCurrent()) {
+      return Promise.reject(new Error('登录状态已变化，请重新打开作品'))
+    }
+    const token = staticMode ? null : localStorage.getItem('token');
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`;
 
@@ -131,8 +140,9 @@ request.interceptors.response.use(
     }
     // 只有「带着 token 却被拒」才是登录态失效，需要清 token 回登录页；
     // 匿名访客（免登录试玩）本来就没 token，401 直接交给调用方降级处理。
-    const hadToken = !!localStorage.getItem('token')
-    if (status === 401 && !isAuthApi(url) && hadToken) {
+    const token = localStorage.getItem('token')
+    const wasCurrent = token && error?.config?.headers?.Authorization === `Bearer ${token}`
+    if (status === 401 && !isAuthApi(url) && wasCurrent) {
       localStorage.removeItem('token')
       if (!window.location.pathname.startsWith('/login')) {
         // 带上当前地址，登录后回到用户原本要去的页面
