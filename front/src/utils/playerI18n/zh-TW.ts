@@ -6,6 +6,7 @@ export const ZH_TW: Dict = {
   'common.backToList': '返回作品列表',
   'common.confirm': '確定',
   'common.cancel': '取消',
+  'common.close': '關閉',
 
   'player.settingsTitle': '閱讀設定',
   'player.backOneLine': '回到上一句（←）',

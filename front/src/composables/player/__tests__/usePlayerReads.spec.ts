@@ -44,11 +44,11 @@ describe('usePlayerReads', () => {
 
   it('存储 key 按项目区分', () => {
     const reads = createReads()
-    expect(reads.readStorageKey()).toBe('aigc:reads:7')
+    expect(reads.readStorageKey()).toBe('aigc:player:v2:guest:reader:7:reads')
   })
 
   it('加载时合并云端与本地记录并去重', async () => {
-    localStorage.setItem('aigc:reads:7', JSON.stringify([2, 3]))
+    localStorage.setItem('aigc:player:v2:guest:reader:7:reads', JSON.stringify([2, 3]))
     listReads.mockResolvedValueOnce([1, 2])
 
     const reads = createReads()
@@ -59,7 +59,7 @@ describe('usePlayerReads', () => {
   })
 
   it('云端失败时回退本地，本地损坏时视为空', async () => {
-    localStorage.setItem('aigc:reads:7', JSON.stringify([5]))
+    localStorage.setItem('aigc:player:v2:guest:reader:7:reads', JSON.stringify([5]))
     listReads.mockRejectedValueOnce(new Error('cloud down'))
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
@@ -68,7 +68,7 @@ describe('usePlayerReads', () => {
 
     expect([...reads.readSet.value]).toEqual([5])
 
-    localStorage.setItem('aigc:reads:7', 'not-json')
+    localStorage.setItem('aigc:player:v2:guest:reader:7:reads', 'not-json')
     listReads.mockRejectedValueOnce(new Error('cloud down'))
     await reads.loadReads()
     expect([...reads.readSet.value]).toEqual([])
@@ -108,7 +108,7 @@ describe('usePlayerReads', () => {
     reads.markCurrentRead()
     await reads.flushReads()
 
-    expect(JSON.parse(localStorage.getItem('aigc:reads:7') || '[]')).toEqual([12])
+    expect(JSON.parse(localStorage.getItem('aigc:player:v2:guest:reader:7:reads') || '[]')).toEqual([12])
   })
 
   it('跳读判定：开关关闭 / 有选项 / 无节点 / 强制展示时不跳过', () => {

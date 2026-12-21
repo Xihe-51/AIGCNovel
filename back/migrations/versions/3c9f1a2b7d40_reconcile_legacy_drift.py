@@ -25,21 +25,41 @@ branch_labels = None
 depends_on = None
 
 
+LINKS = (
+    ('project_variables', 'character_id', 'characters'),
+    ('script_contents', 'avatar_id', 'character_avatars'),
+)
+
+
+def _has_staging(inspector):
+    return any(c['name'] == 'staging' for c in inspector.get_columns('script_contents'))
+
+
 def upgrade():
-    op.create_foreign_key(
-        'fk_project_variables_character_id',
-        'project_variables', 'characters',
-        ['character_id'], ['character_id'],
-    )
-    op.create_foreign_key(
-        'fk_script_contents_avatar_id',
-        'script_contents', 'character_avatars',
-        ['avatar_id'], ['avatar_id'],
-    )
-    op.drop_column('script_contents', 'staging')
+    # 基线已经带外键且没有 staging。旧库和 MySQL DDL 中途失败的库可能只满足其中一部分。
+    inspector = sa.inspect(op.get_bind())
+    for table, column, parent in LINKS:
+        name = f'fk_{table}_{column}'
+        matches = [fk for fk in inspector.get_foreign_keys(table)
+                   if fk['constrained_columns'] == [column] and fk['referred_table'] == parent
+                   and fk['referred_columns'] == [column]]
+        if not matches:
+            op.create_foreign_key(name, table, parent, [column], [column])
+        elif (len(matches) > 1 and any(fk['name'] == name for fk in matches)
+              and all(not fk.get('options') for fk in matches)):
+            # 旧迁移在 DROP staging 报错前可能已重复添加命名外键，保留原约束。
+            op.drop_constraint(name, table, type_='foreignkey')
+    if _has_staging(inspector):
+        op.drop_column('script_contents', 'staging')
 
 
 def downgrade():
-    op.add_column('script_contents', sa.Column('staging', sa.JSON(), nullable=True))
-    op.drop_constraint('fk_script_contents_avatar_id', 'script_contents', type_='foreignkey')
-    op.drop_constraint('fk_project_variables_character_id', 'project_variables', type_='foreignkey')
+    inspector = sa.inspect(op.get_bind())
+    legacy = False
+    for table, column, _ in LINKS:
+        name = f'fk_{table}_{column}'
+        if any(fk['name'] == name for fk in inspector.get_foreign_keys(table)):
+            op.drop_constraint(name, table, type_='foreignkey')
+            legacy = True
+    if legacy and not _has_staging(inspector):
+        op.add_column('script_contents', sa.Column('staging', sa.JSON(), nullable=True))

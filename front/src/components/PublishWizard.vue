@@ -31,6 +31,7 @@
 			<div :class="['pw-verdict', check.ready ? 'is-ok' : 'is-blocked']">
 				<template v-if="check.ready && check.issues.some(isReview)">结构检查通过。改稿后仍有内容待校对，建议先核对再发布。</template>
 				<template v-else-if="check.ready">结构检查通过，可以发布。</template>
+				<template v-else-if="missingVariables">剧情条件引用了不存在的变量。请修复并重新检查后再发布。</template>
 				<template v-else>还有 {{ check.error_count }} 个错误，修复后再发布更稳妥。</template>
 			</div>
 
@@ -43,6 +44,11 @@
 					<span class="pw-issue-tag">{{ it.level === 'error' ? '错误' : '提醒' }}</span>
 					<div class="pw-issue-text">
 						{{ it.message }}
+						<button
+							v-if="it.code === 'UNKNOWN_VARIABLE' && it.detail?.scene_id && it.detail?.content_id"
+							type="button" class="pw-btn ghost" :disabled="saving"
+							@click="locate(it.detail.scene_id, it.detail.content_id)"
+						>定位台词</button>
 						<details v-if="isReview(it) && it.detail?.items?.length" class="pw-review-items">
 							<summary>定位待校对台词{{ it.detail.count > it.detail.items.length ? '（前 ' + it.detail.items.length + ' 条）' : '' }}</summary>
 							<button
@@ -85,7 +91,7 @@
 					<button
 						type="button"
 						class="pw-btn primary"
-						:disabled="saving || !check"
+						:disabled="saving || loading || !check || missingVariables"
 						@click="publish('version')"
 					>{{ saving ? '处理中…' : '发布新版本' }}</button>
 				</div>
@@ -132,7 +138,7 @@
 				v-else
 				type="button"
 				class="pw-btn primary"
-				:disabled="saving || loading || !check"
+				:disabled="saving || loading || !check || missingVariables"
 				@click="publish('project')"
 			>{{ saving ? '发布中…' : '发布作品' }}</button>
 		</template>
@@ -174,6 +180,7 @@
 	const releases = ref<ProjectRelease[]>([])
 	const releasesLoading = ref(false)
 	const releaseNotes = ref('')
+	const missingVariables = computed(() => check.value?.issues.some(it => it.code === 'UNKNOWN_VARIABLE'))
 	const isReview = (issue: PublishIssue) => issue.code === 'STALE_VOICE' || issue.code === 'STALE_TRANSLATION'
 
 	const locate = (sceneId: number, contentId: number) => {
@@ -272,6 +279,10 @@
 			// 两个发布入口都重新读取体检结果，避免用打开向导时的旧状态跳过校对提醒。
 			const current = await loadCheck()
 			if (!current || !visible.value || current.project_id !== Number(props.projectId)) return
+			if (missingVariables.value) {
+				ElMessage.warning('请先修复不存在的变量，再重新检查')
+				return
+			}
 			const force = !current.ready
 			const reminders = current.issues.filter(isReview).map(issue => issue.message.replace(/。?$/, '。'))
 			if (force || reminders.length || mode === 'version') {

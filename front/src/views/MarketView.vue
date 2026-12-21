@@ -11,25 +11,24 @@
               <span class="deck-kicker">素材情报站 / ASSET SIGNAL</span>
               <h1>
                 资源市场
-                <span>!!</span>
+                <span><Sparkles :size="24" aria-hidden="true" /></span>
               </h1>
               <span class="deck-caption">
                 发现高质量创作素材，让你的故事更精彩
-                <em class="deck-face" aria-hidden="true">(・ω・)ﾉ</em>
               </span>
             </div>
             <span class="deck-sticker" aria-hidden="true">
               素材
               <br />
               新鲜事
-              <span>✦</span>
+              <span><Star :size="17" aria-hidden="true" /></span>
             </span>
           </div>
 
           <div class="deck-console">
             <div class="console-topline">
               <span class="console-label">
-                <span aria-hidden="true">◈</span>
+                <span aria-hidden="true"><Layers3 :size="16" aria-hidden="true" /></span>
                 选择你的素材频道
               </span>
               <button
@@ -37,7 +36,7 @@
                 class="upload-work-btn"
                 @click="showUploadDialog"
               >
-                <el-icon><Upload /></el-icon>
+                <el-icon><Upload aria-hidden="true" /></el-icon>
                 <span>上传素材</span>
               </button>
             </div>
@@ -52,18 +51,18 @@
                 @keyup.enter="handleSearch"
               >
                 <template #prefix>
-                  <el-icon><Search /></el-icon>
+                  <el-icon><Search aria-hidden="true" /></el-icon>
                 </template>
               </el-input>
               <button class="search-btn" @click="handleSearch">
-                <el-icon><Search /></el-icon>
+                <el-icon><Search aria-hidden="true" /></el-icon>
               </button>
             </div>
 
             <div class="console-foot">
               <span>
                 共 {{ totalResources }} 个素材在架
-                <em class="foot-face" aria-hidden="true">(*´▽｀*)</em>
+                <PackageOpen class="stock-icon" :size="14" aria-hidden="true" />
               </span>
               <span class="console-rule" aria-hidden="true"></span>
             </div>
@@ -123,9 +122,7 @@
           </svg>
         </div>
         <p class="empty-text">
-          暂无素材
-          <em class="empty-face" aria-hidden="true">(´･ω･｀)</em>
-          快来上传第一个吧 ✨
+          暂无素材，试试其他频道或关键词
         </p>
       </div>
 
@@ -187,10 +184,10 @@
 </template>
 
 <script setup lang="ts">
+import { Layers3, PackageOpen, Search, Sparkles, Star, Upload } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
-import { Search, Upload } from '@element-plus/icons-vue'
 import { jwtDecode } from 'jwt-decode'
 import {
   deleteResource,

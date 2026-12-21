@@ -9,7 +9,8 @@ from app.project.version_service import build_snapshot, restore_snapshot
 
 @pytest.fixture
 def book(make_user, make_project, bearer):
-    db.session.execute(text('PRAGMA foreign_keys=ON'))
+    if db.engine.dialect.name == 'sqlite':
+        db.session.execute(text('PRAGMA foreign_keys=ON'))
     owner = make_user()
     project = make_project(owner.user_id)
     reader = make_user('reader')
@@ -17,7 +18,8 @@ def book(make_user, make_project, bearer):
         yield project, bearer(owner.user_id), bearer(reader.user_id)
     finally:
         db.session.rollback()
-        db.session.execute(text('PRAGMA foreign_keys=OFF'))
+        if db.engine.dialect.name == 'sqlite':
+            db.session.execute(text('PRAGMA foreign_keys=OFF'))
 
 
 def _post(client, path, headers, **body):

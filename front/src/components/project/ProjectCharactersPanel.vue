@@ -2,7 +2,7 @@
   <div class="characters-panel">
     <div class="panel-toolbar">
       <button class="primary-btn" @click="showAddCharacterDialog">
-        <el-icon><Plus /></el-icon>
+        <el-icon><Plus aria-hidden="true" /></el-icon>
         <span>添加角色</span>
       </button>
     
@@ -11,7 +11,7 @@
           v-model="characterSearch" 
           placeholder="搜索角色..." 
           clearable
-          prefix-icon="Search"
+          :prefix-icon="Search"
         />
       </div>
     </div>
@@ -150,7 +150,7 @@
           </div>
 
           <div class="add-avatar-card" @click="showAddAvatarDialog">
-            <el-icon><Plus /></el-icon>
+            <el-icon><Plus aria-hidden="true" /></el-icon>
             <span>添加立绘</span>
           </div>
         </div>
@@ -194,7 +194,7 @@
             drag
           >
             <div class="upload-area">
-              <el-icon><UploadFilled /></el-icon>
+              <el-icon><CloudUpload aria-hidden="true" /></el-icon>
               <p>点击或拖拽上传立绘图片</p>
             </div>
           </el-upload>
@@ -258,7 +258,7 @@
     >
       <div class="settings-panel">
         <button class="secondary-btn small" @click="addSetting">
-          <el-icon><Plus /></el-icon>
+          <el-icon><Plus aria-hidden="true" /></el-icon>
           添加参数
         </button>
       
@@ -288,8 +288,8 @@
 </template>
 
 <script setup lang="ts">
+import { CloudUpload, Plus, Search } from '@lucide/vue'
 import { watch } from 'vue'
-import { Plus, UploadFilled } from '@element-plus/icons-vue'
 import type { Character } from '@/api/character'
 import { TRANSLATION_LANGUAGES } from '@/api/translation'
 import { BASE_URL } from '@/utils/request'

@@ -16,8 +16,8 @@
 					>场景设置</button>
 				</div>
 				<button @click="togglePanel" class="toggle-btn" :title="isPanelOpen ? '收起面板，预览舞台' : '展开编辑面板'">
-					<el-icon :size="20" v-if="isPanelOpen"><ArrowRight /></el-icon>
-					<el-icon :size="20" v-else><ArrowLeft /></el-icon>
+					<el-icon :size="20" v-if="isPanelOpen"><ArrowRight aria-hidden="true" /></el-icon>
+					<el-icon :size="20" v-else><ArrowLeft aria-hidden="true" /></el-icon>
 				</button>
 			</div>
 			
@@ -179,9 +179,9 @@
 	</template>
 
 <script setup lang="ts">
+import { ArrowLeft, ArrowRight } from '@lucide/vue'
 // 薄壳组件：状态、跨域联动与全部副作用都在 useSceneEditorController，
 // 这里只负责把控制器暴露的数据与领域事件接到模板上。
-import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { BASE_URL } from '@/utils/request'
 import ScenePreviewPane from '@/components/scene/ScenePreviewPane.vue'
 import SceneDialogsHost from '@/components/scene/SceneDialogsHost.vue'

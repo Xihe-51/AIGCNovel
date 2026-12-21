@@ -76,6 +76,7 @@ export function useSceneSelection(ctx: SceneSelectionContext) {
     const clones = indexes.map(i => {
       const d = ctx.dialogues.value[i]
       const copy = JSON.parse(JSON.stringify(d))
+      if (d.content_id && Object.keys(d.translations || {}).length) copy._copySourceId = d.content_id
       delete copy.content_id
       delete copy.review
       delete copy._replaceIds

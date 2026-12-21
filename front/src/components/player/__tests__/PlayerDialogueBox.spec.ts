@@ -35,7 +35,6 @@ const mountBox = (props: Record<string, unknown> = {}) =>
       stubs: {
         'el-icon': { template: '<span class="icon"><slot /></span>' },
         'el-tooltip': { template: '<div><slot /></div>' },
-        View: { template: '<i class="view-icon" />' },
       },
     },
   })
@@ -128,6 +127,7 @@ describe('PlayerDialogueBox', () => {
     expect(options[1].classes()).toContain('is-locked')
     expect(options[1].find('.choice-image').attributes('src')).toBe('/c.png')
     expect(options[1].find('.choice-lock-hint').text()).toBe('需要好感度 3')
+    expect(options[1].find('.choice-lock-hint svg').exists()).toBe(true)
     expect(options[1].attributes('title')).toBe('条件不足')
     expect(options[1].attributes('disabled')).toBe('')
 
@@ -170,6 +170,9 @@ describe('PlayerDialogueBox', () => {
     const wrapper = mountBox({ showRevealButton: true })
     const btn = wrapper.find('.show-dialogue-btn')
     expect(btn.exists()).toBe(true)
+    expect(btn.element.tagName).toBe('BUTTON')
+    expect(btn.attributes('aria-label')).toBeTruthy()
+    expect(btn.find('svg').exists()).toBe(true)
     await btn.trigger('click')
     expect(wrapper.findComponent(PlayerDialogueBox).emitted('reveal-box')).toHaveLength(1)
   })

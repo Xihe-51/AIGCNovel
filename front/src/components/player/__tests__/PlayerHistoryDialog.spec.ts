@@ -9,16 +9,15 @@ const BASE_PROPS = {
 }
 
 const mountDialog = (props: Record<string, unknown> = {}) =>
-  mount(PlayerHistoryDialog, {
-    props: { ...BASE_PROPS, ...props },
-    global: {
-      stubs: {
-        'el-icon': { template: '<span class="icon"><slot /></span>' },
-      },
-    },
-  })
+  mount(PlayerHistoryDialog, { props: { ...BASE_PROPS, ...props } })
 
 describe('PlayerHistoryDialog', () => {
+  it('关闭按钮使用带本地化名称的矢量图标', () => {
+    const close = mountDialog({ language: 'ja' }).get('button.close-btn')
+    expect(close.attributes('aria-label')).toBe('閉じる')
+    expect(close.find('svg[aria-hidden="true"]').exists()).toBe(true)
+  })
+
   it('不可见时不渲染任何结构', () => {
     const wrapper = mountDialog({ visible: false })
     expect(wrapper.find('.history-dialogue-container').exists()).toBe(false)

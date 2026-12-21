@@ -14,7 +14,7 @@ import {
 } from '@/api/dialogue'
 import { getScenes as getProjectScenes } from '@/api/scenes'
 import { listBranches } from '@/api/branch'
-import { getProject } from '@/api/project'
+import { getProject, type Project } from '@/api/project'
 
 export interface StartPosition {
   sceneIndex: number
@@ -113,6 +113,7 @@ export interface PlayerBootstrapContext {
   setSceneIndex: (index: number) => void
   setDialogueIndex: (index: number) => void
   loadDirectives?: () => Promise<any> | void
+  configureStorage?: (project?: Project) => void
   loadProgress: () => void
   loadStoryGraph: (projectId: number) => void | Promise<any>
   loadReads: () => Promise<any>
@@ -149,13 +150,17 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
       }
 
       // 作品皮肤：作者可在创作页「外观」里切换
+      let isPublic = false
       try {
         const projectInfo = await getProject(projectIdNum)
+        isPublic = Boolean(projectInfo.is_public)
+        ctx.configureStorage?.(projectInfo)
         playTheme.value = projectInfo.ui_theme || 'classic'
         projectCoverUrl.value = projectInfo.cover_url || ''
         ctx.setProjectOwnerId(Number(projectInfo.user_id) || 0)
       } catch (e) {
         playTheme.value = 'classic'
+        ctx.configureStorage?.()
         ctx.setProjectOwnerId(0)
       }
 
@@ -214,7 +219,7 @@ export function usePlayerBootstrap(ctx: PlayerBootstrapContext) {
       await ctx.loadPlayerAchievements()
 
       // 更新记录（公开作品）
-      await ctx.loadPublicReleases()
+      if (isPublic) await ctx.loadPublicReleases()
 
       // 调试：从 ?start=<content_id> 指定节点开始
       const startId = debug ? Number(ctx.startQuery() || 0) : 0

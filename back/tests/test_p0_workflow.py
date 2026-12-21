@@ -1,4 +1,4 @@
-"""用同一部短篇覆盖编辑、发布、改稿及恢复。全程只写 SQLite 内存库。"""
+"""用同一部短篇覆盖编辑、发布、改稿及恢复。只使用测试库。"""
 import json
 from types import SimpleNamespace
 
@@ -11,7 +11,8 @@ from app.project.version_service import build_snapshot, create_version, restore_
 
 @pytest.fixture
 def story(make_user, make_project, bearer):
-    db.session.execute(text('PRAGMA foreign_keys=ON'))
+    if db.engine.dialect.name == 'sqlite':
+        db.session.execute(text('PRAGMA foreign_keys=ON'))
     owner = make_user()
     p = make_project(owner.user_id, title='桥上的信')
     pid = p.project_id
@@ -52,7 +53,8 @@ def story(make_user, make_project, bearer):
     yield SimpleNamespace(pid=pid, sid=s.scene_id, h=bearer(owner.user_id), uid=owner.user_id,
                           a=a, b=b, c=c, path=edge.path_id, vid=var.variable_id, char=char.character_id)
     db.session.rollback()
-    db.session.execute(text('PRAGMA foreign_keys=OFF'))
+    if db.engine.dialect.name == 'sqlite':
+        db.session.execute(text('PRAGMA foreign_keys=OFF'))
 
 
 def publish(client, t):

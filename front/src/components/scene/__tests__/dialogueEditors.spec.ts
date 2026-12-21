@@ -5,10 +5,14 @@ import DialogueEffectEditor from '@/components/scene/DialogueEffectEditor.vue'
 import { BASE_URL } from '@/utils/request'
 
 const STUBS = {
-  Plus: true,
   'el-button': { inheritAttrs: false, template: '<button v-bind="$attrs"><slot /></button>' },
   'el-input': { template: '<div class="stub-input"><slot /></div>' },
   'el-select': { template: '<div class="stub-select"><slot /></div>' },
+  'el-select-v2': {
+    props: ['options', 'modelValue'],
+    emits: ['change'],
+    template: '<button class="virtual-target" @click="$emit(\'change\', options.at(-1).value)">{{ modelValue }}</button>',
+  },
   'el-option': { template: '<div class="stub-option"><slot /></div>' },
   'el-input-number': { template: '<div class="stub-number"><slot /></div>' },
   'el-radio-group': { template: '<div class="stub-radio-group"><slot /></div>' },
@@ -44,6 +48,17 @@ const mountChoice = (over: Record<string, any> = {}) =>
   })
 
 describe('DialogueChoiceEditor', () => {
+  it('大项目的跳转列表保留选项对应关系，只变更当前分支的目标', async () => {
+    const dialogue = makeChoiceDialogue()
+    const choiceTargets = Array.from({ length: 61 }, (_, i) => ({ label: `目的地 ${i}`, value: 22 + i }))
+    const wrapper = mountChoice({ dialogue, choiceTargets })
+    const targets = wrapper.findAll('.virtual-target')
+    expect(targets.map(target => target.text())).toEqual(['22', '23'])
+    await targets[1].trigger('click')
+    expect(dialogue._choices.map(choice => choice.target_content_id)).toEqual([22, 82])
+    expect(wrapper.emitted('choice-edit')).toHaveLength(1)
+  })
+
   it('无选项时不渲染选项行，新台词禁用单独保存分支并提示可保存全部', () => {
     const wrapper = mountChoice({
       dialogue: makeChoiceDialogue({ content_id: null, _choices: [] }),

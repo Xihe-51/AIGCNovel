@@ -146,6 +146,21 @@ describe('useSceneSelection / 批量删除', () => {
 })
 
 describe('useSceneSelection / 批量复制', () => {
+  it('逐句译文深拷贝，保留来源供服务端核对，副本不继承原配音', () => {
+    const s = createSelection({ dialogues: [{
+      content_id: 11, voice_url: '/letter.mp3', translations: { en: 'A letter.' },
+      review: { voice: true, languages: ['en'] },
+    }], selected: [0] })
+    s.batchDuplicate()
+    const [original, copy] = s.dialogues.value
+    expect(copy.content_id).toBeUndefined()
+    expect(copy._copySourceId).toBe(11)
+    expect(copy.voice_url).toBe('')
+    expect(copy.translations).toEqual(original.translations)
+    copy.translations.en = 'No letter.'
+    expect(original.translations.en).toBe('A letter.')
+  })
+
   it('复制选项保留配图和译文，分支另建编号', () => {
     const choice = { path_id: 9, image_url: '/1.png', translations: { en: 'Yes' } }
     const s = createSelection({ dialogues: [{ content_id: 1, _choices: [choice] }], selected: [0] })

@@ -9,6 +9,7 @@ from .asset_views import _collect_items, _status_of
 from .branch_service import validate_project_story
 from .line_review import review_status
 from .permissions import ROLE_OWNER
+from .condition_references import VariableReferenceError, variable_issues
 from .release_service import stage_release
 from .save_views import _owned_project
 
@@ -121,6 +122,7 @@ def build_publish_check(project_id, project_row):
             'detail': warn.get('detail') or {},
         })
 
+    issues.extend(variable_issues(project_id))
     issues.extend(_review_issues(scenes, contents))
     missing_assets = _asset_issues(project_row)
     for m in missing_assets[:20]:
@@ -183,6 +185,9 @@ def publish_project(project_id):
         })
 
     check = build_publish_check(project_id, row)
+    missing = next((i for i in check['issues'] if i['code'] == 'UNKNOWN_VARIABLE'), None)
+    if missing:
+        return jsonify(success=False, message=missing['message'], data=check), 409
     if not check['ready'] and not force:
         return jsonify({
             'success': False,
@@ -193,6 +198,9 @@ def publish_project(project_id):
     try:
         release, _ = stage_release(row, data.get('notes'))
         db.session.commit()
+    except VariableReferenceError as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409
     except Exception:
         db.session.rollback()
         return jsonify({'success': False, 'message': '生成快照失败，作品状态未改变'}), 500

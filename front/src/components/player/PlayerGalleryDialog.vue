@@ -70,7 +70,7 @@
 					:key="a.achievement_id"
 					:class="['achievement-gallery-item', { 'is-locked': !a.unlocked }]"
 				>
-					<div class="achievement-gallery-badge">{{ a.unlocked ? '★' : '?' }}</div>
+					<div class="achievement-gallery-badge"><component :is="a.unlocked ? Award : LockKeyhole" :size="19" aria-hidden="true" /></div>
 					<div class="achievement-gallery-meta">
 						<span class="achievement-gallery-title">{{ a.unlocked ? a.title : t('gallery.lockedAchievement') }}</span>
 						<span class="achievement-gallery-desc">
@@ -105,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import { Award, LockKeyhole } from '@lucide/vue'
 import { computed } from 'vue'
 import { BASE_URL } from '@/utils/request'
 import { playerText } from '@/utils/playerI18n'

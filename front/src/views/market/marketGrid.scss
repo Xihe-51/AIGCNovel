@@ -94,16 +94,6 @@ $mk-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Ser
     letter-spacing: 0.12em;
   }
 
-  // 颜文字：表情比正文更亮一点
-  .empty-face {
-    margin: 0 5px;
-    color: $mk-shu;
-    font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-    font-style: normal;
-    font-size: 14px;
-    letter-spacing: 0;
-    text-shadow: 0 0 12px rgba($mk-shu, 0.28);
-  }
 }
 
 // 分页：纸片帖

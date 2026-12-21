@@ -41,9 +41,9 @@
           title="把复制的分支挂到当前选中节点（Ctrl+V）"
           @click="pasteBranches"
         >粘贴到节点</button>
-        <button class="sge-btn" @click="zoom(-0.1)">－</button>
+        <button class="sge-btn" aria-label="缩小" title="缩小" @click="zoom(-0.1)"><Minus :size="14" aria-hidden="true" /></button>
         <span class="sge-zoom">{{ Math.round(scale * 100) }}%</span>
-        <button class="sge-btn" @click="zoom(0.1)">＋</button>
+        <button class="sge-btn" aria-label="放大" title="放大" @click="zoom(0.1)"><Plus :size="14" aria-hidden="true" /></button>
         <button class="sge-btn" @click="resetView">重置视图</button>
         <button class="sge-btn" :disabled="loading || saving" @click="reload">刷新</button>
         <button class="sge-btn primary" :disabled="!dirty || saving" @click="saveTopology">
@@ -71,39 +71,49 @@
         <div v-else class="sge-inner" :style="innerStyle">
           <svg class="sge-svg" :width="canvasSize.width" :height="canvasSize.height">
             <g v-for="e in renderEdges" :key="e.key">
-              <line
-                class="sge-edge-hit"
-                :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2"
-                @click.stop="selectRenderEdge(e)"
+              <path
+                v-if="e.kind === 'branch'"
+                class="sge-edge-hit" :d="e.route.d" fill="none"
+                @mousedown.stop @click.stop="selectRenderEdge(e)"
               />
-              <line
+              <path
                 :class="['sge-edge', e.kind]"
-                :x1="e.x1" :y1="e.y1" :x2="e.x2" :y2="e.y2"
+                :d="e.route.d" fill="none"
                 :stroke-dasharray="e.kind === 'sequence' ? '6 4' : ''"
-                :marker-end="e.kind === 'branch' ? 'url(#sge-arrow)' : 'url(#sge-arrow-seq)'"
+                :marker-end="'url(#' + marker + e.kind + ')'"
               />
-              <text
-                v-if="e.label"
-                :x="(e.x1 + e.x2) / 2" :y="(e.y1 + e.y2) / 2 - 6"
-                text-anchor="middle" font-size="11"
-                :fill="e.kind === 'branch' ? '#b3462f' : '#94a0ae'"
-              >{{ e.label }}</text>
             </g>
+            <!-- 标签独占上层，穿过此处的其他线段不能盖住或截获点击。 -->
+            <template v-for="e in renderEdges" :key="'label-' + e.key">
+              <g v-if="e.caption" class="sge-edge-caption" role="button" tabindex="0"
+                :aria-label="e.label + (e.caption.locked ? ' · 条件解锁' : '')"
+                :transform="`translate(${e.route.x} ${e.route.y})`"
+                @keydown.enter.stop.prevent="selectRenderEdge(e)"
+                @keydown.space.stop.prevent="selectRenderEdge(e)"
+                @mousedown.stop @click.stop="selectRenderEdge(e)">
+                <title>{{ e.label }}{{ e.caption.locked ? ' · 条件解锁' : '' }}</title>
+                <rect :x="-e.caption.width / 2" y="-10.5" :width="e.caption.width" height="21" rx="10.5" />
+                <LockKeyhole v-if="e.caption.locked" :x="6 - e.caption.width / 2" :y="-6" :size="12" aria-hidden="true" />
+                <text :x="e.caption.locked ? 7 : 0" y="0.5" text-anchor="middle" dominant-baseline="central" font-size="11">
+                  {{ e.caption.label }}
+                </text>
+              </g>
+            </template>
 
             <line
               v-if="connecting"
               class="sge-edge connect-temp"
               :x1="connectFrom.x" :y1="connectFrom.y"
               :x2="connecting.x" :y2="connecting.y"
-              marker-end="url(#sge-arrow)"
+              :marker-end="'url(#' + marker + 'branch)'"
             />
 
             <defs>
-              <marker id="sge-arrow" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto">
-                <polygon points="0 0, 9 3.5, 0 7" fill="#c9553f" />
+              <marker :id="marker + 'branch'" viewBox="0 0 9 7" markerWidth="4.5" markerHeight="3.5" refX="9" refY="3.5" orient="auto">
+                <polygon points="0 0, 9 3.5, 0 7" fill="var(--mk-accent, #c9553f)" />
               </marker>
-              <marker id="sge-arrow-seq" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto">
-                <polygon points="0 0, 9 3.5, 0 7" fill="#d8cbbd" />
+              <marker :id="marker + 'sequence'" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                <polygon points="0 0, 9 3.5, 0 7" fill="var(--mk-c-d8cbbd, #d8cbbd)" />
               </marker>
             </defs>
           </svg>
@@ -127,7 +137,10 @@
             @keydown.space.prevent="selectByEvent(n, $event)"
           >
             <div class="sge-node-head">
-              <span class="sge-node-type">{{ n.content_type }}</span>
+              <span class="sge-node-type">
+                <component :is="n.content_type === '选择' ? Split : n.content_type === '对话' ? MessageSquareText : BookOpenText" :size="13" aria-hidden="true" />
+                {{ n.content_type }}
+              </span>
               <span class="sge-node-id">#{{ n.content_id }}</span>
             </div>
             <div class="sge-node-text">{{ snippetText(n.content_text) }}</div>
@@ -155,7 +168,8 @@
           </div>
           <div class="sge-field">
             <label>选项文案</label>
-            <el-input v-model="edgeForm.choice_text" size="small" placeholder="玩家看到的选项文字（可空）" />
+            <el-input v-model="edgeForm.choice_text" size="small"
+              :placeholder="sourceNotChoice ? '留空时自动跳转' : '玩家看到的选项文字（可空）'" />
           </div>
           <div class="sge-field">
             <label>显示条件</label>
@@ -186,9 +200,9 @@
             <el-input-number v-model="edgeForm.value" size="small" :step="1" :controls="false" style="width: 96px" />
             <span class="sge-cond-tip">{{ sourceNotChoice ? '仅当条件成立才自动跳转' : '仅当条件成立才显示该选项' }}</span>
           </div>
-          <p v-if="sourceNotChoice" class="sge-warn">
-            起点不是「选择」节点：播放完该节点后会按这条连线自动跳转（多条时取第一条条件成立的边）。
-          </p>
+          <p v-if="sourceNotChoice" class="sge-warn">{{ edgeForm.choice_text.trim()
+            ? '这条连线有选项文案，播放器会跳过它。清空文案即可启用自动跳转。'
+            : '播放完该节点后，播放器会沿第一条满足条件且文案为空的连线自动跳转。' }}</p>
           <div class="sge-panel-actions">
             <button class="sge-btn danger" @click="deleteEdge(selectedEdge)">删除连线</button>
             <button class="sge-btn" @click="closePanel">完成</button>
@@ -210,17 +224,17 @@
           <div class="sge-field">
             <label>出边 {{ nodeOutEdges.length }} 条</label>
             <div v-if="nodeOutEdges.length" class="sge-edge-list">
-              <div v-for="(e, i) in nodeOutEdges" :key="'oe' + i" class="sge-edge-item" @click="selectEdge(e)">
-                <span class="sge-edge-arrow">→</span>
+              <button type="button" v-for="(e, i) in nodeOutEdges" :key="'oe' + i" class="sge-edge-item" @click="selectEdge(e)">
+                <ArrowRight class="sge-edge-arrow" :size="15" aria-hidden="true" />
                 <span class="sge-edge-target">{{ nodeLabel(e.target_content_id) }}</span>
-                <span v-if="e.conditions" class="sge-edge-cond">条件</span>
-                <span v-if="!e.choice_text" class="sge-edge-note">无文案</span>
-              </div>
+                <LockKeyhole v-if="e.conditions" class="sge-edge-cond" :size="13" role="img" aria-label="条件解锁" />
+                <span v-if="!e.choice_text?.trim()" class="sge-edge-note">{{ selectedNode.content_type === '选择' ? '无文案' : '自动跳转' }}</span>
+              </button>
             </div>
             <div v-else class="sge-read sge-muted">暂无出边（按顺序播放到下一个节点）</div>
           </div>
-          <p v-if="selectedNode.content_type !== '选择'" class="sge-warn">
-            该节点不是「选择」节点：它的出边只用于剧情图校验，播放器不会按它跳转。
+          <p v-if="selectedNode.content_type !== '选择' && nodeOutEdges.length" class="sge-warn">
+            旁白和对话只沿文案为空且满足条件的连线自动跳转，未命中时按顺序播放。
           </p>
           <div class="sge-panel-actions">
             <button class="sge-btn primary" @click="locateInScript(selectedNode)">在脚本中编辑</button>
@@ -253,7 +267,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ArrowRight, BookOpenText, LockKeyhole, MessageSquareText, Minus, Plus, Split } from '@lucide/vue'
+import { computed, ref, useId } from 'vue'
 import { useStoryGraphEditor } from '@/composables/storyGraph/useStoryGraphEditor'
 import { NODE_W, nodeToneClass, snippetText } from '@/utils/storyGraph'
 
@@ -265,6 +280,7 @@ const emit = defineEmits<{
 }>()
 
 const rootRef = ref<HTMLElement | null>(null)
+const marker = 'sge-' + useId() + '-'
 const canvasRef = ref<HTMLElement | null>(null)
 
 const controller = useStoryGraphEditor({

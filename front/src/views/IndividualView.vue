@@ -14,8 +14,8 @@
               :http-request="handleAvatarUpload"
               :before-upload="beforeAvatarUpload"
             >
-              <button class="upload-btn">
-                <el-icon><Camera /></el-icon>
+              <button class="upload-btn" type="button" aria-label="更换头像">
+                <el-icon><Camera aria-hidden="true" /></el-icon>
               </button>
             </el-upload>
           </div>
@@ -23,15 +23,15 @@
           <div class="user-info">
             <h2>{{ userInfo.username }}</h2>
             <div class="info-item">
-              <el-icon><Message /></el-icon>
+              <el-icon><Mail aria-hidden="true" /></el-icon>
               <span>{{ userInfo.email }}</span>
             </div>
             <div class="info-item" v-if="userInfo.phone">
-              <el-icon><Iphone /></el-icon>
+              <el-icon><Smartphone aria-hidden="true" /></el-icon>
               <span>{{ userInfo.phone }}</span>
             </div>
             <div class="info-item">
-              <el-icon><Clock /></el-icon>
+              <el-icon><Clock aria-hidden="true" /></el-icon>
               <span>注册于 {{ formatDate(userInfo.created_at) }}</span>
             </div>
           </div>
@@ -121,7 +121,7 @@
             <div class="card-header">
               <h3>我的AI模型</h3>
               <button class="create-btn" @click="showCreateDialog = true">
-                <el-icon><Plus /></el-icon>
+                <el-icon><Plus aria-hidden="true" /></el-icon>
                 <span>新建模型</span>
               </button>
             </div>
@@ -148,16 +148,16 @@
                   </div>
                   <div class="model-actions">
                     <button class="icon-btn edit" @click="handleEdit(model)" title="编辑">
-                      <el-icon><Edit /></el-icon>
+                      <el-icon><PenLine aria-hidden="true" /></el-icon>
                     </button>
                     <button class="icon-btn delete" @click="removeModel(model.model_id)" title="删除">
-                      <el-icon><Delete /></el-icon>
+                      <el-icon><Trash2 aria-hidden="true" /></el-icon>
                     </button>
                   </div>
                 </div>
 
                 <div class="empty-state" v-if="recentModels.length === 0">
-                  <el-icon><Cpu /></el-icon>
+                  <el-icon><Cpu aria-hidden="true" /></el-icon>
                   <p>暂无AI模型</p>
                 </div>
               </div>
@@ -238,11 +238,11 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, onMounted } from 'vue'
 import {
-  Camera, Message, Iphone, Clock,
-  Plus, Edit, Delete, Cpu, Picture, Microphone, Collection
-} from '@element-plus/icons-vue'
+  BookOpenText as Collection, Camera, Clock, Cpu, ImageIcon as Picture, Mail,
+  Mic as Microphone, PenLine, Plus, Smartphone, Trash2,
+} from '@lucide/vue'
+import { defineComponent, onMounted } from 'vue'
 import { formatTime } from '@/utils/date'
 import {
   getGenreColor, getModelIcon, getModelIconColor, getModelTypeColor, getTypeLabel
@@ -253,7 +253,7 @@ import TechNavCircle from '@/components/TechNavCircle.vue'
 export default defineComponent({
   name: 'IndividualCenter',
   components: {
-    Camera, Message, Iphone, Clock, Plus, Edit, Delete, Cpu, Picture, Microphone, Collection, TechNavCircle
+    Camera, Mail, Smartphone, Clock, Plus, PenLine, Trash2, Cpu, Picture, Microphone, Collection, TechNavCircle
   },
   setup() {
     const view = useIndividualView()

@@ -1,6 +1,6 @@
 <template>
   <div class="generator-card">
-    <h3><el-icon><Document /></el-icon> 文本生成</h3>
+    <h3><el-icon><FileText aria-hidden="true" /></el-icon> 文本生成</h3>
     <el-form label-position="top">
       <el-form-item label="提示词">
         <el-input
@@ -25,7 +25,7 @@
         :loading="loading"
         class="generate-btn"
       >
-        <template #icon><el-icon><MagicStick /></el-icon></template>
+        <template #icon><el-icon><WandSparkles aria-hidden="true" /></el-icon></template>
         生成文本
       </el-button>
     </el-form>
@@ -33,8 +33,8 @@
 </template>
 
 <script setup>
+import { FileText, WandSparkles } from '@lucide/vue'
 import { ref } from 'vue'
-import { MagicStick, Document } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const emit = defineEmits(['generate'])

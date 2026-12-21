@@ -1,6 +1,6 @@
 <template>
   <div class="generator-card">
-    <h3><el-icon><Picture /></el-icon> 文生图</h3>
+    <h3><el-icon><ImageIcon aria-hidden="true" /></el-icon> 文生图</h3>
     <el-form label-position="top">
       <!-- 风格预设 - 可折叠 -->
       <el-form-item>
@@ -9,7 +9,7 @@
           @click="showStylePanel = !showStylePanel"
           class="style-toggle-btn"
         >
-          <el-icon><Setting /></el-icon> 
+          <el-icon><Settings aria-hidden="true" /></el-icon>
           {{ showStylePanel ? '收起风格参数' : '风格参数设置' }}
           <span v-if="selectedStyle" class="selected-badge">
             · {{ selectedStyle }}
@@ -26,7 +26,7 @@
               @click="toggleStyle(style)"
               class="style-btn"
             >
-              {{ style.icon }} {{ style.name }}
+              <component :is="style.icon" :size="16" aria-hidden="true" /> {{ style.name }}
             </el-button>
           </div>
           <div v-if="selectedStyle" class="style-tip">
@@ -56,7 +56,7 @@
         :loading="loading"
         class="generate-btn"
       >
-        <template #icon><el-icon><MagicStick /></el-icon></template>
+        <template #icon><el-icon><WandSparkles aria-hidden="true" /></el-icon></template>
         生成图像
       </el-button>
     </el-form>
@@ -64,8 +64,8 @@
 </template>
 
 <script setup>
+import { Building2, Castle, ImageIcon, Palette, Settings, WandSparkles } from '@lucide/vue'
 import { ref } from 'vue'
-import { MagicStick, Picture, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const emit = defineEmits(['generate'])
@@ -83,7 +83,7 @@ const showStylePanel = ref(false)
 const stylePresets = [
   {
     name: '二次元',
-    icon: '🎨',
+    icon: Palette,
     prompt: 'anime style, 2D illustration, cel shading, clean lines, vibrant colors',
     negative: 'realistic, 3D, photograph, blurry, low quality',
     steps: 28,
@@ -91,7 +91,7 @@ const stylePresets = [
   },
   {
     name: '古风',
-    icon: '🏯',
+    icon: Castle,
     prompt: 'traditional Chinese art style, ink wash painting influence, elegant, flowing lines, soft colors',
     negative: 'modern, western, neon, graffiti, low quality',
     steps: 28,
@@ -99,7 +99,7 @@ const stylePresets = [
   },
   {
     name: '现代',
-    icon: '🌃',
+    icon: Building2,
     prompt: 'modern anime style, urban setting, clean design, natural lighting, detailed background',
     negative: 'traditional, ancient, rustic, low quality, blurry',
     steps: 28,
@@ -107,7 +107,7 @@ const stylePresets = [
   },
   {
     name: '奇幻',
-    icon: '🪄',
+    icon: WandSparkles,
     prompt: 'fantasy anime style, magical atmosphere, ethereal lighting, detailed costume, sparkling effects',
     negative: 'realistic, mundane, plain, low quality, blurry',
     steps: 28,

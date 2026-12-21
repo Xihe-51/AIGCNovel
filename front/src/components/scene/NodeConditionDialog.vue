@@ -33,10 +33,10 @@
 				:disabled="!c.variable"
 				class="condition-value"
 			/>
-			<el-button size="small" type="danger" plain icon="Delete" @click="removeItem(ci)" />
+			<el-button size="small" type="danger" plain :icon="Trash2" aria-label="删除台词条件" @click="removeItem(ci)" />
 		</div>
 		<div class="scene-lock-actions">
-			<el-button size="small" icon="Plus" @click="addItem">添加条件</el-button>
+			<el-button size="small" :icon="Plus" @click="addItem">添加条件</el-button>
 		</div>
 		<template #footer>
 			<el-button size="small" @click="visibleModel = false">取消</el-button>
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import type { NodeConditionItem } from '@/utils/scene'
 

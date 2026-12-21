@@ -48,33 +48,36 @@
 			>试玩</el-button>
 			<el-button
 				size="small"
-				icon="Delete"
+				:icon="Trash2"
 				@click="emit('delete')"
 				class="delete-btn"
 				title="删除这条台词（会级联删除分支/数值/演出，不可撤销）"
 			></el-button>
 			<el-button
 				size="small"
-				icon="Top"
+				:icon="ArrowUp"
+				aria-label="上移台词"
 				@click="emit('move-up')"
 				:disabled="index === 0"
 				class="move-btn"
 			></el-button>
 			<el-button
 				size="small"
-				icon="Bottom"
+				:icon="ArrowDown"
+				aria-label="下移台词"
 				@click="emit('move-down')"
 				:disabled="index === total - 1"
 				class="move-btn"
 			></el-button>
-			<el-button size="small" type="success" @click="emit('add')">
-				<el-icon><Plus /></el-icon>
+			<el-button size="small" type="success" aria-label="添加台词" @click="emit('add')">
+				<el-icon><Plus aria-hidden="true" /></el-icon>
 			</el-button>
 		</div>
 	</div>
 </template>
 
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
 import { FSM_STATES, FSM_STATE_LABELS } from '@/composables/scene/useSceneFsmStates'
 
 defineProps<{

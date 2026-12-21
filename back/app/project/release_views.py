@@ -10,6 +10,7 @@ from . import project
 from .permissions import ROLE_OWNER
 from .save_views import _owned_project
 from .version_service import is_legacy_version, restore_snapshot
+from .condition_references import VariableReferenceError
 from .release_service import stage_release
 
 
@@ -104,6 +105,9 @@ def create_project_release(project_id):
     try:
         release, version = stage_release(row, notes)
         db.session.commit()
+    except VariableReferenceError as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409
     except Exception:
         db.session.rollback()
         return jsonify({'success': False, 'message': '发布失败，作品状态未改变'}), 500
@@ -142,6 +146,9 @@ def rollback_project_release(project_id, release_id):
             active, _ = stage_release(owner, f'回滚至 v{release.release_no}', version=version)
             result['release_no'] = active.release_no
         db.session.commit()
+    except VariableReferenceError as exc:
+        db.session.rollback()
+        return jsonify(success=False, message=str(exc)), 409
     except Exception as e:
         db.session.rollback()
         print(f'发布版本回滚失败: {e}')

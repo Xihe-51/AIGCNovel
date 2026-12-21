@@ -24,6 +24,7 @@
               :character-count="characters.length"
               :avatar-count="totalAvatars"
               :dialogue-count="totalDialogues"
+              :variables="variables"
             />
           </el-tab-pane>
 
@@ -255,7 +256,10 @@ const {
   openEditVariable,
   handleSaveVariable,
   removeVariable,
-} = useProjectVariables({ projectId: () => Number(props.projectId) })
+} = useProjectVariables({
+  projectId: () => Number(props.projectId),
+  onConditionsChange: () => fetchEndings(),
+})
 
 // 结局：列表读写、触发节点下拉与弹窗编排都在 useProjectEndings 内
 const {

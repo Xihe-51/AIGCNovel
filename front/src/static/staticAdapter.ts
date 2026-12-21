@@ -5,6 +5,7 @@
  * 这里接管 axios 请求，按路径返回快照，并把存档 / 已读 / 跨周目变量 /
  * 结局 / 成就 / BGM 解锁等玩家状态落到 localStorage。
  */
+import { offlineScope } from '@/composables/player/playerStorage'
 import type { AxiosAdapter, AxiosRequestConfig, AxiosResponse } from 'axios'
 import request from '@/utils/request'
 
@@ -140,13 +141,14 @@ export function installStaticAdapter(story: StaticStory) {
   const pid = Number(story.project_id)
   const pidText = String(pid)
   const endpoints = story.endpoints || {}
+  const prefix = offlineScope(pid)
   const keys = {
-    saves: `aigc:static:saves:${pid}`,
-    reads: `aigc:static:reads:${pid}`,
-    meta: `aigc:static:meta:${pid}`,
-    endings: `aigc:static:endings:${pid}`,
-    achievements: `aigc:static:achievements:${pid}`,
-    music: `aigc:static:music:${pid}`,
+    saves: `${prefix}:saves`,
+    reads: `${prefix}:cloudReads`,
+    meta: `${prefix}:meta`,
+    endings: `${prefix}:endings`,
+    achievements: `${prefix}:achievements`,
+    music: `${prefix}:music`,
   }
 
   request.defaults.baseURL = ''

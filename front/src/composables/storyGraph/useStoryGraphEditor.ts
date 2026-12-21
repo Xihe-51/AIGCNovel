@@ -168,7 +168,7 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
     getCanvasRect: options.getCanvasRect,
     getViewportSize: options.getViewportSize,
     getFitNodes: () => displayNodes.value,
-    getHitNodes: () => nodes.value,
+    getHitNodes: () => displayNodes.value,
   })
 
   // ==================== 画布手势 ====================
@@ -203,11 +203,17 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
 
   // ==================== 布局动作 ====================
 
+  // 后面的场景通常在初始视口外。筛选后重置视图也必须留在当前场景。
+  const resetView = () => {
+    if (sceneFilter.value) viewport.zoomToFit()
+    else viewport.resetView()
+  }
+
   const autoLayout = () => {
     pushHistory()
     computeAutoLayout()
     persistPositions()
-    viewport.resetView()
+    resetView()
     ElMessage.success('已按场景重新排布')
   }
 
@@ -241,7 +247,9 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
   const pasteBranches = () => topology.pasteBranches(selection.selectedNodeId.value)
 
   const setSceneFilter = (value: number | null) => {
-    sceneFilter.value = value
+    sceneFilter.value = value ?? null
+    selection.clearSelection()
+    resetView()
   }
 
   // ==================== 节点动作 ====================
@@ -275,6 +283,8 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
       edges.value = ((graph as any)?.edges || []).map((e: any) => ({ ...e }))
       computeAutoLayout()
       restoreStoredPositions()
+      if (sceneFilter.value && !displayNodes.value.length) setSceneFilter(null)
+      else if (sceneFilter.value) resetView()
       variables.value = (vars as any[]) || []
       selection.clearSelection()
       resetHistory()
@@ -396,7 +406,7 @@ export function useStoryGraphEditor(options: UseStoryGraphEditorOptions) {
     zoom: viewport.zoom,
     onWheel: viewport.onWheel,
     zoomToFit: viewport.zoomToFit,
-    resetView: viewport.resetView,
+    resetView,
     connecting: gestures.connecting,
     onCanvasDown: gestures.onCanvasDown,
     onCanvasMove: gestures.onCanvasMove,

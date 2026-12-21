@@ -31,7 +31,8 @@
 				<el-button
 					size="small"
 					type="danger"
-					icon="Delete"
+					:icon="Trash2"
+					aria-label="删除选项"
 					@click="emit('remove-choice', oi)"
 				/>
 			</div>
@@ -113,12 +114,13 @@
 						size="small"
 						type="danger"
 						plain
-						icon="Delete"
+						:icon="Trash2"
+						aria-label="删除选项条件"
 						@click="emit('remove-choice-condition', { optionIndex: oi, conditionIndex: ci })"
 					/>
 				</div>
 				<div class="choice-cond-actions">
-					<el-button size="small" icon="Plus" @click="emit('add-choice-condition', oi)">添加条件</el-button>
+					<el-button size="small" :icon="Plus" @click="emit('add-choice-condition', oi)">添加条件</el-button>
 					<span class="condition-tip" v-if="hasChoiceCondition(opt)">
 						{{ opt.cond_mode === 'or' && (opt.cond_items || []).length > 1 ? '任一条件成立时显示' : '条件全部成立时显示' }}
 					</span>
@@ -127,7 +129,7 @@
 		</div>
 
 		<div class="choice-actions">
-			<el-button size="small" icon="Plus" @click="emit('add-choice')">添加选项</el-button>
+			<el-button size="small" :icon="Plus" @click="emit('add-choice')">添加选项</el-button>
 			<el-button
 				size="small"
 				type="primary"
@@ -146,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus, Trash2 } from '@lucide/vue'
 import DialogueTargetSelect from './DialogueTargetSelect.vue'
 import { BASE_URL } from '@/utils/request'
 import {

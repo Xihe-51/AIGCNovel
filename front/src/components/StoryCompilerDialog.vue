@@ -165,7 +165,7 @@
 							<span v-if="node.speaker" class="cp-node-speaker">{{ node.speaker }}</span>
 							<span class="cp-node-text">{{ node.text }}</span>
 							<span v-if="node.labels?.length" class="cp-node-labels">#{{ node.labels.join(' #') }}</span>
-							<span v-if="node.has_jump" class="cp-node-labels">↳ 跳转</span>
+							<span v-if="node.has_jump" class="cp-node-labels"><CornerDownRight :size="13" aria-hidden="true" /> 跳转</span>
 						</div>
 						<div v-if="scene.node_count > scene.preview.length" class="cp-node-more">
 							还有 {{ scene.node_count - scene.preview.length }} 条未展示…
@@ -184,6 +184,7 @@
 </template>
 
 <script setup lang="ts">
+	import { CornerDownRight } from '@lucide/vue'
 	import { computed, ref, watch } from 'vue'
 	import { ElMessage } from 'element-plus'
 	import { confirmAction } from '@/utils/confirm'

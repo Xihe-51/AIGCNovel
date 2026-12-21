@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { listSceneLocks } from '@/api/scenes'
 import {
   buildSceneLockPayload,
+  describeSceneLock,
   normalizeSceneLock,
   useSceneLock,
 } from '@/composables/scene/useSceneLock'
@@ -10,6 +11,18 @@ import {
 vi.mock('@/api/scenes', () => ({
   listSceneLocks: vi.fn(),
 }))
+
+describe('剧情树的进入条件', () => {
+  const labels = new Map([['trust', '信任度']])
+  const a = { variable: 'trust', op: '>=', value: 2 }
+  const b = { variable: 'second', op: '!=', value: 0 }
+  it('用展示名说明条件组，兼容单条件和未命名变量', () => {
+    expect(describeSceneLock(a, labels)).toBe('信任度 ≥ 2')
+    expect(describeSceneLock({ mode: 'or', items: [a, b] }, labels)).toBe('信任度 ≥ 2 或 second ≠ 0')
+    expect(describeSceneLock({ mode: 'and', items: [a, b] }, labels)).toBe('信任度 ≥ 2 且 second ≠ 0')
+    expect(describeSceneLock(null, labels)).toBe('')
+  })
+})
 
 describe('normalizeSceneLock', () => {
   it('没有数据时返回空条件', () => {

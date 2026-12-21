@@ -8,7 +8,7 @@
 		<div class="cv-topbar">
 			<div class="cv-side cv-side-left">
 				<button class="cv-back" @click="goInfo">
-					<el-icon :size="14"><ArrowLeft /></el-icon>
+					<el-icon :size="14"><ArrowLeft aria-hidden="true" /></el-icon>
 					<span>返回</span>
 				</button>
 				<span class="cv-divider"></span>
@@ -48,7 +48,7 @@
 					发布预览
 				</button>
 				<button class="cv-play" @click="openPlayer">
-					<el-icon :size="13"><VideoPlay /></el-icon>
+					<el-icon :size="13"><Play aria-hidden="true" /></el-icon>
 					<span>试玩</span>
 				</button>
 			</div>
@@ -116,7 +116,7 @@
 
 		<!-- 窄屏：场景列表收进左侧抽屉 -->
 		<button type="button" class="cv-scene-fab" @click="sceneDrawerVisible = true">
-			<el-icon :size="16"><Files /></el-icon>
+			<el-icon :size="16"><Files aria-hidden="true" /></el-icon>
 			<span>场景</span>
 		</button>
 		<el-drawer
@@ -141,7 +141,7 @@
 
 		<!-- 窄屏：工具面板收进抽屉 -->
 		<button type="button" class="cv-tool-fab" @click="toolDrawerVisible = true">
-			<el-icon :size="16"><Tools /></el-icon>
+			<el-icon :size="16"><Wrench aria-hidden="true" /></el-icon>
 			<span>工具</span>
 		</button>
 		<el-drawer
@@ -175,12 +175,12 @@
 </template>
 
 <script setup lang="ts">
+	import { ArrowLeft, Files, Play, Wrench } from '@lucide/vue'
 	import { ref, onMounted, watch } from 'vue'
 	import { usePublishPreparation, type PublishEditor } from '@/composables/project/usePublishPreparation'
 	import { useRoute, useRouter } from 'vue-router'
 	import { ElMessage } from 'element-plus'
 	import { jwtDecode } from 'jwt-decode'
-	import { Tools, Files } from '@element-plus/icons-vue'
 	import { getProject } from '@/api/project'
 	import type { Project } from '@/api/project'
 	import SceneListPanel from '@/components/SceneListPanel.vue'

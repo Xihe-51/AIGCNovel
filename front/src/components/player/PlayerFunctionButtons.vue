@@ -1,60 +1,55 @@
 <template>
 	<div class="function-buttons">
-		<el-tooltip :content="t('tooltip.history')" placement="top">
-			<el-icon @click.stop="emit('history')" class="func-btn">
-				<Search />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.history')">
+			<button type="button" :aria-label="t('tooltip.history')" @click.stop="emit('history')" class="func-btn">
+				<History :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="t('tooltip.hideBox')" placement="top">
-			<el-icon @click.stop="emit('toggle-box')" class="func-btn">
-				<Hide />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.hideBox')">
+			<button type="button" :aria-label="t('tooltip.hideBox')" @click.stop="emit('toggle-box')" class="func-btn">
+				<EyeOff :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="t('tooltip.skip')" placement="top">
-			<el-icon @click.stop="emit('skip')" class="func-btn">
-				<DArrowRight />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.skip')">
+			<button type="button" :aria-label="t('tooltip.skip')" @click.stop="emit('skip')" class="func-btn">
+				<FastForward :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="autoPlay ? t('tooltip.autoOff') : t('tooltip.autoOn')" placement="top">
-			<el-icon @click.stop="emit('toggle-auto')" class="func-btn">
-				<VideoPlay />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="autoPlay ? t('tooltip.autoOff') : t('tooltip.autoOn')">
+			<button type="button" :aria-label="autoPlay ? t('tooltip.autoOff') : t('tooltip.autoOn')" @click.stop="emit('toggle-auto')" class="func-btn">
+				<component :is="autoPlay ? Pause : Play" :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="t('tooltip.restart')" placement="top">
-			<el-icon @click.stop="emit('restart')" class="func-btn">
-				<SwitchButton />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.restart')">
+			<button type="button" :aria-label="t('tooltip.restart')" @click.stop="emit('restart')" class="func-btn">
+				<RotateCcw :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="t('tooltip.saveProgress')" placement="top">
-			<el-icon @click.stop="emit('save')" class="func-btn save-func-btn">
-				<DocumentAdd />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.saveProgress')">
+			<button type="button" :aria-label="t('tooltip.saveProgress')" @click.stop="emit('save')" class="func-btn save-func-btn">
+				<Save :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 
-		<el-tooltip :content="t('tooltip.exitGame')" placement="top">
-			<el-icon @click.stop="emit('exit')" class="func-btn">
-				<CloseBold />
-			</el-icon>
+		<el-tooltip v-bind="buttonTooltip" :content="t('tooltip.exitGame')">
+			<button type="button" :aria-label="t('tooltip.exitGame')" @click.stop="emit('exit')" class="func-btn">
+				<LogOut :size="16" aria-hidden="true" />
+			</button>
 		</el-tooltip>
 	</div>
 </template>
 
 <script setup lang="ts">
-import {
-	Search,
-	Hide,
-	DArrowRight,
-	VideoPlay,
-	SwitchButton,
-	DocumentAdd,
-	CloseBold,
-} from '@element-plus/icons-vue'
+import { History, EyeOff, FastForward, RotateCcw, Save, LogOut, Pause, Play } from '@lucide/vue'
 import { playerText } from '@/utils/playerI18n'
+
+// ElTooltip 默认以回车和空格切换提示，会阻止按钮原生点击。
+const buttonTooltip = { placement: 'top' as const, triggerKeys: [] }
 
 // 对话框右下角的 7 个功能按钮：只接收展示所需的数据（文案语言 + 自动播放状态），
 // 点击一律向父级抛领域事件，自身不持有播放状态、不调用任何播放逻辑。
@@ -88,6 +83,8 @@ const t = (key: string) => playerText(props.language, key)
 }
 
 .func-btn {
+  border: none;
+  padding: 0;
   width: 30px;
   height: 30px;
   color: #d9584f;
@@ -99,6 +96,8 @@ const t = (key: string) => playerText(props.language, key)
   align-items: center;
   justify-content: center;
 }
+
+.func-btn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .func-btn:hover {
   transform: scale(1.1);

@@ -15,9 +15,9 @@ export interface HistoryDialogueItem {
 		<div class="history-dialogue-content">
 			<div class="history-header">
 				<h3>{{ t('history.title') }}</h3>
-				<el-icon class="close-btn" @click.stop="emit('close')">
-					<CloseBold />
-				</el-icon>
+				<button type="button" class="close-btn" :aria-label="t('common.close')" @click.stop="emit('close')">
+					<X :size="18" aria-hidden="true" />
+				</button>
 			</div>
 			<div class="history-scroll-area">
 				<div v-for="item in items" :key="item.key" class="history-item">
@@ -32,7 +32,7 @@ export interface HistoryDialogueItem {
 </template>
 
 <script setup lang="ts">
-import { CloseBold } from '@element-plus/icons-vue'
+import { X } from '@lucide/vue'
 import { playerText } from '@/utils/playerI18n'
 
 const props = withDefaults(
@@ -130,6 +130,11 @@ const t = (key: string) => playerText(props.language, key)
 }
 
 .close-btn {
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  padding: 6px;
   color: white;
   cursor: pointer;
   transition: color 0.2s;

@@ -4,7 +4,7 @@
   <div class="work-detail">
     <div class="work-panel">
       <div class="work-back" @click="goHome">
-        <el-icon><ArrowLeft /></el-icon>
+        <el-icon><ArrowLeft aria-hidden="true" /></el-icon>
         <span>返回广场</span>
       </div>
 
@@ -40,11 +40,11 @@
 
           <div class="work-meta">
             <span>
-              <el-icon><Document /></el-icon>
+              <el-icon><FileText aria-hidden="true" /></el-icon>
               {{ project.word_count || 0 }} 字
             </span>
             <span>
-              <el-icon><Clock /></el-icon>
+              <el-icon><Clock aria-hidden="true" /></el-icon>
               更新于 {{ updatedAt || '未知' }}
             </span>
           </div>
@@ -68,9 +68,9 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowLeft, Clock, FileText } from '@lucide/vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, Clock, Document } from '@element-plus/icons-vue'
 import TechNavCircle from '@/components/TechNavCircle.vue'
 import { getProject } from '@/api/project'
 import type { Project } from '@/api/project'

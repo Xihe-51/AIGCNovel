@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from flask import jsonify, request
 
-from .published import playback_snapshot
+from .published import playback_snapshot, progress_mode
 
 from .. import db
 from ..models import Project, ProjectMeta, ProjectVariable
@@ -52,7 +52,8 @@ def get_project_meta(project_id):
         return err
 
     uid = current_user_id()
-    row = ProjectMeta.query.filter_by(project_id=project_id, user_id=uid).first()
+    mode = progress_mode(project_id, uid)
+    row = ProjectMeta.query.filter_by(project_id=project_id, user_id=uid, play_mode=mode).first()
     saved = (row.state_json or {}).get('variables', {}) if row else {}
     variables = {}
     for v in _persist_variables(project_id):
@@ -82,9 +83,10 @@ def save_project_meta(project_id):
         variables[v.name] = _clamp(v, incoming.get(v.name, v.initial_value))
 
     uid = current_user_id()
-    row = ProjectMeta.query.filter_by(project_id=project_id, user_id=uid).first()
+    mode = progress_mode(project_id, uid)
+    row = ProjectMeta.query.filter_by(project_id=project_id, user_id=uid, play_mode=mode).first()
     if not row:
-        row = ProjectMeta(project_id=project_id, user_id=uid, state_json={'variables': variables})
+        row = ProjectMeta(project_id=project_id, user_id=uid, play_mode=mode, state_json={'variables': variables})
         db.session.add(row)
     else:
         row.state_json = {'variables': variables}

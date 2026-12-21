@@ -4,6 +4,7 @@
  * 所有播放器状态通过 getter/setter 适配器注入，composable 只负责调试数据的
  * 记录、持久化与快照恢复，不直接持有播放位置或变量系统。
  */
+import { createPlayerStorage, type PlayerStorage } from './playerStorage'
 import { nextTick, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -11,6 +12,7 @@ export const DEBUG_HISTORY_LIMIT = 40
 export const DEBUG_SNAPSHOT_LIMIT = 5
 
 export interface PlayerDebuggerContext {
+  storage?: PlayerStorage
   projectId: () => number
   debugMode: () => boolean
   getCurrentDialogue: () => any
@@ -73,7 +75,8 @@ export function usePlayerDebugger(ctx: PlayerDebuggerContext) {
     ElMessage.warning('条件断点命中：' + text)
   }
 
-  const debugSnapshotKey = () => `aigc:debugSnapshots:${ctx.projectId()}`
+  const storage = ctx.storage ?? createPlayerStorage(ctx.projectId)
+  const debugSnapshotKey = () => storage.key('debugSnapshots')
 
   const loadDebugSnapshots = () => {
     if (!ctx.debugMode()) return

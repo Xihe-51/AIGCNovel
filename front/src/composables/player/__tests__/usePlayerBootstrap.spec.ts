@@ -206,7 +206,7 @@ function createBootstrap(options: {
 describe('usePlayerBootstrap', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    getProject.mockResolvedValue({ ui_theme: 'ink', cover_url: 'cover.png', user_id: 1 })
+    getProject.mockResolvedValue({ ui_theme: 'ink', cover_url: 'cover.png', user_id: 1, is_public: true })
     getScenes.mockResolvedValue([
       { scene_id: 12, order_num: 2, title: '第一幕' },
       { scene_id: 11, order_num: 1, title: '开场' },
@@ -219,6 +219,14 @@ describe('usePlayerBootstrap', () => {
     getCharactersByProjectId.mockResolvedValue([{ character_id: 1, name: '甲' }])
     getCharacterAvatars.mockResolvedValue([{ avatar_id: 5 }])
     listBranches.mockResolvedValue([{ branch_id: 1 }])
+  })
+
+  it('私有作品不请求公开日志，正常进入试玩', async () => {
+    getProject.mockResolvedValue({ user_id: 1, is_public: false })
+    const api = createBootstrap()
+    await api.fetchProjectData()
+    expect(api.calls).not.toContain('loadPublicReleases')
+    expect(api.calls).toContain('onLoaded')
   })
 
   it('装载成功后写入作品信息、场景、台词、角色与分支', async () => {

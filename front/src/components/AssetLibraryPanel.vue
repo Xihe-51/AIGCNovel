@@ -51,7 +51,7 @@
 						loading="lazy"
 						@error="markBroken(it.url)"
 					/>
-					<span v-else class="al-thumb-text">{{ isImage(it) ? '缺图' : kindIcon(it.kind) }}</span>
+					<span v-else class="al-thumb-text"><template v-if="isImage(it)">缺图</template><component :is="kindIcon(it.kind)" v-else :size="19" aria-hidden="true" /></span>
 				</div>
 
 				<div class="al-meta">
@@ -115,7 +115,7 @@
 							alt=""
 							loading="lazy"
 						/>
-						<span v-else class="ai-card-icon">{{ aiKind === 'image' ? '缺图' : '♪' }}</span>
+						<span v-else class="ai-card-icon"><template v-if="aiKind === 'image'">缺图</template><component :is="aiKind === 'voice' ? MicVocal : Music2" v-else :size="19" aria-hidden="true" /></span>
 						<span class="ai-card-prompt">{{ it.prompt || it.url }}</span>
 						<span class="ai-card-status">{{ it.status === 'ok' ? '使用' : '文件已丢失' }}</span>
 					</button>
@@ -135,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { MicVocal, Music2, Sparkles, Store } from '@lucide/vue'
 	import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 	import { ElMessage } from 'element-plus'
 	import { checkProjectAssets, replaceProjectAsset, listAiAssetHistory, importAiAsset } from '@/api/asset'
@@ -169,7 +170,7 @@
 
 	const labelOf = (kind: string) => KIND_LABELS[kind] || kind
 	const statusText = (s: string) => s === 'missing' ? '缺失' : (s === 'external' ? '外链' : '正常')
-	const kindIcon = (kind: string) => kind === 'music' || kind === 'voice' ? '♪' : (kind === 'market' ? '市' : '✦')
+	const kindIcon = (kind: string) => kind === 'music' ? Music2 : kind === 'voice' ? MicVocal : kind === 'market' ? Store : Sparkles
 	const isBroken = (url: string) => brokenUrls.value.includes(url)
 	const markBroken = (url: string) => {
 		if (!brokenUrls.value.includes(url)) brokenUrls.value.push(url)

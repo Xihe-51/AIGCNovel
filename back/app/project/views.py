@@ -26,7 +26,7 @@ from ..security import current_user_id
 from .edit_conflict import EditConflict, use_remote_line
 from .line_review import mark_reviewed, review_status
 from .services import _UNSET
-from .published import playback_response, public_metadata, published_snapshot
+from .published import playback_response, public_metadata, published_snapshot, progress_mode
 from .save_views import _owned_project
 from .permissions import ROLE_EDITOR, ROLE_OWNER, can_write, resolve_project_role
 from .story_path import load_graph, walk_route
@@ -100,6 +100,8 @@ def project_to_dict(p, role=None):
         'is_public': bool(p.is_public),
         'ui_theme': p.ui_theme or 'classic',
         'role': role,
+        **({'playback_mode': progress_mode(p.project_id, current_user_id())}
+           if request.endpoint == 'project.get_project' and 'play_project' in request.args else {}),
         'can_edit': can_write(role),
         'created_at': _iso(p.created_at),
         'updated_at': _iso(p.updated_at),
@@ -200,6 +202,12 @@ def _project_scope_guard():
     """
     if request.method == 'OPTIONS':
         return None
+    if 'play_mode' in request.args:
+        # 即使原页面仍开着，也不能把当前草稿的内容和新身份/新权限的进度混用。
+        pid = request.args.get('play_project', type=int)
+        if not pid:
+            return jsonify(success=False, message='缺少播放项目'), 400
+        progress_mode(pid, current_user_id())
     if request.endpoint in ('project.get_public_projects_view',
                             'project.record_play_event',
                             'project.check_achievements',
@@ -631,14 +639,15 @@ def import_project_data():
     if not isinstance(data, dict) or not data:
         return jsonify({'success': False, 'message': '无效的请求数据'}), 400
 
-    success, result = import_project_bundle(user_id, data)
+    missing = []
+    success, result = import_project_bundle(user_id, data, missing=missing)
     if not success:
         return jsonify({'success': False, 'message': result}), 400
 
     return jsonify({
         'success': True,
         'message': '项目导入成功',
-        'data': project_to_dict(result)
+        'data': dict(project_to_dict(result), missing_asset_count=len(missing))
     }), 201
 
 

@@ -51,6 +51,27 @@ describe('useHomeProjects', () => {
     vi.mocked(confirmDanger).mockResolvedValue(false)
   })
 
+  it('导入缺少本地素材时提示补传数量，重新加载作品列表', async () => {
+    vi.mocked(projectApi.importProject).mockResolvedValueOnce({ ...makeProject(7), missing_asset_count: 2 })
+    const target = { files: [{ text: async () => '{"version":2}' }], value: 'story.json' }
+    await useHomeProjects().handleImportFile({ target } as unknown as Event)
+    expect(projectApi.importProject).toHaveBeenCalledWith({ version: 2 })
+    expect(projectApi.getProjects).toHaveBeenCalledOnce()
+    expect(ElMessage.warning).toHaveBeenCalledWith(expect.stringContaining('2 份本地素材'))
+    expect(target.value).toBe('')
+  })
+
+  it('导入无效的剧情引用时显示后端定位信息', async () => {
+    vi.mocked(projectApi.importProject).mockRejectedValueOnce({
+      response: { data: { message: '场景锁引用了不存在的变量' } },
+    })
+    const target = { files: [{ text: async () => '{}' }], value: 'story.json' }
+    await useHomeProjects().handleImportFile({ target } as unknown as Event)
+    expect(ElMessage.error).toHaveBeenCalledWith('场景锁引用了不存在的变量')
+    expect(projectApi.getProjects).not.toHaveBeenCalled()
+    expect(target.value).toBe('')
+  })
+
   it('确认删除后从列表中移除该项目', async () => {
     const keep = makeProject(1, '保留')
     const removed = makeProject(2, '待删')

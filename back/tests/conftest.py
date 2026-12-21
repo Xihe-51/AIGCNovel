@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""后端测试夹具：SQLite 内存库 + 关闭缓存 / 异步 / 预热。
+"""后端测试夹具：默认 SQLite 内存库，可用 TEST_DATABASE_URI 指定隔离的 MySQL 测试库。关闭缓存 / 异步 / 预热。
 
 目标是不依赖 MySQL / Redis / Ollama / 本地模型权重，`python -m pytest tests -q`
 在任意机器上直接可跑。为此需要抹平三处 SQLite 与 MySQL 的差异：

@@ -1,13 +1,13 @@
 <template>
 	<div class="dialogue-controls">
 		<el-button size="small" type="success" @click="addLine">
-			<el-icon :size="16"><Plus /></el-icon> 添加对话
+			<el-icon :size="16"><Plus aria-hidden="true" /></el-icon> 添加对话
 		</el-button>
 		<el-button size="small" @click="emit('import-script')">导入剧本</el-button>
 		<el-button size="small" :disabled="!canUndo" @click="emit('undo')">撤销</el-button>
 		<el-button size="small" :disabled="!canRedo" @click="emit('redo')">重做</el-button>
 		<el-button size="small" type="warning" @click="emit('reorder')">
-			<el-icon :size="16"><RefreshLeft /></el-icon> 按当前顺序保存排序
+			<el-icon :size="16"><ListOrdered aria-hidden="true" /></el-icon> 按当前顺序保存排序
 		</el-button>
 		<el-button size="small" type="primary" @click="emit('save-all')">保存全部</el-button>
 		<el-button size="small" @click="emit('open-graph')">剧情图</el-button>
@@ -37,8 +37,8 @@
 			/>
 			<template v-if="query.trim()">
 				<span aria-live="polite">{{ found.length ? (matchPosition + ' / ' + found.length) : '无结果' }}</span>
-				<el-button size="small" :disabled="!found.length" aria-label="上一处" @click="find(-1)">↑</el-button>
-				<el-button size="small" :disabled="!found.length" aria-label="下一处" @click="find(1)">↓</el-button>
+				<el-button size="small" :disabled="!found.length" aria-label="上一处" @click="find(-1)"><ArrowUp :size="14" aria-hidden="true" /></el-button>
+				<el-button size="small" :disabled="!found.length" aria-label="下一处" @click="find(1)"><ArrowDown :size="14" aria-hidden="true" /></el-button>
 			</template>
 		</div>
 		<div class="script-pages" v-if="dialogues.length > PAGE_SIZE">
@@ -109,6 +109,7 @@
 </template>
 
 <script setup>
+import { ArrowDown, ArrowUp, ListOrdered, Plus } from '@lucide/vue'
 /**
  * 左栏脚本面板：工具栏 + 批量操作条 + 台词卡片列表。
  *
@@ -120,7 +121,6 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { PAGE_SIZE, scriptMatches, targetOptions } from '@/composables/scene/scriptNavigation'
-import { Plus, RefreshLeft } from '@element-plus/icons-vue'
 import DialogueEditorCard from '@/components/scene/DialogueEditorCard.vue'
 
 const props = defineProps({

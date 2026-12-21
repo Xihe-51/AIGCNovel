@@ -17,7 +17,7 @@
           :class="{ active: method === 'wechat' }"
           @click="method = 'wechat'"
         >
-          <el-icon><ChatDotRound /></el-icon>
+          <el-icon><MessageCircle aria-hidden="true" /></el-icon>
           微信支付
         </span>
         <span
@@ -25,7 +25,7 @@
           :class="{ active: method === 'alipay' }"
           @click="method = 'alipay'"
         >
-          <el-icon><Wallet /></el-icon>
+          <el-icon><Wallet aria-hidden="true" /></el-icon>
           支付宝
         </span>
       </div>
@@ -36,11 +36,11 @@
           <canvas ref="alipayQrCode" class="qr-code" v-show="method === 'alipay'"></canvas>
 
           <div v-if="status === 'processing'" class="qr-overlay">
-            <el-icon class="spinner"><Loading /></el-icon>
+            <el-icon class="spinner"><LoaderCircle aria-hidden="true" /></el-icon>
             <p>处理中...</p>
           </div>
           <div v-if="status === 'success'" class="qr-overlay success">
-            <el-icon><CircleCheckFilled /></el-icon>
+            <el-icon><CircleCheck aria-hidden="true" /></el-icon>
             <p>支付成功</p>
           </div>
         </div>
@@ -81,9 +81,9 @@
 </template>
 
 <script setup lang="ts">
+import { CircleCheck, LoaderCircle, MessageCircle, Wallet } from '@lucide/vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { ChatDotRound, CircleCheckFilled, Loading, Wallet } from '@element-plus/icons-vue'
 import QRCode from 'qrcode'
 import type { Resource } from '@/api/market'
 

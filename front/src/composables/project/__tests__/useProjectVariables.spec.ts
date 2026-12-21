@@ -181,7 +181,7 @@ describe('useProjectVariables', () => {
     await removeVariable(row)
 
     expect(ElMessageBox.confirm).toHaveBeenCalledWith(
-      '删除变量「生命值」？引用它的节点数值变化也会被清除。',
+      '删除变量「生命值」？这会移除对应的数值变化和场景、台词、分支、结局中的相关条件，可能提前开放剧情。',
       '删除变量',
       { confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning' },
     )

@@ -2,7 +2,7 @@
 """
 已读记录：供播放器「跳过已读」与二周目体验使用。
 
-- 按 (user_id, project_id, content_id) 唯一
+- 按 (user_id, project_id, content_id, play_mode) 唯一
 - 批量上报，避免每句一次请求
 """
 from flask import jsonify, request
@@ -11,7 +11,7 @@ from .. import db
 from ..models import ReadRecord, ScriptContent
 from ..security import current_user_id
 from . import project
-from .published import playback_snapshot
+from .published import playback_snapshot, progress_mode
 from .save_views import _readable_project
 
 MAX_BATCH = 5000
@@ -38,8 +38,9 @@ def list_reads(project_id):
         return err
 
     uid = current_user_id()
+    mode = progress_mode(project_id, uid)
     rows = (db.session.query(ReadRecord.content_id)
-            .filter_by(user_id=uid, project_id=project_id)
+            .filter_by(user_id=uid, project_id=project_id, play_mode=mode)
             .all())
     ids = sorted(_visible_ids(project_row, uid, [r[0] for r in rows]))
     return jsonify({'success': True, 'data': {'content_ids': ids, 'count': len(ids)}})
@@ -68,6 +69,7 @@ def mark_reads(project_id):
         return jsonify({'success': True, 'data': {'added': 0}, 'message': '没有需要标记的内容'})
 
     uid = current_user_id()
+    mode = progress_mode(project_id, uid)
     if len(_visible_ids(project_row, uid, ids)) != len(ids):
         return jsonify({'success': False, 'message': '包含不属于当前作品版本的台词'}), 400
     existing = {
@@ -75,6 +77,7 @@ def mark_reads(project_id):
         db.session.query(ReadRecord.content_id)
         .filter(ReadRecord.user_id == uid,
                 ReadRecord.project_id == project_id,
+                ReadRecord.play_mode == mode,
                 ReadRecord.content_id.in_(ids))
         .all()
     }
@@ -83,7 +86,7 @@ def mark_reads(project_id):
     try:
         if new_ids:
             db.session.bulk_save_objects([
-                ReadRecord(user_id=uid, project_id=project_id, content_id=i)
+                ReadRecord(user_id=uid, project_id=project_id, play_mode=mode, content_id=i)
                 for i in new_ids
             ])
             db.session.commit()
@@ -102,7 +105,8 @@ def clear_reads(project_id):
         return err
 
     uid = current_user_id()
-    n = ReadRecord.query.filter_by(user_id=uid, project_id=project_id).delete(
+    mode = progress_mode(project_id, uid)
+    n = ReadRecord.query.filter_by(user_id=uid, project_id=project_id, play_mode=mode).delete(
         synchronize_session=False)
     db.session.commit()
     return jsonify({'success': True, 'data': {'deleted': n}, 'message': '已清空已读记录'})

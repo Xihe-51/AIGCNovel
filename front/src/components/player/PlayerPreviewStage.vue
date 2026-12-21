@@ -92,7 +92,7 @@
 					:key="n.id"
 					:class="['var-notice', { 'is-down': n.delta < 0 }]"
 				>
-					<span class="var-notice-icon">{{ n.delta > 0 ? '♥' : '−' }}</span>
+					<span class="var-notice-icon"><component :is="n.delta > 0 ? Heart : Minus" :size="15" aria-hidden="true" /></span>
 					<span class="var-notice-label">{{ n.label }}</span>
 					<span class="var-notice-delta">{{ n.delta > 0 ? '+' + n.delta : n.delta }}</span>
 				</div>
@@ -106,7 +106,7 @@
 
 			<!-- 错误信息 -->
 			<div v-if="error" class="error-message">
-				<el-icon color="#d9584f" size="24"><WarningFilled /></el-icon>
+				<el-icon color="#d9584f" size="24"><TriangleAlert aria-hidden="true" /></el-icon>
 				<p>{{ t('common.error') }}: {{ error }}</p>
 				<el-button type="primary" size="small" @click="emit('back-home')">{{ t('common.backToList') }}</el-button>
 			</div>
@@ -118,8 +118,8 @@
 </template>
 
 <script setup lang="ts">
+import { Heart, Minus, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
-import { WarningFilled } from '@element-plus/icons-vue'
 import { hideBrokenImage } from '@/utils/dom'
 import { playerText } from '@/utils/playerI18n'
 

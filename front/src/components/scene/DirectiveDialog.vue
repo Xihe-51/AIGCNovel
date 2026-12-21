@@ -80,7 +80,9 @@
 				</div>
 
 				<el-select v-model="form.layer_id" size="small" class="dir-field-sm">
-					<el-option label="＋ 新建图层" value="__new__" />
+					<el-option label="新建图层" value="__new__">
+						<Plus :size="14" aria-hidden="true" /> 新建图层
+					</el-option>
 					<el-option
 						v-for="l in layerOptions"
 						:key="l.layer_id"
@@ -197,6 +199,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { BASE_URL } from '@/utils/request'

@@ -6,6 +6,7 @@ export const JA: Dict = {
   'common.backToList': 'プロジェクト一覧へ',
   'common.confirm': '決定',
   'common.cancel': 'キャンセル',
+  'common.close': '閉じる',
 
   'player.settingsTitle': '読書設定',
   'player.backOneLine': '前の一文へ（←）',

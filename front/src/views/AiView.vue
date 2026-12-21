@@ -10,7 +10,7 @@
             <span class="title-main">AI魔法工坊</span>
             <span class="title-sub">创作助手</span>
           </h1>
-          <p class="studio-desc">用AI的力量创造你的视觉小说世界 ✨</p>
+          <p class="studio-desc">用AI的力量创造你的视觉小说世界 <Sparkles :size="16" aria-hidden="true" /></p>
         </div>
       </div>
 
@@ -21,7 +21,7 @@
             <el-option v-for="item in textModels" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
           <el-tooltip content="选择适合的文本生成模型" placement="right">
-            <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            <el-icon class="help-icon"><CircleHelp aria-hidden="true" /></el-icon>
           </el-tooltip>
         </div>
 
@@ -30,7 +30,7 @@
             <el-option v-for="item in imageModels" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
           <el-tooltip content="选择适合的图像生成模型" placement="right">
-            <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            <el-icon class="help-icon"><CircleHelp aria-hidden="true" /></el-icon>
           </el-tooltip>
         </div>
 
@@ -39,7 +39,7 @@
             <el-option v-for="item in musicModels" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
           <el-tooltip content="MusicGen 生成 BGM / 环境音；项目暂无云端音乐 API" placement="right">
-            <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            <el-icon class="help-icon"><CircleHelp aria-hidden="true" /></el-icon>
           </el-tooltip>
         </div>
 
@@ -48,7 +48,7 @@
             <el-option v-for="item in voiceModels" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
           <el-tooltip content="火山引擎 TTS：把台词念成音频" placement="right">
-            <el-icon class="help-icon"><QuestionFilled /></el-icon>
+            <el-icon class="help-icon"><CircleHelp aria-hidden="true" /></el-icon>
           </el-tooltip>
         </div>
       </div>
@@ -90,7 +90,7 @@
         <!-- 历史记录 -->
         <div class="history-section" v-if="history.length > 0">
           <h3 class="history-title">
-            <el-icon><Clock /></el-icon>
+            <el-icon><Clock aria-hidden="true" /></el-icon>
             生成历史
           </h3>
           <div class="history-items">
@@ -102,7 +102,7 @@
                 </div>
                 <div class="item-actions">
                   <button class="action-btn export" @click="exportItem(item)" title="导出">
-                    <el-icon><Download /></el-icon>
+                    <el-icon><Download aria-hidden="true" /></el-icon>
                   </button>
                   <button 
                     v-if="item.type === 'image'" 
@@ -110,10 +110,10 @@
                     @click="editWithPhotopea(item)"
                     title="在线编辑"
                   >
-                    <el-icon><Edit /></el-icon>
+                    <el-icon><PenLine aria-hidden="true" /></el-icon>
                   </button>
                   <button class="action-btn delete" @click="removeHistory(item.generation_id)" title="删除">
-                    <el-icon><Delete /></el-icon>
+                    <el-icon><Trash2 aria-hidden="true" /></el-icon>
                   </button>
                 </div>
               </div>
@@ -130,10 +130,8 @@
 </template>
 
 <script setup>
+import { CircleHelp, Clock, Download, PenLine, Sparkles, Trash2 } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
-import {
-  MagicStick, Clock, Delete, Download, QuestionFilled, Edit 
-} from '@element-plus/icons-vue'
 import TextGenerator from '@/components/TextGenerator.vue'
 import ImageGenerator from '@/components/ImageGenerator.vue'
 import VoiceGenerator from '@/components/VoiceGenerator.vue'

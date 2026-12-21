@@ -49,12 +49,17 @@ export function usePlayerKeyboard(ctx: PlayerKeyboardContext) {
   const closePlayerPanels = () => closeFirstVisiblePanel(ctx.getEscPanels())
 
   const handleKeydown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.isComposing) return
     if (e.key === 'Escape') {
       if (closePlayerPanels()) e.preventDefault()
       return
     }
 
     if (isEditableTarget(e.target)) return
+
+    // 让浏览器激活当前按钮或选项，避免按键被全局翻页拦截并产生错误的自动存档。
+    if ((e.key === ' ' || e.key === 'Enter') && e.target instanceof Element &&
+        e.target.closest('button, a[href], summary, [role="button"]')) return
 
     if (e.key === 'ArrowLeft') {
       if (isPanelOpen()) return

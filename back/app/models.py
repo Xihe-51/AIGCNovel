@@ -258,6 +258,7 @@ class SaveSlot(db.Model):
     __tablename__ = 'save_slots'
 
     save_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     slot = Column(Integer, nullable=False)
@@ -268,7 +269,7 @@ class SaveSlot(db.Model):
                         onupdate=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'project_id', 'slot', name='uq_save_slot'),
+        UniqueConstraint('user_id', 'project_id', 'slot', 'play_mode', name='uq_save_slot_mode'),
     )
 
 
@@ -305,17 +306,18 @@ class Achievement(db.Model):
 
 
 class AchievementUnlock(db.Model):
-    """玩家已解锁成就（按用户+成就唯一）。"""
+    """玩家已解锁成就（按用户、成就和播放模式唯一）。"""
     __tablename__ = 'achievement_unlocks'
 
     unlock_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False, index=True)
     achievement_id = Column(BigInteger, ForeignKey('achievements.achievement_id'),
                             nullable=False, index=True)
     unlocked_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'achievement_id', name='uq_achievement_unlock'),
+        UniqueConstraint('user_id', 'achievement_id', 'play_mode', name='uq_achievement_unlock_mode'),
     )
 
 
@@ -324,6 +326,7 @@ class ReadRecord(db.Model):
     __tablename__ = 'read_records'
 
     read_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     # 指向当前播放版本的台词，可能已从编辑中的草稿删除。
@@ -331,7 +334,7 @@ class ReadRecord(db.Model):
     read_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'project_id', 'content_id', name='uq_read_record'),
+        UniqueConstraint('user_id', 'project_id', 'content_id', 'play_mode', name='uq_read_record_mode'),
     )
 
 
@@ -364,13 +367,14 @@ class ProjectMeta(db.Model):
 
     meta_id = Column(BigInteger, primary_key=True, autoincrement=True)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False, index=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False, index=True)
     state_json = Column(JSON)
     updated_at = Column(DateTime, nullable=False, default=func.current_timestamp(),
                           onupdate=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'project_id', name='uq_project_meta'),
+        UniqueConstraint('user_id', 'project_id', 'play_mode', name='uq_project_meta_mode'),
     )
 
 
@@ -429,10 +433,11 @@ class Ending(db.Model):
 
 
 class EndingUnlock(db.Model):
-    """玩家已解锁的结局（按用户+结局唯一）。"""
+    """玩家已解锁的结局（按用户、结局和播放模式唯一）。"""
     __tablename__ = 'ending_unlocks'
 
     unlock_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     # 发布后由快照校验，草稿删除不能抹掉玩家已经达成的结局。
@@ -440,22 +445,23 @@ class EndingUnlock(db.Model):
     unlocked_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'ending_id', name='uq_ending_unlock'),
+        UniqueConstraint('user_id', 'ending_id', 'play_mode', name='uq_ending_unlock_mode'),
     )
 
 
 class MusicUnlock(db.Model):
-    """玩家已解锁的 BGM 鉴赏曲目（按用户+项目+音乐地址唯一）。"""
+    """玩家已解锁的 BGM 鉴赏曲目（按用户、项目、音乐地址和播放模式唯一）。"""
     __tablename__ = 'music_unlocks'
 
     unlock_id = Column(BigInteger, primary_key=True, autoincrement=True)
+    play_mode = Column(String(8), nullable=False, default='reader', server_default='reader')
     user_id = Column(BigInteger, ForeignKey('users.user_id'), nullable=False)
     project_id = Column(BigInteger, ForeignKey('projects.project_id'), nullable=False)
     music_url = Column(String(255), nullable=False)
     unlocked_at = Column(DateTime, nullable=False, default=func.current_timestamp())
 
     __table_args__ = (
-        UniqueConstraint('user_id', 'project_id', 'music_url', name='uq_music_unlock'),
+        UniqueConstraint('user_id', 'project_id', 'music_url', 'play_mode', name='uq_music_unlock_mode'),
     )
 
 

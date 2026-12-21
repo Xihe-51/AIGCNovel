@@ -94,12 +94,13 @@
 						size="small"
 						type="danger"
 						plain
-						icon="Delete"
+						:icon="Trash2"
+						aria-label="删除场景条件"
 						@click="emit('remove-lock-condition', ci)"
 					/>
 				</div>
 				<div class="scene-lock-actions">
-					<el-button size="small" icon="Plus" @click="emit('add-lock-condition')">添加条件</el-button>
+					<el-button size="small" :icon="Plus" @click="emit('add-lock-condition')">添加条件</el-button>
 					<span class="condition-tip">条件不满足时，顺序播放会跳过该场景</span>
 				</div>
 			</div>
@@ -137,7 +138,7 @@
 					accept="image/*"
 					:show-file-list="false">
 					<button type="button" class="bg-empty">
-						<span class="bg-empty-icon">＋</span>
+						<span class="bg-empty-icon"><ImagePlus :size="17" aria-hidden="true" /></span>
 						<span>上传背景图</span>
 					</button>
 				</el-upload>
@@ -157,8 +158,8 @@
 				@drop.prevent="emit('music-drop', $event)"
 			>
 				<div v-if="scene.music_url" class="music-card">
-					<button type="button" class="music-play" @click="emit('toggle-music')">
-						{{ musicPlaying ? '❚❚' : '▶' }}
+					<button type="button" class="music-play" :aria-label="musicPlaying ? '暂停音乐' : '播放音乐'" @click="emit('toggle-music')">
+						<component :is="musicPlaying ? Pause : Play" :size="15" aria-hidden="true" />
 					</button>
 					<div class="music-main">
 						<input
@@ -198,7 +199,7 @@
 					accept="audio/*"
 					:show-file-list="false">
 					<button type="button" class="bg-empty">
-						<span class="bg-empty-icon">♪</span>
+						<span class="bg-empty-icon"><Music2 :size="17" aria-hidden="true" /></span>
 						<span>上传背景音乐</span>
 					</button>
 				</el-upload>
@@ -215,6 +216,7 @@
 </template>
 
 <script setup>
+import { ImagePlus, Music2, Pause, Play, Plus, Trash2 } from '@lucide/vue'
 import { ref } from 'vue'
 import { formatClock } from '@/composables/scene/useSceneAudio'
 

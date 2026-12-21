@@ -49,7 +49,9 @@
 						loading="lazy"
 					/>
 					<span class="choice-label">{{ choice.label }}</span>
-					<span v-if="choice.locked" class="choice-lock-hint">{{ choice.lockText }}</span>
+					<span v-if="choice.locked" class="choice-lock-hint">
+						<LockKeyhole :size="13" aria-hidden="true" /> {{ choice.lockText }}
+					</span>
 				</button>
 			</div>
 
@@ -98,16 +100,16 @@
 	</div>
 
 	<!-- 对话框隐藏时显示的显示按钮 -->
-	<div v-if="showRevealButton" class="show-dialogue-btn" @click="emit('reveal-box')">
-		<el-tooltip :content="t('tooltip.showBox')" placement="top">
-			<el-icon size="30">
-				<View />
-			</el-icon>
-		</el-tooltip>
-	</div>
+	<el-tooltip v-if="showRevealButton" :content="t('tooltip.showBox')" placement="top" :trigger-keys="[]">
+		<button class="show-dialogue-btn" type="button"
+			:aria-label="t('tooltip.showBox')" @click="emit('reveal-box')">
+			<Eye :size="23" aria-hidden="true" />
+		</button>
+	</el-tooltip>
 </template>
 
 <script setup lang="ts">
+import { Eye, LockKeyhole } from '@lucide/vue'
 import { computed } from 'vue'
 import PlayerFunctionButtons from '@/components/player/PlayerFunctionButtons.vue'
 import { hideBrokenImage } from '@/utils/dom'
@@ -401,6 +403,8 @@ const bubbleAvatarSrc = computed(() => (
 /* 显示对话框按钮（当对话框隐藏时） */
 .show-dialogue-btn {
   position: absolute;
+  border: 0;
+  padding: 0;
   bottom: 20px;
   right: 20px;
   background-color: rgba(255, 255, 255, 0.8);

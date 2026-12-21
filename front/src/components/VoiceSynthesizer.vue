@@ -1,6 +1,6 @@
 <template>
   <div class="generator-card">
-    <h3><el-icon><Microphone /></el-icon>语音配音</h3>
+    <h3><el-icon><Mic aria-hidden="true" /></el-icon>语音配音</h3>
     <p class="card-tip">
       把台词念成音频（云端 TTS）。这里输入的是<strong>要说出来的文字</strong>，不是音乐描述。
     </p>
@@ -29,7 +29,7 @@
 
       <el-form-item>
         <el-button size="small" @click="applyDialogue" class="preset-btn">
-          <el-icon><DocumentCopy /></el-icon> 用当前场景的台词填充
+          <el-icon><Copy aria-hidden="true" /></el-icon> 用当前场景的台词填充
         </el-button>
       </el-form-item>
 
@@ -39,7 +39,7 @@
         :loading="loading"
         class="generate-btn"
       >
-        <template #icon><el-icon><Microphone /></el-icon></template>
+        <template #icon><el-icon><Mic aria-hidden="true" /></el-icon></template>
         生成配音
       </el-button>
     </el-form>
@@ -47,8 +47,8 @@
 </template>
 
 <script setup>
+import { Copy, Mic } from '@lucide/vue'
 import { ref } from 'vue'
-import { Microphone, DocumentCopy } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({

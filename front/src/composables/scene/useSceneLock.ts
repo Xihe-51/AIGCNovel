@@ -45,6 +45,15 @@ export const normalizeSceneLock = (raw: any): { mode: string; items: SceneLockIt
   return { mode: 'and', items: [] }
 }
 
+/** 剧情树与场景编辑器使用同一套单条件、条件组兼容逻辑。 */
+export function describeSceneLock(raw: unknown, labels: ReadonlyMap<string, string>) {
+  const { items, mode } = normalizeSceneLock(raw)
+  const operators: Record<string, string> = { '>=': '≥', '<=': '≤', '==': '=', '!=': '≠' }
+  return items.filter(item => item.variable).map(({ variable, op, value }) =>
+    `${labels.get(variable) || variable} ${operators[op] || op} ${value}`
+  ).join(mode === 'or' ? ' 或 ' : ' 且 ')
+}
+
 /** 编辑态 → 存盘 payload：没填变量视为不加锁。纯函数，便于单测。 */
 export const buildSceneLockPayload = (mode: string, items: SceneLockItem[]) => {
   const cleaned = (items || [])

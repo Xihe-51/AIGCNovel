@@ -12,12 +12,27 @@ const mockResponse = (version?: number): AxiosAdapter => async config => ({
 })
 
 describe('播放器版本选择', () => {
-  it('已读和结局解锁绑定起播版本，编辑结局不附带播放参数', async () => {
-    const stop = installPlaybackScope(3, true)
+  it('跨标签切换账号后，旧页面不能用新令牌保存进度', async () => {
     localStorage.setItem('token', 'test.' + btoa('{"identity":1}') + '.test')
+    const stop = installPlaybackScope(3, false)
+    try {
+      localStorage.setItem('token', 'test.' + btoa('{"identity":2}') + '.test')
+      await expect(request.put('/project/saves/3/0', {}, { adapter: mockResponse() }))
+        .rejects.toThrow('登录状态已变化')
+      await expect(request.post('/project/reads/3', {}, { adapter: mockResponse() }))
+        .rejects.toThrow('登录状态已变化')
+    } finally {
+      stop()
+      localStorage.removeItem('token')
+    }
+  })
+
+  it('已读和结局解锁绑定起播版本，编辑结局不附带播放参数', async () => {
+    localStorage.setItem('token', 'test.' + btoa('{"identity":1}') + '.test')
+    const stop = installPlaybackScope(3, true)
     try {
       await request.get('/project/project/3', { adapter: mockResponse(8) })
-      for (const path of ['/project/reads/3', '/project/endings/3/7/unlock', '/project/music_gallery/3/unlock']) {
+      for (const path of ['/project/saves/3/0', '/project/reads/3', '/project/endings/3/7/unlock', '/project/music_gallery/3/unlock']) {
         const write = await request.post(path, {}, { adapter: mockResponse() })
         expect(write.config.params).toEqual({ play_project: 3, play_version: 8, release: 1 })
       }

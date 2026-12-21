@@ -4,6 +4,7 @@
  * 播放进度、变量、回退快照等状态通过适配器注入，composable 只负责存档领域逻辑，
  * 不直接持有剧情数据，也不直接操作路由。
  */
+import { createPlayerStorage, type PlayerStorage } from './playerStorage'
 import { nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
@@ -11,6 +12,7 @@ import { canUseCloudWrites } from '@/utils/request'
 import { useSaveSlots } from '@/composables/player/useSaveSlots'
 
 export interface PlayerProgressContext {
+  storage?: PlayerStorage
   projectId: () => number
   getSceneIndex: () => number
   setSceneIndex: (value: number) => void
@@ -105,7 +107,8 @@ export const resolveSavePosition = (params: ResolveSavePositionParams): SavePosi
 }
 
 export function usePlayerProgress(ctx: PlayerProgressContext) {
-  const progressKey = () => `gameProgress_${ctx.projectId()}`
+  const storage = ctx.storage ?? createPlayerStorage(ctx.projectId)
+  const progressKey = () => storage.key('progress')
 
   const resolvePosition = (state: Record<string, any>): SavePosition => {
     const scenes = typeof ctx.getScenes === 'function' ? ctx.getScenes() : []
@@ -140,6 +143,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
   }
 
   const saveProgress = (silent = false) => {
+    if (!storage.active()) return
     try {
       const scene = ctx.getScene() || {}
       const dialogue = ctx.getDialogue() || {}
@@ -190,6 +194,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
   }
 
   const applySaveState = async (state: Record<string, any>) => {
+    if (!storage.active()) return false
     const position = resolvePosition(state)
     if (position.missing) {
       recoverStart()
@@ -231,14 +236,17 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     apply: applySaveState,
     onCloudSaveFailed: () => saveProgress(true),
     onCloudLoadFailed: () => loadProgress(),
-    canUseCloud: canUseCloudWrites,
+    canUseCloud: () => storage.active() && canUseCloudWrites(),
     t: ctx.t,
   })
 
   const loadProgress = () => {
+    if (!storage.active()) return
     try {
       const stored = localStorage.getItem(progressKey())
       if (!stored) return
+      const saved = JSON.parse(stored)
+      if (saved?.projectId != null && Number(saved.projectId) !== ctx.projectId()) return
       const {
         currentSceneIndex: sceneIdx,
         currentDialogueIndex: dialogueIdx,
@@ -249,7 +257,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
         variables: savedVariables,
         lastEffectKey: savedEffectKey,
         triggeredEndings: savedEndings,
-      } = JSON.parse(stored)
+      } = saved
       const position = resolvePosition({
         scene_id: savedSceneId,
         content_id: savedContentId,

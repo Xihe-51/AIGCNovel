@@ -26,6 +26,7 @@ import { usePlayerFlow } from '@/composables/player/usePlayerFlow'
 import { usePlayerLineLifecycle } from '@/composables/player/usePlayerLineLifecycle'
 import { usePlayerLocale } from '@/composables/player/usePlayerLocale'
 import { usePlayerNarrative } from '@/composables/player/usePlayerNarrative'
+import { createPlayerStorage } from './playerStorage'
 import { usePlayerOwnership } from '@/composables/player/usePlayerOwnership'
 import { usePlayerPlaySession } from '@/composables/player/usePlayerPlaySession'
 import { usePlayerPlayback } from '@/composables/player/usePlayerPlayback'
@@ -58,6 +59,7 @@ export interface PlayerControllerOptions {
 
 export function usePlayerController(options: PlayerControllerOptions) {
   const resolveProjectId = () => Number(options.projectId())
+  const storage = createPlayerStorage(resolveProjectId, options.releaseMode())
   const query = () => options.routeQuery() || {}
   const panelPort: PlayerPanelPort = createPlayerPanelPort()
 
@@ -86,6 +88,10 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // ==================== 开局装载：作品 / 场景 / 台词 / 分支 / 角色 ====================
   // 面板域（存档 / 章节 / 更新日志 / 演出编辑）的载入入口通过端口延后调用
   const bootstrapApi = usePlayerBootstrap({
+    configureStorage: (project) => {
+      storage.configure(project, releaseView.value)
+      loadPlaythrough()
+    },
     projectId: () => resolveProjectId(),
     releaseView: () => releaseView.value,
     debugRequested: () => debugRequested,
@@ -147,6 +153,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
 
   // ===== 条件调试器：变量历史 / 条件断点 / 状态快照 / 热改与跳转 =====
   const debugApi = usePlayerDebugger({
+    storage,
     projectId: () => resolveProjectId(),
     debugMode: () => debugMode.value,
     getCurrentDialogue: () => currentDialogue.value,
@@ -187,12 +194,15 @@ export function usePlayerController(options: PlayerControllerOptions) {
   const { resetTelemetryTracking, logPlayEvent, logStartOnce, logCurrentScene } = telemetryApi;
 
   // 周目：二周目继承上一周目的变量值，方便作者做「二周目解锁」
-  const playthroughKey = () => `aigc:playthrough:${options.projectId()}`
+  const playthroughKey = () => storage.key('playthrough')
   const playthrough = ref(1)
-  try {
-    const stored = Number(localStorage.getItem(playthroughKey()))
-    if (Number.isFinite(stored) && stored > 0) playthrough.value = Math.floor(stored)
-  } catch (_) { /* ignore */ }
+  const loadPlaythrough = () => {
+    if (!storage.active()) return
+    try {
+      const stored = Number(localStorage.getItem(playthroughKey()))
+      if (Number.isFinite(stored) && stored > 0) playthrough.value = Math.floor(stored)
+    } catch (_) { /* 浏览器禁用存储 */ }
+  }
 
   // 状态管理（场景 / 台词 / 角色 / 分支 / 加载态 / 历史回想 / 皮肤封面由 usePlayerBootstrap 自持）
   const isPlaying = ref(true); // 默认自动播放
@@ -406,6 +416,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
 
   // ==================== 已读记录 ====================
   const readsApi = usePlayerReads({
+    storage,
     projectId: () => resolveProjectId(),
     getCurrentDialogue: () => currentDialogue.value,
     hasChoices: () => currentChoices.value.length > 0,
@@ -763,6 +774,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
     ...telemetryApi,
     playthrough,
     playthroughKey,
+    storage,
     isPlaying,
     autoPlay,
     defaultBackground,

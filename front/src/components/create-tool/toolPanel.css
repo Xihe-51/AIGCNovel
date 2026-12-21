@@ -257,7 +257,7 @@
 	border-radius: 4px;
 }
 
-/* 悬停才露出操作按钮：★ 设默认、× 删除 */
+/* 悬停才露出操作按钮：设为默认和删除 */
 .tp-avatar-acts {
 	position: absolute;
 	top: 2px;
