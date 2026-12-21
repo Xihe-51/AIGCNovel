@@ -96,6 +96,7 @@
       v-model:visible="showFeaturePreview"
       :project-id="projectId"
       :project-title="project.title"
+      :variables="variables"
       @open-node-editor="showNodeEditor = true"
     />
 
@@ -126,6 +127,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { PenLine, Play, Send, Workflow, ScanSearch, Users, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
 import type { Project } from '@/api/project'
+import type { ProjectVariable } from '@/api/variable'
 import { BASE_URL } from '@/utils/request'
 import StoryGraphEditor from '@/components/StoryGraphEditor.vue'
 import ProjectFlowPreview from '@/components/project/ProjectFlowPreview.vue'
@@ -138,6 +140,7 @@ const props = defineProps<{
   characterCount: number
   avatarCount: number
   dialogueCount: number
+  variables?: ProjectVariable[]
 }>()
 
 const router = useRouter()

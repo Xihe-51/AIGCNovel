@@ -24,6 +24,7 @@
               :character-count="characters.length"
               :avatar-count="totalAvatars"
               :dialogue-count="totalDialogues"
+              :variables="variables"
             />
           </el-tab-pane>
 

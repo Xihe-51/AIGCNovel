@@ -80,8 +80,15 @@
   &:active { cursor: grabbing; }
   &.unreachable { border-style: dashed; border-color: var(--tone); }
   .node-icon {
+    position: relative;
     width: 36px; height: 36px; flex: none; display: grid; place-items: center;
     border-radius: 10px; color: var(--tone); background: var(--wash);
+  }
+  .node-lock {
+    position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center;
+    width: 17px; height: 17px; border-radius: 50%; background: var(--tone); color: $w-shell;
+    box-shadow: 0 0 0 2px $w-shell;
+    .lucide { stroke-width: 2.25; }
   }
   .node-text { min-width: 0; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .node-kind, .node-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,6 +109,7 @@
   padding: 10px 15px; color: $w-ink-2; border-radius: 8px; margin-bottom: 12px;
   background: $w-shell-2; flex-wrap: wrap; overflow-wrap: anywhere;
   strong { color: $w-ink; }
+  .lock-detail { display: inline-flex; align-items: center; gap: 5px; color: $w-ink; }
   button { margin-left: auto; padding: 5px; }
 }
 .story-check-panel {
@@ -111,6 +119,8 @@
   .check-stats { margin-left: auto; color: $w-ink-2; font-size: 12px; }
   .check-item, .check-ok { font-size: 12px; color: $w-ink-2; margin-top: 10px; gap: 6px; }
   .check-ok .lucide { color: $w-sage; }
+  .check-item { display: flex; align-items: flex-start; }
+  .check-item.warn .lucide { color: $w-gold; }
   .check-item.error { color: $w-danger; }
 }
 @media (max-width: 610px) {

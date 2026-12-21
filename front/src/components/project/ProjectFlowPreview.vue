@@ -57,10 +57,16 @@
           </svg>
           <button v-for="node in cards" :key="node.id" type="button" class="flow-node"
             :class="[node.kind, { selected: selected?.id === node.id, unreachable: node.unreachable }]"
-            :aria-pressed="selected?.id === node.id" :title="node.title + ' · ' + sceneLabels[node.kind]"
+            :aria-pressed="selected?.id === node.id" :title="cardTitle(node)"
             :style="{ left: node.x + 'px', top: node.y + 'px' }"
-            @pointerdown.stop="beginDrag($event, node)" @click.stop="selected = node">
-            <span class="node-icon"><component :is="icons[node.kind]" :size="21" aria-hidden="true" /></span>
+            @pointerdown.stop="beginDrag($event, node)" @focus="keepInView($event, node)"
+            @click.stop="selectCard($event, node)">
+            <span class="node-icon">
+              <component :is="icons[node.kind]" :size="21" aria-hidden="true" />
+              <span v-if="locks[node.id]" class="node-lock" role="img" :aria-label="'进入条件 ' + locks[node.id]">
+                <LockKeyhole :size="11" aria-hidden="true" />
+              </span>
+            </span>
             <span class="node-text">
               <span class="node-heading"><span class="node-label">{{ node.title }}</span><span class="node-order">#{{ node.order }}</span></span>
               <span class="node-kind">{{ sceneLabels[node.kind] }}<span v-if="node.unreachable"> · 未走到</span></span>
@@ -71,6 +77,8 @@
       <div class="flow-legend">
         <span><i class="legend-stroke branch"></i>玩家选择</span>
         <span><i class="legend-stroke"></i>顺序播放</span>
+        <span v-if="hasLocks"><LockKeyhole :size="13" aria-hidden="true" />条件解锁</span>
+        <span v-if="locksFailed" class="fallback">未能读取场景条件，请刷新重试</span>
         <span v-if="fallback" class="fallback">暂时按场景顺序展示</span>
         <span class="flow-hint">拖动画布或场景，点击查看详情</span>
       </div>
@@ -79,6 +87,9 @@
         <strong>{{ selected.title }}</strong>
         <span>第 {{ selected.order }} 幕 · 场景 ID {{ selected.id }}</span>
         <span>{{ selected.detail }}</span>
+        <span v-if="locks[selected.id]" class="lock-detail">
+          <LockKeyhole :size="14" aria-hidden="true" />进入条件 {{ locks[selected.id] }}
+        </span>
         <button type="button" aria-label="关闭详情" @click="selected = null"><X :size="16" aria-hidden="true" /></button>
       </div>
       <div v-if="validation" class="story-check-panel">
@@ -93,8 +104,12 @@
             覆盖率 {{ Math.round((validation.summary.coverage || 0) * 100) }}%
           </span>
         </div>
-        <div v-for="(issue, i) in validation.errors" :key="'err'+i" class="check-item error">{{ issue.message }}</div>
-        <div v-for="(issue, i) in validation.warnings" :key="'warn'+i" class="check-item warn">{{ issue.message }}</div>
+        <div v-for="(issue, i) in validation.errors" :key="'err'+i" class="check-item error">
+          <CircleAlert :size="15" aria-hidden="true" />{{ issue.message }}
+        </div>
+        <div v-for="(issue, i) in validation.warnings" :key="'warn'+i" class="check-item warn">
+          <TriangleAlert :size="15" aria-hidden="true" />{{ issue.message }}
+        </div>
         <div v-if="!validation.errors.length && !validation.warnings.length" class="check-ok">
           <CircleCheck :size="15" aria-hidden="true" />未发现死循环、孤立节点或未配置分支的选择节点
         </div>
@@ -105,13 +120,16 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
-import { BookOpenText, CircleCheck, Clapperboard, Flag, LoaderCircle, RefreshCw, Scan, Split, Workflow, X, ZoomIn, ZoomOut } from '@lucide/vue'
-import { getScenes } from '@/api/scenes'
+import { BookOpenText, CircleAlert, CircleCheck, Clapperboard, Flag, LoaderCircle, LockKeyhole,
+  RefreshCw, Scan, Split, TriangleAlert, Workflow, X, ZoomIn, ZoomOut } from '@lucide/vue'
+import { getScenes, listSceneLocks } from '@/api/scenes'
+import type { ProjectVariable } from '@/api/variable'
+import { describeSceneLock } from '@/composables/scene/useSceneLock'
 import { getStoryGraph, type StoryValidation } from '@/api/branch'
 import { buildSceneFlow, CARD_H, CARD_W, flowPath, layoutCards, sceneLabels, type SceneCard } from '@/utils/sceneFlow'
 import { MAX_SCALE, MIN_SCALE } from '@/utils/storyGraph'
 
-const props = defineProps<{ visible: boolean; projectId: number; projectTitle: string }>()
+const props = defineProps<{ visible: boolean; projectId: number; projectTitle: string; variables?: ProjectVariable[] }>()
 const emit = defineEmits<{ (e: 'update:visible', value: boolean): void; (e: 'open-node-editor'): void }>()
 const visibleModel = computed({ get: () => props.visible, set: value => emit('update:visible', value) })
 const marker = 'story-' + useId() + '-'
@@ -119,6 +137,17 @@ const icons = { start: Clapperboard, middle: BookOpenText, branch: Split, ending
 const canvas = ref<HTMLElement>()
 const selected = ref<SceneCard | null>(null)
 const cards = ref<SceneCard[]>([])
+const rawLocks = shallowRef<Awaited<ReturnType<typeof listSceneLocks>>>({})
+const locksFailed = ref(false)
+const locks = computed<Record<string, string>>(() => {
+  const labels = new Map(props.variables?.map(v => [v.name, v.label]))
+  return Object.fromEntries(Object.entries(rawLocks.value).map(([id, raw]) => [id, describeSceneLock(raw, labels)]))
+})
+const hasLocks = computed(() => cards.value.some(card => locks.value[card.id]))
+function cardTitle(node: SceneCard) {
+  const condition = locks.value[node.id]
+  return [node.title, sceneLabels[node.kind], condition && '进入条件 ' + condition].filter(Boolean).join(' · ')
+}
 const links = shallowRef<ReturnType<typeof buildSceneFlow>['links']>([])
 const paths = computed(() => {
   const byId = new Map(cards.value.map(card => [card.id, card]))
@@ -147,8 +176,21 @@ function handleWheel(e: WheelEvent) {
 }
 
 let drag: { id: number; x: number; y: number; node?: SceneCard } | null = null
+let moved = false
+function selectCard(event: MouseEvent, node: SceneCard) {
+  if (!moved || !event.detail) selected.value = node
+}
+function keepInView(event: FocusEvent, node: SceneCard) {
+  if (!canvas.value || !(event.target as HTMLElement)?.matches(':focus-visible')) return
+  const { clientWidth: w, clientHeight: h } = canvas.value
+  const left = offset.value.x + node.x * scale.value
+  const top = offset.value.y + node.y * scale.value
+  if (left < 0 || left + CARD_W * scale.value > w) offset.value.x = w / 2 - (node.x + CARD_W / 2) * scale.value
+  if (top < 0 || top + CARD_H * scale.value > h) offset.value.y = h / 2 - (node.y + CARD_H / 2) * scale.value
+}
 function beginDrag(e: PointerEvent, node?: SceneCard) {
   if (e.button !== 0 || drag) return
+  moved = false
   const point = node || offset.value
   const factor = node ? scale.value : 1
   drag = { id: e.pointerId, x: e.clientX - point.x * factor, y: e.clientY - point.y * factor, node }
@@ -159,6 +201,8 @@ function onMove(e: PointerEvent) {
   if (!drag || drag.id !== e.pointerId) return
   const point = drag.node || offset.value
   const factor = drag.node ? scale.value : 1
+  if (!moved && Math.hypot(e.clientX - drag.x - point.x * factor, e.clientY - drag.y - point.y * factor) < 4) return
+  moved = true
   point.x = (e.clientX - drag.x) / factor
   point.y = (e.clientY - drag.y) / factor
 }
@@ -181,12 +225,19 @@ let requestId = 0
 async function loadFlow() {
   const id = ++requestId
   loading.value = true
+  locksFailed.value = false
+  rawLocks.value = {}
   failed.value = false
   validation.value = undefined
   selected.value = null
   try {
-    const [scenes, graph] = await Promise.all([getScenes(props.projectId), getStoryGraph(props.projectId).catch(() => null)])
+    const [scenes, graph, conditions] = await Promise.all([
+      getScenes(props.projectId), getStoryGraph(props.projectId).catch(() => null),
+      listSceneLocks(props.projectId).catch(() => null),
+    ])
     if (id !== requestId) return
+    locksFailed.value = conditions === null
+    rawLocks.value = conditions || {}
     const flow = buildSceneFlow(scenes, graph)
     cards.value = flow.cards
     links.value = flow.links
