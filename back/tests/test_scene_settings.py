@@ -1,4 +1,6 @@
 """编辑器按字段比较基线，同时保存设置与剧情锁。"""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -32,6 +34,45 @@ def settings(client, make_user, make_project, bearer):
         return client.get(f'/project/scene/{sid}', headers=auth).get_json()['data']
 
     return SimpleNamespace(save=save, read=read, pid=pid, sid=sid, auth=auth, initial=initial)
+
+
+def test_mysql_concurrent_settings_use_the_latest_committed_row(
+        app, settings, make_user, make_member, bearer):
+    """两个独立请求并发启动。SQLite 内存库共用一个连接，不能模拟行锁。"""
+    if db.engine.dialect.name != 'mysql':
+        pytest.skip('需要 MySQL 的独立连接及行锁')
+    t = settings
+    uid = make_user('coauthor').user_id
+    make_member(t.pid, uid, role='editor')
+    auth = bearer(uid)
+    db.session.remove()
+
+    def race(base, first, second):
+        ready = Barrier(2, timeout=10)
+
+        def submit(headers, changes):
+            with app.test_client() as client:
+                ready.wait()
+                resp = client.put(f'/project/scenes/{t.sid}/settings', headers=headers,
+                                  json={'base': base, 'changes': changes})
+                return resp.status_code, resp.get_json()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(submit, t.auth, first), pool.submit(submit, auth, second)]
+            return sorted([job.result(timeout=20) for job in jobs], key=lambda item: item[0])
+
+    merged = race(t.initial, {'title': '渡船'}, {'description': '晚霞'})
+    assert [status for status, _ in merged] == [200, 200]
+    base = dict(t.initial, title='渡船', description='晚霞')
+    assert any(row['data'] == base for _, row in merged)
+    for key, left, right in [('lock', _lock(3), _lock(7)), ('title', '一', '二')]:
+        accepted, rejected = race(base, {key: left}, {key: right})
+        assert (accepted[0], rejected[0]) == (200, 409)
+        assert rejected[1]['conflicts'] == [key]
+        assert rejected[1]['data'] == accepted[1]['data']
+        base = accepted[1]['data']
+    assert SceneLock.query.one().conditions == base['lock']
+    assert db.session.get(Scene, t.sid).title == base['title']
 
 
 def test_other_tab_keeps_title_order_and_lock_when_description_is_edited(settings, client):
