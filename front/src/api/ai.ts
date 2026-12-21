@@ -252,14 +252,29 @@ export async function submitAndWait<T = any>(
 
 // ==================== 第 2 批：剧情续写 / RAG 人设库 / 会话记忆 ====================
 
-/** 续写剧情的请求参数 */
+/** 光标所在条目的编辑器快照，不携带跳转目标的正文。 */
+export interface StoryEditorContext {
+  scene_title?: string;
+  scene_description?: string;
+  character_ids: number[];
+  include_terms: boolean;
+  constraints: string[];
+}
+
+export interface StoryReferences {
+  terms: string[];
+  constraints: string[];
+}
+
 export interface ContinueStoryParams {
   project_id: number;
   scene_id?: number | null;
   user_input: string;
   /** 无状态模式：前端把历史剧情一次性传过来，由后端做上下文压缩 */
   history?: any[];
-  /** 有状态模式：多轮记忆由后端落 Redis，跨请求累积 */
+  /** 与光标前文同时提交，场景信息和规则来自未保存草稿。 */
+  editor_context?: StoryEditorContext;
+  /** 有状态模式可传会话名，后续请复用返回的完整 session_id。 */
   session_id?: string;
   stateful?: boolean;
   refresh?: boolean;
@@ -287,8 +302,9 @@ export interface ContinueStoryResult {
     context_source?: 'editor' | 'saved' | 'session';
     message_count?: number;
   };
-  /** RAG 命中的角色人设（用于前端展示「本次参考了哪些角色」） */
-  persona_hits: { character_id: number; name: string; score: number }[];
+  /** 直接读取的当前角色没有向量相似度。 */
+  persona_hits: { character_id: number; name: string; score: number | null; source?: 'editor' | 'rag' }[];
+  references?: StoryReferences;
   prompt_chars?: number;
   cached?: boolean;
   created_at: string;
@@ -296,7 +312,7 @@ export interface ContinueStoryResult {
 
 /**
  * 续写剧情（LangChain 上下文 + RAG 人设注入）。
- * 前端不再需要自己拼 prompt —— 只传历史与本次要求。
+ * 前端提交光标前文、编辑器快照与本次要求，后端负责组装。
  */
 export async function continueStory(
   params: ContinueStoryParams,
@@ -344,13 +360,13 @@ export async function searchPersona(projectId: number, q: string, k = 3) {
 
 /** 查看会话记忆状态（消息条数 / 滚动摘要） */
 export async function getMemoryState(sessionId: string) {
-  const response = await request.get(`/ai/memory/${sessionId}`);
+  const response = await request.get(`/ai/memory/${encodeURIComponent(sessionId)}`);
   return response.data;
 }
 
 /** 清空会话记忆 */
 export async function resetMemory(sessionId: string) {
-  const response = await request.delete(`/ai/memory/${sessionId}`);
+  const response = await request.delete(`/ai/memory/${encodeURIComponent(sessionId)}`);
   return response.data;
 }
 /** 本地 SD 状态（是否可用 / 内存是否够） */

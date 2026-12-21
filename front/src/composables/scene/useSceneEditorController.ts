@@ -277,12 +277,18 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     aiLoading,
     currentAIIndex,
     aiStage,
-    aiRefs, aiCandidateIndex, aiDetails, cancelAiRequest,
+    aiRefs, aiCandidateIndex, aiReferenceOptions, aiDetails, cancelAiRequest,
     openAIDialog,
     sendToAI,
     applyAIAnswer,
   } = useSceneAiAssistant({
-    pushHistory, markDirty, clearSelection,
+    pushHistory, markDirty, clearSelection, characters,
+    readRules: row => ({
+      sceneLock: buildSceneLockPayload(),
+      variables: variables.value,
+      effects: effectsMap.value[row.content_id],
+      jump: jumpMap.value[row.content_id],
+    }),
     selectDialogue: index => { currentDialogueIndex.value = index },
     projectId,
     scene,
@@ -648,7 +654,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   }
 
   const dialogFieldTargets: Record<string, any> = {
-    aiQuestion, aiAnswer, aiCandidateIndex,
+    aiQuestion, aiAnswer, aiCandidateIndex, aiReferenceOptions,
     emotionTagScope,
     emotionTagOnlyUnlabeled
   }

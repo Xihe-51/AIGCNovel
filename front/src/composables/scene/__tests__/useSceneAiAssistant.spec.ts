@@ -204,6 +204,58 @@ describe('useSceneAiAssistant', () => {
 describe('候选稿与草稿同步', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
+  it('开场可点名尚未出场的角色，送出前删除名字就不会附带角色卡', async () => {
+    const { assistant: ai } = createAssistant({
+      characters: ref([{ character_id: 5, name: '王医生' }]),
+    })
+    ai.openAIDialog(0)
+    ai.aiQuestion.value = '让王医生推门进来'
+    expect(ai.aiDetails.value.preview?.names).toEqual(['角色1', '角色5'])
+    ai.aiQuestion.value = '门外传来敲门声'
+    expect(ai.aiDetails.value.preview?.names).toEqual(['角色1'])
+    vi.mocked(continueStory).mockResolvedValueOnce({ generated_text: '谁？' } as any)
+    await ai.sendToAI()
+    expect(vi.mocked(continueStory).mock.calls[0][0]).toMatchObject({
+      history: [], editor_context: { character_ids: [1] },
+    })
+  })
+
+  it('草稿与开关在发送时生效，上一稿保留当时的角色、术语和规则', async () => {
+    const { assistant: ai, scene, dialogues } = createAssistant({
+      readRules: () => ({ variables: [{ variable_id: 1, name: 'trust', label: '信任' }] }),
+    })
+    ai.openAIDialog(2)
+    ai.aiQuestion.value = '引出旧港'
+    dialogues.value[2]._effects = [{ variable_id: 1, delta: 5 }]
+    Object.assign(scene.value, { title: '黄昏', description: '雾未散' })
+    expect(ai.aiDetails.value.preview?.names).toEqual(['角色2', '角色1'])
+    const references = { terms: ['风栖渡'], constraints: ['本句生效后：信任 +5'] }
+    vi.mocked(continueStory).mockResolvedValueOnce({
+      generated_text: '等一等', persona_hits: [{ name: '角色2' }], references,
+    } as any)
+    await ai.sendToAI()
+    expect(vi.mocked(continueStory).mock.calls[0][0].editor_context).toEqual({
+      scene_title: '黄昏', scene_description: '雾未散', character_ids: [2, 1],
+      include_terms: true, constraints: references.constraints,
+    })
+    ai.aiReferenceOptions.value = { characters: false, terms: false, branches: false }
+    vi.mocked(continueStory).mockResolvedValueOnce({
+      generated_text: '回来', references: { terms: [], constraints: [] },
+    } as any)
+    await ai.sendToAI()
+    expect(vi.mocked(continueStory).mock.calls[1][0]).toMatchObject({
+      use_rag: false, refresh: true,
+      editor_context: { character_ids: [], include_terms: false, constraints: [] },
+    })
+    expect(ai.aiDetails.value.references?.terms).toEqual([])
+    expect(ai.aiRefs.value).toEqual([])
+    ai.aiCandidateIndex.value = 0
+    expect(ai.aiDetails.value.references).toEqual(references)
+    expect(ai.aiRefs.value[0].name).toBe('角色2')
+    ai.openAIDialog(0)
+    expect(ai.aiDetails.value.references).toBeUndefined()
+  })
+
   it('润色带原句，上一稿编辑结果不被重新生成覆盖，采用后能撤销并保留本地草稿', async () => {
     const { assistant: ai, dialogues, pushHistory, markDirty } = createAssistant()
     ai.openAIDialog(2)
