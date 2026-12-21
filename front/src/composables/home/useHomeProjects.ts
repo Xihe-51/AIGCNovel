@@ -114,11 +114,17 @@ export function useHomeProjects() {
     if (!file) return
     try {
       const bundle = JSON.parse(await file.text())
-      await projectApi.importProject(bundle)
-      ElMessage.success('项目导入成功')
-      fetchProjects()
+      const project = await projectApi.importProject(bundle)
+      if (project.missing_asset_count) {
+        ElMessage.warning(`项目已导入，有 ${project.missing_asset_count} 份本地素材需在素材库补传`)
+      } else {
+        ElMessage.success('项目导入成功')
+      }
+      await fetchProjects()
     } catch (error) {
-      ElMessage.error('导入失败：请确认文件是有效的项目 JSON 包')
+      ElMessage.error(error instanceof SyntaxError
+        ? '请确认文件是有效的项目 JSON 包'
+        : extractErrorMessage(error, '项目导入失败'))
     } finally {
       input.value = ''
     }

@@ -639,14 +639,15 @@ def import_project_data():
     if not isinstance(data, dict) or not data:
         return jsonify({'success': False, 'message': '无效的请求数据'}), 400
 
-    success, result = import_project_bundle(user_id, data)
+    missing = []
+    success, result = import_project_bundle(user_id, data, missing=missing)
     if not success:
         return jsonify({'success': False, 'message': result}), 400
 
     return jsonify({
         'success': True,
         'message': '项目导入成功',
-        'data': project_to_dict(result)
+        'data': dict(project_to_dict(result), missing_asset_count=len(missing))
     }), 201
 
 

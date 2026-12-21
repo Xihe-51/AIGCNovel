@@ -19,6 +19,17 @@ _DIRECTIVE_KEYS = ('url', 'image_url')
 _DIRECTIVE_URLS = tuple(m.ContentDirective.payload[key].as_string() for key in _DIRECTIVE_KEYS)
 
 
+_MEDIA = {
+    'image': {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.bmp'},
+    'audio': {'.mp3', '.wav', '.ogg', '.aac', '.flac', '.m4a', '.opus'},
+    'video': {'.mp4', '.avi', '.webm', '.mov'},
+}
+
+
+def media_folder(extension):
+    return next((k for k, exts in _MEDIA.items() if extension.lower() in exts), None)
+
+
 def directive_urls(payload):
     """只采集素材字段，同一条指令引用相同文件只计一次。"""
     if not isinstance(payload, dict):

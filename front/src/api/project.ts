@@ -335,7 +335,7 @@ export const exportProjectStaticPackage = async (projectId: number): Promise<Blo
 /**
  * 由 JSON 包导入项目（新建，归属当前用户）
  */
-export const importProject = async (bundle: Record<string, unknown>): Promise<Project> => {
+export const importProject = async (bundle: Record<string, unknown>): Promise<Project & { missing_asset_count?: number }> => {
   const response = await request.post('/project/project/import', bundle);
   return response.data.data;
 };

@@ -26,7 +26,7 @@ from ..models import Character, CharacterAvatar, CharacterAvatarLayer, Scene, Sc
     ProjectCG, ContentDirective, MarketResource, ResourceReference, AIGeneration
 from ..security import current_user_id
 from . import project
-from .asset_files import directive_urls, local_path, referenced_files, replace_draft_url
+from .asset_files import directive_urls, local_path, media_folder, referenced_files, replace_draft_url
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 
@@ -226,7 +226,25 @@ def check_project_assets(project_id):
     })
 
 
-def _store_asset(project_id, url, target, source):
+def _replacement_target(row, url):
+    """旧工程包仍指向原工程时，只接收新文件写入本项目，不能改原文件。"""
+    rel = local_path(url)
+    root = os.path.join(STATIC_ROOT, 'project', str(row.project_id))
+    if rel.startswith(f'project/{row.project_id}/'):
+        target = os.path.abspath(os.path.join(STATIC_ROOT, rel))
+        if os.path.realpath(target) == target:
+            return target, False
+    elif rel.startswith('project/'):
+        ext = os.path.splitext(rel)[1].lower()
+        folder = media_folder(ext)
+        if folder and any(item['url'] == url for item in _collect_items(row)):
+            target = os.path.abspath(os.path.join(root, folder, uuid4().hex + ext))
+            if os.path.realpath(target) == target:
+                return target, True
+    return None, False
+
+
+def _store_asset(project_id, url, target, source, *, relink=False):
     """补传缺失文件时恢复原地址。替换已有文件时写新地址，旧版仍读取原文件。"""
     directory = os.path.dirname(target)
     os.makedirs(directory, exist_ok=True)
@@ -239,7 +257,7 @@ def _store_asset(project_id, url, target, source):
     try:
         with dest:
             shutil.copyfileobj(source, dest)
-        if dest.name == target:
+        if dest.name == target and not relink:
             return url
         new_url = '/static/' + os.path.relpath(dest.name, STATIC_ROOT).replace(os.sep, '/')
         replace_draft_url(project_id, url, new_url)
@@ -258,7 +276,7 @@ def replace_project_asset(project_id):
 
     仅允许替换 /static/project/<project_id>/ 下的文件，避免越权覆盖其他项目/系统文件。
     """
-    _, err = _owned_project(project_id, ROLE_EDITOR)
+    row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -269,13 +287,8 @@ def replace_project_asset(project_id):
     if not file or not file.filename:
         return jsonify({'success': False, 'message': '请选择要上传的文件'}), 400
 
-    path = _disk_path(url)
-    if not path:
-        return jsonify({'success': False, 'message': '只能替换项目内的静态素材'}), 400
-
-    project_root = os.path.abspath(os.path.join(STATIC_ROOT, 'project', str(project_id)))
-    target = os.path.abspath(path)
-    if not (target == project_root or target.startswith(project_root + os.sep)):
+    target, relink = _replacement_target(row, url)
+    if not target:
         return jsonify({'success': False, 'message': '该素材不属于当前项目，无法替换'}), 400
 
     ext = os.path.splitext(target)[1].lower()
@@ -283,7 +296,7 @@ def replace_project_asset(project_id):
         return jsonify({'success': False, 'message': '素材地址缺少扩展名'}), 400
 
     try:
-        url = _store_asset(project_id, url, target, file.stream)
+        url = _store_asset(project_id, url, target, file.stream, relink=relink)
     except OSError as e:
         return jsonify({'success': False, 'message': f'写入文件失败：{e}'}), 500
 
@@ -329,7 +342,7 @@ def ai_asset_history(project_id):
 @project.route('/assets/ai_import/<int:project_id>', methods=['POST'])
 def import_ai_asset(project_id):
     """把 AI 历史文件复制到项目素材目录，替换当前草稿引用。"""
-    _, err = _owned_project(project_id, ROLE_EDITOR)
+    row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
         return err
 
@@ -339,13 +352,8 @@ def import_ai_asset(project_id):
     if not target_url or not source_url:
         return jsonify({'success': False, 'message': '缺少目标或来源地址'}), 400
 
-    target_path = _disk_path(target_url)
-    if not target_path:
-        return jsonify({'success': False, 'message': '目标地址不是项目静态素材'}), 400
-
-    project_root = os.path.abspath(os.path.join(STATIC_ROOT, 'project', str(project_id)))
-    target = os.path.abspath(target_path)
-    if not target.startswith(project_root + os.sep):
+    target, relink = _replacement_target(row, target_url)
+    if not target:
         return jsonify({'success': False, 'message': '目标素材不属于当前项目'}), 400
 
     source_path = _disk_path(source_url)
@@ -365,7 +373,7 @@ def import_ai_asset(project_id):
 
     try:
         with open(source, 'rb') as stream:
-            target_url = _store_asset(project_id, target_url, target, stream)
+            target_url = _store_asset(project_id, target_url, target, stream, relink=relink)
     except OSError as e:
         return jsonify({'success': False, 'message': f'复制失败：{e}'}), 500
 
