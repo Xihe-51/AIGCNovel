@@ -63,7 +63,7 @@
             <div class="console-foot">
               <span>
                 共 {{ totalResources }} 个素材在架
-                <em class="foot-face" aria-hidden="true">(*´▽｀*)</em>
+                <PackageOpen class="stock-icon" :size="14" aria-hidden="true" />
               </span>
               <span class="console-rule" aria-hidden="true"></span>
             </div>
@@ -187,7 +187,7 @@
 </template>
 
 <script setup lang="ts">
-import { Layers3, Sparkles, Star } from '@lucide/vue'
+import { Layers3, PackageOpen, Sparkles, Star } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'

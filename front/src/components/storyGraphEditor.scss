@@ -138,6 +138,22 @@
 .sge-svg .sge-edge {
   pointer-events: none;
 }
+.sge-edge-caption {
+  color: var(--mk-accent-2, #b3462f);
+  pointer-events: auto;
+  cursor: pointer;
+  text { fill: currentColor; }
+  text, svg { pointer-events: none; }
+  rect {
+    fill: var(--mk-white-surface, #fff);
+    stroke: currentColor;
+  }
+  &:hover rect, &:focus-visible rect {
+    fill: var(--mk-accent-soft, #f8e8e3);
+    stroke-width: 2;
+  }
+  &:focus-visible { outline: none; }
+}
 .sge-svg .sge-edge.branch {
   stroke: var(--mk-accent, #c9553f);
   stroke-width: 2.5;
@@ -334,6 +350,9 @@
 }
 .sge-edge-item {
   display: flex;
+  width: 100%;
+  background: transparent;
+  text-align: left;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;

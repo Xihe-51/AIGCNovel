@@ -49,7 +49,7 @@
 							<span class="pt-path-node" :title="`#${n.content_id} ${n.text}`">
 								{{ n.scene_title || ('#' + n.content_id) }}
 							</span>
-							<span v-if="ni < p.nodes.length - 1" class="pt-path-arrow">→</span>
+							<ArrowRight v-if="ni < p.nodes.length - 1" :size="14" class="pt-path-arrow" aria-hidden="true" />
 						</template>
 						<span v-if="p.truncated" class="pt-path-more">…</span>
 					</div>
@@ -90,6 +90,7 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowRight } from '@lucide/vue'
 import { computed, watch } from 'vue'
 import { getStoryPatrol } from '@/api/patrol'
 import type { StoryPatrol } from '@/api/patrol'

@@ -245,6 +245,48 @@ export function* sequencePairs(nodes: GraphNodeLike[], explicitOut: Set<number>)
   }
 }
 
+/** 走线与点击区域共用同一条路径，标签始终留在卡片之间。 */
+function routeEdge(edge: RenderEdge) {
+  const { x1, y1, x2, y2 } = edge
+  const dx = x2 + NODE_W - x1
+  const midY = (y1 + y2) / 2
+  if (Math.abs(dx) < NODE_W + 60) {
+    if (edge.kind === 'sequence' && Math.abs(dx) < NODE_W / 2 &&
+        Math.abs(y2 - y1) >= NODE_H && Math.abs(y2 - y1) <= LAYOUT_ROW_STEP) {
+      const offset = Math.sign(y2 - y1) * NODE_H / 2
+      const x = (x1 + x2) / 2
+      return { d: `M ${x} ${y1 + offset} V ${y2 - offset}`, x, y: midY }
+    }
+    // 同列的分支绕到右侧，避免文字和锁被中间的节点盖住。
+    const x = Math.max(x1, x2 + NODE_W) + (LAYOUT_COL_STEP - NODE_W) / 2
+    const cx = (4 * x - (x1 + x2 + NODE_W) / 2) / 3
+    return { d: `M ${x1} ${y1} C ${cx} ${y1} ${cx} ${y2} ${x2 + NODE_W} ${y2}`, x, y: midY }
+  }
+  const dir = Math.sign(dx)
+  const start = dir > 0 ? x1 : x1 - NODE_W
+  const end = dir > 0 ? x2 : x2 + NODE_W
+  const x = (start + end) / 2
+  if (Math.abs(dx) > LAYOUT_COL_STEP * 1.5) {
+    // 跨列跳转走行间空隙，正向在上、回跳在下，避开相邻选项。
+    const y = dir > 0 ? Math.min(y1, y2) - LAYOUT_ROW_STEP / 2 : Math.max(y1, y2) + LAYOUT_ROW_STEP / 2
+    const bend = 36 * dir
+    const d = `M ${start} ${y1} C ${start + bend} ${y1} ${start} ${y} ${start + bend} ${y}` +
+      ` H ${end - bend} C ${end} ${y} ${end - bend} ${y2} ${end} ${y2}`
+    return { d, x, y }
+  }
+  return { d: `M ${start} ${y1} C ${x} ${y1} ${x} ${y2} ${end} ${y2}`, x, y: midY }
+}
+
+function edgeCaption(edge: RenderEdge) {
+  if (!edge.edge) return null
+  const locked = !!edge.edge.conditions
+  const wide = Math.abs(edge.x2 + NODE_W - edge.x1) > LAYOUT_COL_STEP * 1.5
+  const limit = wide ? 12 : locked ? 3 : 4
+  const chars = Array.from(edge.label.replace(/\s+/g, ' ').trim())
+  const label = chars.length > limit ? chars.slice(0, limit - 1).join('') + '…' : chars.join('')
+  return { locked, label, width: Math.min(chars.length, limit) * 11 + (locked ? 28 : 14) }
+}
+
 /**
  * 生成 SVG 连线。
  * branch：后端保存的真实分支（可编辑）
@@ -253,7 +295,7 @@ export function* sequencePairs(nodes: GraphNodeLike[], explicitOut: Set<number>)
 export function buildRenderEdges(
   displayNodes: GraphNodeLike[],
   edges: GraphEdgeLike[],
-): RenderEdge[] {
+) {
   const byId: Record<number, GraphNodeLike> = {}
   for (const node of displayNodes) byId[node.content_id] = node
 
@@ -265,9 +307,7 @@ export function buildRenderEdges(
     const target = byId[edge.target_content_id]
     if (!source || !target) continue
     explicitOut.add(edge.source_content_id)
-    let label = edge.choice_text || ''
-    if (!label) label = '（无选项文案）'
-    if (edge.conditions) label += ' ◇'
+    const label = edge.choice_text?.trim() || (source.content_type === '选择' ? '（无选项文案）' : '自动跳转')
     rendered.push({
       key: 'p' + (edge.path_id != null ? edge.path_id : `${edge.source_content_id}-${edge.target_content_id}`),
       kind: 'branch',
@@ -293,7 +333,7 @@ export function buildRenderEdges(
     })
   }
 
-  return rendered
+  return rendered.map(edge => ({ ...edge, route: routeEdge(edge), caption: edgeCaption(edge) }))
 }
 
 /** 场景下拉：按场景首次出现顺序去重 */

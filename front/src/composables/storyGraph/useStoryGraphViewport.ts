@@ -9,7 +9,7 @@ export interface UseStoryGraphViewportOptions {
   getViewportSize: () => { width: number; height: number }
   /** 适配视图时参与计算的节点（当前筛选结果） */
   getFitNodes: () => GraphNodeLike[]
-  /** 命中检测时参与计算的节点（全部节点） */
+  /** 命中检测只针对当前可见的节点。 */
   getHitNodes: () => GraphNodeLike[]
 }
 

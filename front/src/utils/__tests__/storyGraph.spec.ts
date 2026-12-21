@@ -212,13 +212,20 @@ describe('utils/storyGraph / 连线渲染', () => {
     expect(rendered[1]).toMatchObject({ key: 's2-3', kind: 'sequence', label: '', edge: null })
   })
 
-  it('缺少选项文案时补占位，条件分支追加菱形标记', () => {
+  it('对话节点无文案时为自动跳转，解锁条件独立于文案', () => {
     const rendered = buildRenderEdges(displayNodes, [
       { source_content_id: 1, target_content_id: 2, conditions: { variable: 'love', op: '>=', value: 3 } },
     ])
     expect(rendered[0].key).toBe('p1-2')
-    expect(rendered[0].label).toBe('（无选项文案） ◇')
-    expect(rendered[0].edge).not.toBeNull()
+    expect(rendered[0].label).toBe('自动跳转')
+    expect(rendered[0].edge?.conditions.variable).toBe('love')
+  })
+
+  it('选择节点空选项显示无文案提示，不标为自动跳转', () => {
+    const [branch] = buildRenderEdges([{ ...displayNodes[0], content_type: '选择' }, displayNodes[1]], [
+      { source_content_id: 1, target_content_id: 2, choice_text: '   ' },
+    ])
+    expect(branch.label).toBe('（无选项文案）')
   })
 
   it('端点被场景筛选过滤掉的分支不渲染，并退回顺序边', () => {
@@ -235,6 +242,38 @@ describe('utils/storyGraph / 连线渲染', () => {
     ])
     expect([branch.x1, branch.y1, branch.x2, branch.y2])
       .toEqual([NODE_W, NODE_H / 2, 300, NODE_H / 2])
+  })
+
+  it('相邻条件选项保留完整文案，跨列跳转不盖住条件锁或中间卡片', () => {
+    const choice = '去海边找那封信'
+    const [near, far] = buildRenderEdges(displayNodes, [
+      { source_content_id: 1, target_content_id: 2, choice_text: choice, conditions: { variable: 'trust' } },
+      { source_content_id: 1, target_content_id: 3, choice_text: '回到车站' },
+    ])
+    expect(near.label).toBe(choice)
+    expect(near.caption).toMatchObject({ locked: true, label: '去海…' })
+    expect(near.route.x - near.caption!.width / 2).toBeGreaterThan(near.x1)
+    expect(near.route.x + near.caption!.width / 2).toBeLessThan(near.x2)
+    expect(far.route.y + 11).toBeLessThan(displayNodes[1]._y)
+    expect(far.caption).toMatchObject({ locked: false, label: '回到车站' })
+  })
+
+  it('反向跳转从下一行走，按目的节点右侧对齐箭头', () => {
+    const [back] = buildRenderEdges(displayNodes, [
+      { source_content_id: 3, target_content_id: 1, choice_text: '返回' },
+    ])
+    expect(back.route.y - 11).toBeGreaterThan(NODE_H)
+    expect(back.route.d.endsWith(`${NODE_W} ${NODE_H / 2}`)).toBe(true)
+  })
+
+  it('同列分支走右侧，顺序箭头沿上下间隙直连', () => {
+    const column = displayNodes.map((n, i) => ({ ...n, _x: 40, _y: 40 + i * 94 }))
+    const [branch, seq] = buildRenderEdges(column, [
+      { source_content_id: 1, target_content_id: 3, choice_text: '跳过' },
+    ])
+    expect(branch.route.x - branch.caption!.width / 2).toBeGreaterThan(40 + NODE_W)
+    expect(seq.route.d).toBe('M 145 204 V 228')
+    expect(seq.caption).toBeNull()
   })
 
   it('单节点图没有顺序边', () => {

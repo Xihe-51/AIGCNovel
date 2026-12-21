@@ -81,7 +81,9 @@
 			</el-form>
 
 			<!-- 免登录试玩：不注册也能先看公开作品 -->
-			<div class="guest-entry" @click="goGuestBrowse">先逛逛公开作品 →</div>
+			<button type="button" class="guest-entry" @click="goGuestBrowse">
+				先逛逛公开作品 <ArrowRight :size="15" aria-hidden="true" />
+			</button>
 		</div>
 
 		<!-- 忘记密码对话框 -->
@@ -131,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowRight } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { login as apiLogin, register as apiRegister, forgotPassword, resetPassword } from '@/api/login'

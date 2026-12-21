@@ -151,7 +151,7 @@
 						<span class="debug-uncovered-id">#{{ e.source_content_id }}</span>
 						<span class="debug-uncovered-text">
 							{{ e.choice_text ? '「' + e.choice_text + '」' : '自动跳转' }}
-							→ #{{ e.target_content_id }}
+							<ArrowRight :size="13" aria-hidden="true" /> #{{ e.target_content_id }}
 						</span>
 					</div>
 				</div>
@@ -161,7 +161,7 @@
 </template>
 
 <script setup lang="ts">
-import { X } from '@lucide/vue'
+import { ArrowRight, X } from '@lucide/vue'
 // 调试器面板：变量热改 / 条件断点 / 变量历史 / 状态快照 / 覆盖率全部只做展示，
 // 具体读写与跳转由 usePlayerDebugger、usePlayerCoverage 负责，本组件只上抛领域事件。
 interface DebugBreakpoint {
