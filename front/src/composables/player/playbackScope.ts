@@ -13,7 +13,7 @@ export function installPlaybackScope(projectId: number, preview: boolean) {
   const read = request.interceptors.request.use(config => {
     if (!config.url?.startsWith('/project/')) return config
     // 与附加 Authorization 的拦截器在同一次回调中检查，避免异步保存使用新账号。
-    config.isPlaybackSessionCurrent = isCurrent
+    config.isSessionCurrent = isCurrent
     const progress = /^\/project\/(achievements|music_gallery|meta|reads|saves)\//.test(config.url)
       || /^\/project\/endings\/\d+\/\d+\/unlock$/.test(config.url)
     if (config.method !== 'get' && !progress) return config
@@ -27,7 +27,7 @@ export function installPlaybackScope(projectId: number, preview: boolean) {
     return config
   })
   const pin = request.interceptors.response.use(response => {
-    if (response.config.isPlaybackSessionCurrent && !isCurrent()) {
+    if (response.config.isSessionCurrent && !isCurrent()) {
       return Promise.reject(new Error('登录状态已变化，请重新打开作品'))
     }
     if (response.config.url === `/project/project/${projectId}` && !version) {

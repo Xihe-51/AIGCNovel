@@ -1,7 +1,7 @@
 <template>
   <div class="characters-panel">
     <div class="panel-toolbar">
-      <button class="primary-btn" @click="showAddCharacterDialog">
+      <button v-if="canEdit" class="primary-btn" @click="showAddCharacterDialog">
         <el-icon><Plus aria-hidden="true" /></el-icon>
         <span>添加角色</span>
       </button>
@@ -39,7 +39,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="description" label="角色描述" show-overflow-tooltip />
-      <el-table-column label="操作" width="210">
+      <el-table-column v-if="canEdit" label="操作" width="210">
         <template #default="{ row }">
           <button class="action-btn edit" @click="editCharacter(row)">编辑</button>
           <button class="action-btn settings" @click="showSettingsDialog(row)">参数</button>
@@ -297,7 +297,7 @@ import ProjectLayerDialog from '@/components/project/ProjectLayerDialog.vue'
 import { useProjectCutout } from '@/composables/project/useProjectCutout'
 import { useProjectCharacters } from '@/composables/project/useProjectCharacters'
 
-const props = defineProps<{ projectId: number }>()
+const props = defineProps<{ projectId: number; canEdit: boolean }>()
 
 const emit = defineEmits<{
   (e: 'stats-change', payload: { characters: Character[]; avatarCount: number }): void

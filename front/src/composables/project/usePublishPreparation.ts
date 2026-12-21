@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
+import { scenesWithDrafts } from '../scene/sceneDrafts'
 
 export interface PublishEditor {
   pending: boolean
@@ -11,17 +12,15 @@ export interface PublishEditor {
 export function usePublishPreparation(
   editors: () => PublishEditor[],
   scenes: () => Array<{ scene_id: number | string; title: string }>,
+  projectId: string | number,
 ) {
   const preparing = ref(false)
   const ready = () => editors().every(editor => !editor.pending && !editor.busy)
 
   // 不在当前编辑器里的草稿可能来自其他场景或标签页，不能擅自提交或清除。
   const remainingDrafts = () => {
-    try {
-      return scenes().filter(scene => !!localStorage.getItem('scene-draft:' + scene.scene_id))
-    } catch {
-      return []
-    }
+    const ids = scenesWithDrafts(projectId)
+    return scenes().filter(scene => ids.has(String(scene.scene_id)))
   }
 
   const prepare = async () => {

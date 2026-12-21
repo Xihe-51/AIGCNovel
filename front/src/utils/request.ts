@@ -4,7 +4,7 @@ import { buildLoginRedirect } from "./redirect"
 
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
-    isPlaybackSessionCurrent?: () => boolean
+    isSessionCurrent?: () => boolean
   }
 }
 
@@ -94,7 +94,7 @@ const isWriteMethod = (method?: string) => {
 request.interceptors.request.use(
   config => {
     config.timeout = resolveRequestTimeout(config)
-    if (config.isPlaybackSessionCurrent && !config.isPlaybackSessionCurrent()) {
+    if (config.isSessionCurrent && !config.isSessionCurrent()) {
       return Promise.reject(new Error('登录状态已变化，请重新打开作品'))
     }
     const token = staticMode ? null : localStorage.getItem('token');

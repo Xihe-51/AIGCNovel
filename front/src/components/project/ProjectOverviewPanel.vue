@@ -24,7 +24,7 @@
           <span>更新于 {{ formatTime(project.updated_at) }}</span>
         </div>
         <div class="hero-actions">
-          <button class="hero-primary" @click="goCreate">
+          <button v-if="canEdit" class="hero-primary" @click="goCreate">
             <el-icon><PenLine :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>开始创作</span>
           </button>
@@ -32,7 +32,7 @@
             <el-icon><Play :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>试玩</span>
           </button>
-          <button class="hero-ghost" @click="openReleasePreview">
+          <button v-if="project.is_public" class="hero-ghost" @click="openReleasePreview">
             <el-icon><Send :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>发布预览</span>
           </button>
@@ -43,6 +43,10 @@
           <button class="hero-ghost" @click="assetDialogVisible = true">
             <el-icon><ScanSearch :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>素材体检</span>
+          </button>
+          <button v-if="project.role" class="hero-ghost" @click="membersVisible = true">
+            <el-icon><UsersRound :stroke-width="1.75" aria-hidden="true" /></el-icon>
+            <span>协作成员</span>
           </button>
         </div>
       </div>
@@ -96,6 +100,7 @@
       v-model:visible="showFeaturePreview"
       :project-id="projectId"
       :project-title="project.title"
+      :can-edit="canEdit"
       :variables="variables"
       @open-node-editor="showNodeEditor = true"
     />
@@ -109,11 +114,18 @@
       :close-on-click-modal="false"
       destroy-on-close
     >
-      <StoryGraphEditor v-if="showNodeEditor" :project-id="projectId" />
+      <StoryGraphEditor v-if="canEdit && showNodeEditor" :project-id="projectId" />
     </el-dialog>
 
     <!-- 素材体检 -->
     <ProjectAssetDialog v-model:visible="assetDialogVisible" :project-id="projectId" />
+    <ProjectMembersDialog
+      v-if="project.role"
+      v-model:visible="membersVisible"
+      :project-id="projectId"
+      :project-title="project.title"
+      :can-manage="ownsProject(project)"
+    />
   </div>
 
   <div v-else class="loading-state">
@@ -123,15 +135,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { canEditProject, ownsProject } from '@/utils/projectAccess'
 import { useRouter } from 'vue-router'
-import { PenLine, Play, Send, Workflow, ScanSearch, Users, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
+import { PenLine, Play, Send, Workflow, ScanSearch, Users, UsersRound, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
 import type { Project } from '@/api/project'
 import type { ProjectVariable } from '@/api/variable'
 import { BASE_URL } from '@/utils/request'
 import StoryGraphEditor from '@/components/StoryGraphEditor.vue'
 import ProjectFlowPreview from '@/components/project/ProjectFlowPreview.vue'
 import ProjectAssetDialog from '@/components/project/ProjectAssetDialog.vue'
+import ProjectMembersDialog from '@/components/project/ProjectMembersDialog.vue'
 
 const props = defineProps<{
   project: Project | null
@@ -144,16 +158,19 @@ const props = defineProps<{
 }>()
 
 const router = useRouter()
+const canEdit = computed(() => canEditProject(props.project))
 const showFeaturePreview = ref(false)
 const showNodeEditor = ref(false)
 const assetDialogVisible = ref(false)
+const membersVisible = ref(false)
 
 const goCreate = () => {
   router.push(`/create/${props.projectId}`)
 }
 
 const openPlayer = () => {
-  window.open(router.resolve({ path: `/view/${props.projectId}`, query: { edit: '1' } }).href, '_blank')
+  const query = ownsProject(props.project) ? { edit: '1' } : {}
+  window.open(router.resolve({ path: `/view/${props.projectId}`, query }).href, '_blank')
 }
 
 const openReleasePreview = () => {

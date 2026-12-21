@@ -73,6 +73,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import TechNavCircle from '@/components/TechNavCircle.vue'
 import { getProject } from '@/api/project'
+import { canEditProject } from '@/utils/projectAccess'
 import type { Project } from '@/api/project'
 import { extractErrorMessage } from '@/utils/errorMessage'
 import { BASE_URL } from '@/utils/request'
@@ -93,11 +94,7 @@ const coverStyle = computed(() =>
 const genreTagType = computed(() => getGenreTagType(project.value?.genre || ''))
 const templateTagType = computed(() => getTemplateTagType(project.value?.template_type || ''))
 const updatedAt = computed(() => formatHomeDate(project.value?.updated_at || ''))
-const canEdit = computed(() => {
-  if (!isLoggedIn.value) return false
-  const role = project.value?.role
-  return !!project.value?.can_edit || role === 'owner' || role === 'editor'
-})
+const canEdit = computed(() => isLoggedIn.value && canEditProject(project.value))
 
 const loadProject = async () => {
   if (!props.projectId) {

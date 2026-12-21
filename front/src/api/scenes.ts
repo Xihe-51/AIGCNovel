@@ -161,6 +161,22 @@ export const replaceProjectText = async (
 export type SceneCondition = { variable: string; op: string; value: number }
 export type SceneConditionGroup = { mode: 'and' | 'or'; items: SceneCondition[] }
 
+export interface EditorSettings {
+  title: string
+  description: string
+  background_url: string
+  music_url: string
+  lock: SceneConditionGroup | null
+}
+
+/** 场景和剧情锁一次提交。排序、译文等独立编辑的内容不在本接口内。 */
+export async function saveEditorSettings(
+  sceneId: number, changes: Partial<EditorSettings>, base: EditorSettings
+): Promise<EditorSettings> {
+  const response = await request.put(`/project/scenes/${sceneId}/settings`, { base, changes })
+  return response.data.data
+}
+
 /** 场景播放条件（剧情锁）：scene_id → 条件组 */
 export const listSceneLocks = async (
   projectId: number

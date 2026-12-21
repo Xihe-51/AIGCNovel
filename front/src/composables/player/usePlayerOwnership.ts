@@ -5,21 +5,8 @@
  * 公开发布的玩家端不会渲染任何编辑入口。
  */
 import { computed, ref } from 'vue'
-import { jwtDecode } from 'jwt-decode'
-
-const TOKEN_KEY = 'token'
-
-/** 从登录令牌解出用户身份，缺失或损坏一律按未登录处理 */
-export function readCurrentUserId(): string {
-  try {
-    const token = globalThis.localStorage?.getItem(TOKEN_KEY)
-    if (!token) return ''
-    const decoded = jwtDecode<{ identity?: string | number }>(token)
-    return decoded?.identity ? String(decoded.identity) : ''
-  } catch (e) {
-    return ''
-  }
-}
+import { readCurrentUserId } from '@/utils/currentUser'
+export { readCurrentUserId }
 
 export interface PlayerOwnershipContext {
   /** 发布视图（静态包或 ?release=1）：固定剥离编辑入口 */

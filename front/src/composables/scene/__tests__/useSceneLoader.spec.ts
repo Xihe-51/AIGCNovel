@@ -143,6 +143,14 @@ describe('useSceneLoader', () => {
     expect(state.error.value).toBe('')
   })
 
+  it.each([null, { variable: 'v', op: '>', value: 4 }])('建立基线时传入场景详情的锁 %j', async lock => {
+    mockHappyPath()
+    vi.mocked(getSceneById).mockResolvedValue({ scene_id: 15, project_id: 7, scene_lock: lock } as any)
+    const { loader, deps } = createLoader()
+    await loader.fetchSceneData()
+    expect(deps.loadSceneLock).toHaveBeenCalledWith(lock)
+  })
+
   it('只为「选择」类型预加载分支选项', async () => {
     mockHappyPath()
     const { loader, deps } = createLoader()

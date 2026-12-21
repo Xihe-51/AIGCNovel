@@ -13,7 +13,7 @@
 				</button>
 				<span class="cv-divider"></span>
 				<span class="cv-project" :title="project?.title">{{ project?.title || '加载中…' }}</span>
-				<span class="cv-mode-pill">创作中</span>
+				<span class="cv-mode-pill">{{ isOwner ? '创作中' : '协作编辑' }}</span>
 			</div>
 
 			<div class="cv-switch">
@@ -35,16 +35,17 @@
 				<button type="button" class="cv-debug" title="把小说或文本剧本编译成可玩草稿" @click="compilerVisible = true">
 					导入小说
 				</button>
-				<button type="button" class="cv-publish-btn" title="发布前体检并生成分享链接" :disabled="preparing" @click="openPublish">
+				<button v-if="isOwner" type="button" class="cv-publish-btn" title="发布前体检并生成分享链接" :disabled="preparing" @click="openPublish">
 					发布
 				</button>
 				<button
+					v-if="isOwner"
 					type="button"
 					:class="['cv-debug', { 'is-active': debugPlay }]"
 					title="试玩时打开调试面板"
 					@click="debugPlay = !debugPlay"
 				>调试</button>
-				<button type="button" class="cv-debug" title="以玩家视角预览发布版（关闭调试与演出工具）" @click="openReleasePreview">
+				<button v-if="project?.is_public" type="button" class="cv-debug" title="以玩家视角预览发布版（关闭调试与演出工具）" @click="openReleasePreview">
 					发布预览
 				</button>
 				<button class="cv-play" @click="openPlayer">
@@ -110,7 +111,7 @@
 			</main>
 
 			<aside class="cv-right">
-				<CreateToolPanel :project-id="projectId" @locate="onLocateAsset" @restored="onProjectRestored" />
+				<CreateToolPanel :project-id="projectId" :can-restore="isOwner" @locate="onLocateAsset" @restored="onProjectRestored" />
 			</aside>
 		</div>
 
@@ -153,10 +154,11 @@
 			append-to-body
 			destroy-on-close
 		>
-			<CreateToolPanel :project-id="projectId" @locate="onLocateFromDrawer" @restored="onProjectRestored" />
+			<CreateToolPanel :project-id="projectId" :can-restore="isOwner" @locate="onLocateFromDrawer" @restored="onProjectRestored" />
 		</el-drawer>
 
 		<PublishWizard
+				v-if="isOwner"
 				v-model="publishVisible"
 				:can-publish="ready"
 				:project-id="projectId"
@@ -176,11 +178,12 @@
 
 <script setup lang="ts">
 	import { ArrowLeft, Files, Play, Wrench } from '@lucide/vue'
-	import { ref, onMounted, watch } from 'vue'
+	import { computed, ref, onMounted, watch } from 'vue'
 	import { usePublishPreparation, type PublishEditor } from '@/composables/project/usePublishPreparation'
+	import { useProjectSession } from '@/composables/project/useProjectSession'
 	import { useRoute, useRouter } from 'vue-router'
 	import { ElMessage } from 'element-plus'
-	import { jwtDecode } from 'jwt-decode'
+	import { canEditProject, ownsProject } from '@/utils/projectAccess'
 	import { getProject } from '@/api/project'
 	import type { Project } from '@/api/project'
 	import SceneListPanel from '@/components/SceneListPanel.vue'
@@ -195,20 +198,12 @@
 	const router = useRouter()
 
 	const projectId = String(route.params.projectId || '')
+	useProjectSession()
 
-	// 创作页只允许项目作者进入；非作者直接跳播放器/首页，避免半残页面
+	// 作者和编辑协作者都能创作，发布和恢复版本仍仅限作品所有者。
 	const guardState = ref<'loading' | 'ok'>('loading')
-	const currentUserId = (() => {
-		try {
-			const token = localStorage.getItem('token') || ''
-			const decoded = token ? jwtDecode<{ identity?: string }>(token) : null
-			return decoded?.identity ? String(decoded.identity) : ''
-		} catch (e) {
-			return ''
-		}
-	})()
-
 	const project = ref<Project | null>(null)
+	const isOwner = computed(() => ownsProject(project.value))
 	const activeSceneId = ref<string>('')
 	const view = ref<'script' | 'graph' | 'outline'>('script')
 	// 试玩时是否带调试面板
@@ -261,10 +256,11 @@
 	const graphEditor = ref<PublishEditor | null>(null)
 	const { prepare, preparing, ready } = usePublishPreparation(
 		() => [scriptEditor.value, graphEditor.value].filter((item): item is PublishEditor => !!item),
-		() => scenePanel.value?.scenes || []
+		() => scenePanel.value?.scenes || [],
+		projectId
 	)
 	const openPublish = async () => {
-		if (await prepare()) publishVisible.value = true
+		if (isOwner.value && await prepare()) publishVisible.value = true
 	}
 
 	// 保存拓扑后回到脚本时再刷新，避免在发布前的保存流程中重新挂载隐藏编辑器。
@@ -386,7 +382,7 @@
 		const url = router.resolve({
 			path: `/view/${projectId}`,
 			// 作者试玩默认带演出模式入口，可直接在预览里改台词/背景/BGM/差分
-			query: { edit: '1', ...(debugPlay.value ? { debug: '1' } : {}) },
+			query: isOwner.value ? { edit: '1', ...(debugPlay.value ? { debug: '1' } : {}) } : {},
 		}).href
 		window.open(url, '_blank')
 	}
@@ -407,9 +403,9 @@
 		try {
 			const p = await getProject(Number(projectId))
 			project.value = p
-			if (currentUserId && String(p.user_id) !== String(currentUserId)) {
-				ElMessage.warning('只有作者可以进入创作页')
-				router.replace(p.is_public ? `/view/${projectId}` : '/home')
+			if (!canEditProject(p)) {
+				ElMessage.warning('当前账号没有此项目的编辑权限')
+				router.replace(p.role === 'viewer' ? `/project/${projectId}` : p.is_public ? `/view/${projectId}` : '/home')
 				return
 			}
 			guardState.value = 'ok'

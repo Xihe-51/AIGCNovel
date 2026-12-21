@@ -8,7 +8,10 @@ vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: vi.fn() },
 }))
 
-const DRAFT_KEY = 'scene-draft:12'
+vi.mock('@/utils/currentUser', () => ({ readCurrentUserId: () => '3' }))
+const DRAFT_PREFIX = 'aigc:scene-draft:3:7:12:script:'
+const DRAFT_KEY = DRAFT_PREFIX + 'test'
+const activeKey = () => Object.keys(localStorage).find(key => key.startsWith(DRAFT_PREFIX)) || DRAFT_KEY
 
 function createHistory(
   initial: any[] = [],
@@ -22,6 +25,7 @@ function createHistory(
 
   const { result, wrapper } = withSetup(() => useSceneHistory({
     ...saveBase,
+    projectId: () => 7,
     sceneId: () => sceneId.value,
     getDialogues: () => dialogues.value,
     setDialogues: (list) => { dialogues.value = list },
@@ -141,9 +145,9 @@ describe('useSceneHistory / 草稿', () => {
       const h = createHistory([{ content_text: 'a' }])
       h.markDirty()
       expect(h.dirty.value).toBe(true)
-      expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+      expect(localStorage.getItem(activeKey())).toBeNull()
       vi.advanceTimersByTime(1000)
-      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) as string)
+      const draft = JSON.parse(localStorage.getItem(activeKey()) as string)
       expect(draft.dialogues).toEqual([{ content_text: 'a' }])
       expect(typeof draft.at).toBe('number')
     } finally {
@@ -154,7 +158,7 @@ describe('useSceneHistory / 草稿', () => {
   it('未置脏时 saveDraftNow 不写草稿', () => {
     const h = createHistory([{ content_text: 'a' }])
     h.saveDraftNow()
-    expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+    expect(localStorage.getItem(activeKey())).toBeNull()
   })
 
   it('clearDraft 取消脏标记并删除草稿', () => {
@@ -163,10 +167,10 @@ describe('useSceneHistory / 草稿', () => {
       const h = createHistory([{ content_text: 'a' }])
       h.markDirty()
       vi.advanceTimersByTime(1000)
-      expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull()
+      expect(localStorage.getItem(activeKey())).not.toBeNull()
       h.clearDraft()
       expect(h.dirty.value).toBe(false)
-      expect(localStorage.getItem(DRAFT_KEY)).toBeNull()
+      expect(localStorage.getItem(activeKey())).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -177,10 +181,11 @@ describe('useSceneHistory / 草稿', () => {
     h.markDirty()
     h.saveDraftNow()
     const newer = JSON.stringify({ at: Date.now(), dialogues: [{ content_text: '另一页' }] })
-    localStorage.setItem(DRAFT_KEY, newer)
+    const key = activeKey()
+    localStorage.setItem(key, newer)
     h.clearDraft()
     expect(h.dirty.value).toBe(false)
-    expect(localStorage.getItem(DRAFT_KEY)).toBe(newer)
+    expect(localStorage.getItem(key)).toBe(newer)
   })
 })
 
@@ -309,14 +314,14 @@ describe('useSceneHistory / 草稿恢复', () => {
   it('切换场景后之前的丢弃操作不能删除任一场景的草稿', async () => {
     const raw = JSON.stringify({ at: 1, dialogues: [{ content_text: '草稿' }] })
     localStorage.setItem(DRAFT_KEY, raw)
-    localStorage.setItem('scene-draft:13', raw)
+    localStorage.setItem('aigc:scene-draft:3:7:13:script:test', raw)
     vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce('cancel')
     const h = createHistory()
     const pending = h.maybeRestoreDraft()
     h.sceneId.value = 13
     await pending
     expect(localStorage.getItem(DRAFT_KEY)).toBe(raw)
-    expect(localStorage.getItem('scene-draft:13')).toBe(raw)
+    expect(localStorage.getItem('aigc:scene-draft:3:7:13:script:test')).toBe(raw)
   })
 
   it('编辑器已经卸载时不再响应旧弹窗的丢弃操作', async () => {

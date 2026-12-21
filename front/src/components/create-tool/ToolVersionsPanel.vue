@@ -32,6 +32,7 @@
 					@click="showDiff(v)"
 				>{{ diffLoadingId === v.version_id ? '对比中…' : '查看差异' }}</button>
 				<button
+					v-if="canRestore"
 					class="tp-ver-act danger"
 					:disabled="restoringId !== null"
 					@click="restoreVersion(v)"
@@ -111,7 +112,7 @@ import {
 import type { ProjectVersionMeta, VersionDiff } from '@/api/version'
 import { formatErrorMessage } from '@/utils/errorMessage'
 
-const props = defineProps<{ projectId: string | number }>()
+const props = defineProps<{ projectId: string | number; canRestore: boolean }>()
 const emit = defineEmits<{
 	(e: 'restored'): void
 }>()
@@ -177,6 +178,7 @@ const showDiff = async (v: ProjectVersionMeta) => {
 }
 
 const restoreVersion = async (v: ProjectVersionMeta) => {
+	if (!props.canRestore) return
 	if (restoringId.value !== null) return
 	const confirmed = await confirmAction(
 		`恢复到版本 #${v.version_id}（${formatVersionTime(v.created_at)}）？\n将先备份当前草稿，恢复后刷新页面。已发布版本不变。${v.legacy ? '旧版快照只记录了场景、台词、分支和结局。' : '剧本、作品设置、角色、立绘配置和译文等将一起恢复。'}素材文件只保留引用。`,

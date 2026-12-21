@@ -10,6 +10,8 @@ export interface Scene {
   music_url: string;
   order_num: number;
   created_at: string;
+  /** 编辑器随场景读取剧情锁，兼容早期单条件格式。 */
+  scene_lock?: import('./scenes').SceneCondition | import('./scenes').SceneConditionGroup | null;
   /** 场景标题/描述译文：{ zh-TW: { title, description } } */
   translations?: Record<string, { title?: string; description?: string }>;
 }

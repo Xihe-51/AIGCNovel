@@ -6,11 +6,13 @@
  */
 import { computed, nextTick, onUnmounted, ref, toRaw } from 'vue'
 import { confirmChoice } from '@/utils/confirm'
+import { createSceneDrafts } from './sceneDrafts'
 
 /** 撤销栈上限，超出后丢最早的快照 */
 const MAX_HISTORY = 50
 
 export interface SceneHistoryContext {
+  projectId: () => number | string
   sceneId: () => number | string
   getDialogues: () => any[]
   setDialogues: (list: any[]) => void
@@ -34,9 +36,7 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   let historyTimer: ReturnType<typeof setTimeout> | null = null
   let pendingBaseSnapshot: string | null = null
 
-  const draftKey = computed(() => `scene-draft:${ctx.sceneId()}`)
-  // 只清理由本编辑器写入或明确恢复的版本，其他标签页可能共用此键。
-  let activeDraft: { key: string, raw: string } | null = null
+  const drafts = createSceneDrafts(ctx, 'script')
   let disposed = false
 
   const canUndo = computed(() => undoStack.value.length > 0)
@@ -101,18 +101,7 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
 
   const saveDraftNow = () => {
     if (!dirty.value) return
-    try {
-      const key = draftKey.value
-      const raw = JSON.stringify({
-        at: Date.now(),
-        base: ctx.getSaveBase?.(),
-        dialogues: ctx.getDialogues()
-      })
-      localStorage.setItem(key, raw)
-      activeDraft = { key, raw }
-    } catch (e) {
-      console.warn('草稿保存失败:', e)
-    }
+    drafts.save({ base: ctx.getSaveBase?.(), dialogues: ctx.getDialogues() })
   }
 
   const markDirty = () => {
@@ -127,13 +116,7 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
       clearTimeout(draftTimer)
       draftTimer = null
     }
-    const draft = activeDraft
-    activeDraft = null
-    try {
-      if (draft && draft.key === draftKey.value && localStorage.getItem(draft.key) === draft.raw) {
-        localStorage.removeItem(draft.key)
-      }
-    } catch (e) { /* ignore */ }
+    drafts.clear()
   }
 
   // 只在输入确实改变内容时写入历史。弹窗关闭会把焦点还给按钮，
@@ -165,18 +148,15 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
   }
 
   const maybeRestoreDraft = async () => {
-    if (disposed) return
-    const key = draftKey.value
-    activeDraft = null
+    if (disposed || dirty.value) return
     try {
-      const raw = localStorage.getItem(key)
-      if (!raw) return
-      const draft = JSON.parse(raw)
-      if (!draft || !Array.isArray(draft.dialogues)) return
+      const entry = drafts.latest()
+      if (!entry || !Array.isArray(entry.data.dialogues)) return
+      const draft = entry.data
       withCurrentReviews(draft.dialogues)
       const original = serialized()
       if (JSON.stringify(draft.dialogues) === original) {
-        if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
+        drafts.clear(entry)
         return
       }
       const choice = await confirmChoice(
@@ -184,15 +164,13 @@ export function useSceneHistory(ctx: SceneHistoryContext) {
         { title: '恢复草稿', confirmButtonText: '恢复', cancelButtonText: '丢弃', type: 'info' },
       )
       // 弹窗期间可能已经离开场景，或其他标签页已更新草稿。
-      if (choice === 'close' || disposed || key !== draftKey.value || localStorage.getItem(key) !== raw) return
+      if (choice === 'close' || disposed || dirty.value || serialized() !== original || !drafts.adopt(entry)) return
       if (choice === 'cancel') {
-        localStorage.removeItem(key)
+        drafts.clear()
         return
       }
-      if (serialized() !== original) return
       ctx.restoreSaveBase?.(draft.base)
       ctx.setDialogues(draft.dialogues)
-      activeDraft = { key, raw }
       dirty.value = true
     } catch {
       return

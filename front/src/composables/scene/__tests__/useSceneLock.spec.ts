@@ -99,6 +99,16 @@ describe('useSceneLock', () => {
     expect(lock.sceneLockItems.value).toEqual([{ variable: 'v', op: '>=', value: 1 }])
   })
 
+  it('场景详情已带锁或明确无锁时沿用同一次读取，避免两次请求之间条件变化', async () => {
+    const lock = createLock()
+    const condition = { variable: 'v', op: '>', value: 4 }
+    await lock.loadSceneLock(condition)
+    expect(lock.sceneLockItems.value).toEqual([condition])
+    await lock.loadSceneLock(null)
+    expect(lock.sceneLockItems.value).toEqual([])
+    expect(listSceneLocks).not.toHaveBeenCalled()
+  })
+
   it('读取到条件时覆盖编辑态', async () => {
     vi.mocked(listSceneLocks).mockResolvedValue({ '9': { mode: 'or', items: [{ variable: 'v', op: '>', value: 4 }] } })
     const lock = createLock(7, '9')
