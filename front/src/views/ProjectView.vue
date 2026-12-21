@@ -6,6 +6,8 @@
       <div class="studio-header">
         <div class="header-content">
           <h1 class="project-title">{{ project?.title || '项目详情' }}</h1>
+          <el-tag v-if="project?.role === 'viewer'" type="info">只读协作</el-tag>
+          <el-tag v-else-if="project?.role === 'editor'">协作编辑</el-tag>
           <span class="genre-tag" :style="{ background: getGenreColor(project?.genre) }">
             {{ project?.genre || '未知类型' }}
           </span>
@@ -32,6 +34,7 @@
           <el-tab-pane label="角色管理" name="characters">
             <ProjectCharactersPanel
               :project-id="projectId"
+              :can-edit="canEdit"
               @stats-change="onCharacterStats"
             />
           </el-tab-pane>
@@ -45,7 +48,7 @@
                   <p class="variables-tip">用于好感度、数值、开关；在「场景编辑 → 数值变化」里给节点加减。</p>
                   <p class="variables-tip">活叙事行为变量仅在你点击启用后记录，可在剧情条件中使用。</p>
                 </div>
-                <div class="variables-actions">
+                <div v-if="canEdit" class="variables-actions">
                   <button
                     v-if="missingBehaviorVariables.length"
                     class="primary-btn behavior-btn"
@@ -79,7 +82,7 @@
                     <span v-else>—</span>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="140">
+                <el-table-column v-if="canEdit" label="操作" width="140">
                   <template #default="{ row }">
                     <button class="action-btn" @click="openEditVariable(row)">编辑</button>
                     <button class="action-btn delete" @click="removeVariable(row)">删除</button>
@@ -101,7 +104,7 @@
                   <h3>结局收集</h3>
                   <p class="variables-tip">到达触发节点且条件全部成立时解锁结局。</p>
                 </div>
-                <button class="primary-btn" @click="openCreateEnding">新建结局</button>
+                <button v-if="canEdit" class="primary-btn" @click="openCreateEnding">新建结局</button>
               </div>
 
               <el-table v-if="endings.length" :data="endings" class="variables-table">
@@ -119,7 +122,7 @@
                     </el-tag>
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="140">
+                <el-table-column v-if="canEdit" label="操作" width="140">
                   <template #default="{ row }">
                     <button class="action-btn" @click="openEditEnding(row)">编辑</button>
                     <button class="action-btn delete" @click="removeEnding(row)">删除</button>
@@ -139,7 +142,7 @@
                   <h3>CG 图鉴</h3>
                   <p class="variables-tip">登记作品的 CG。绑定结局后，玩家达成该结局才在鉴赏页解锁；不绑定的初始可见。</p>
                 </div>
-                <button class="primary-btn" @click="openCreateCG">添加 CG</button>
+                <button v-if="canEdit" class="primary-btn" @click="openCreateCG">添加 CG</button>
               </div>
 
               <el-table v-if="cgs.length" :data="cgs" class="variables-table">
@@ -157,7 +160,7 @@
                   </template>
                 </el-table-column>
                 <el-table-column prop="description" label="说明" min-width="150" />
-                <el-table-column label="操作" width="140">
+                <el-table-column v-if="canEdit" label="操作" width="140">
                   <template #default="{ row }">
                     <button class="action-btn" @click="openEditCG(row)">编辑</button>
                     <button class="action-btn delete" @click="removeCG(row)">删除</button>
@@ -207,7 +210,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { canEditProject } from '@/utils/projectAccess'
 import { ElMessage } from 'element-plus'
 import type { Character } from '@/api/character'
 import { getProject, getDialogueCount, type Project } from '@/api/project'
@@ -227,6 +231,7 @@ const props = defineProps<{ projectId: number }>()
 
 // 原有状态
 const project = ref<Project | null>(null)
+const canEdit = computed(() => canEditProject(project.value))
 const totalDialogues = ref(0)
 const scenes = ref<Scene[]>([])
 const activeTab = ref('overview')

@@ -40,6 +40,7 @@
 			<ToolVersionsPanel
 				v-else-if="tab === 'versions'"
 				:project-id="projectId"
+				:can-restore="canRestore"
 				@restored="emit('restored')"
 			/>
 			<ToolTermsPanel
@@ -83,6 +84,7 @@ import ToolEffectsPanel from '@/components/create-tool/ToolEffectsPanel.vue'
 
 defineProps<{
 	projectId: string | number
+	canRestore: boolean
 }>()
 
 const tabs = [

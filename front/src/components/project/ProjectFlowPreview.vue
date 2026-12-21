@@ -23,7 +23,7 @@
           <button type="button" class="tool-btn" aria-label="刷新" title="刷新" :disabled="loading" @click="loadFlow()">
             <RefreshCw :class="{ 'is-loading': loading }" :size="15" aria-hidden="true" />刷新
           </button>
-          <button type="button" class="tool-btn primary" @click="emit('open-node-editor')">
+          <button v-if="canEdit" type="button" class="tool-btn primary" @click="emit('open-node-editor')">
             <Workflow :size="16" aria-hidden="true" />节点级编辑
           </button>
         </div>
@@ -129,7 +129,7 @@ import { getStoryGraph, type StoryValidation } from '@/api/branch'
 import { buildSceneFlow, CARD_H, CARD_W, flowPath, layoutCards, sceneLabels, type SceneCard } from '@/utils/sceneFlow'
 import { MAX_SCALE, MIN_SCALE } from '@/utils/storyGraph'
 
-const props = defineProps<{ visible: boolean; projectId: number; projectTitle: string; variables?: ProjectVariable[] }>()
+const props = defineProps<{ visible: boolean; projectId: number; projectTitle: string; canEdit: boolean; variables?: ProjectVariable[] }>()
 const emit = defineEmits<{ (e: 'update:visible', value: boolean): void; (e: 'open-node-editor'): void }>()
 const visibleModel = computed({ get: () => props.visible, set: value => emit('update:visible', value) })
 const marker = 'story-' + useId() + '-'
