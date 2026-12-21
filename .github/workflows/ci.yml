@@ -48,7 +48,7 @@ jobs:
         # 缺了它 pytest 连 conftest 都收集不了。
         run: |
           python -m pip install --upgrade pip
-          pip install flask flask-cors flask-sqlalchemy pyjwt python-dotenv redis requests pillow psutil pytest
+          pip install flask flask-cors flask-sqlalchemy alembic pyjwt python-dotenv redis requests pillow psutil pytest
       - name: 语法门禁（编译全部后端源码）
         run: python -m compileall -q back/app back/config.py back/celery_app.py back/manage.py
       - name: 后端单元与接口测试（SQLite 内存库）
