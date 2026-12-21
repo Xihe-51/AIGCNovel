@@ -44,6 +44,10 @@
             <el-icon><ScanSearch :stroke-width="1.75" aria-hidden="true" /></el-icon>
             <span>素材体检</span>
           </button>
+          <button v-if="project.role" class="hero-ghost" @click="membersVisible = true">
+            <el-icon><UsersRound :stroke-width="1.75" aria-hidden="true" /></el-icon>
+            <span>协作成员</span>
+          </button>
         </div>
       </div>
     </div>
@@ -115,6 +119,13 @@
 
     <!-- 素材体检 -->
     <ProjectAssetDialog v-model:visible="assetDialogVisible" :project-id="projectId" />
+    <ProjectMembersDialog
+      v-if="project.role"
+      v-model:visible="membersVisible"
+      :project-id="projectId"
+      :project-title="project.title"
+      :can-manage="ownsProject(project)"
+    />
   </div>
 
   <div v-else class="loading-state">
@@ -127,13 +138,14 @@
 import { computed, ref } from 'vue'
 import { canEditProject, ownsProject } from '@/utils/projectAccess'
 import { useRouter } from 'vue-router'
-import { PenLine, Play, Send, Workflow, ScanSearch, Users, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
+import { PenLine, Play, Send, Workflow, ScanSearch, Users, UsersRound, Images, Clapperboard, MessageSquareText } from '@lucide/vue'
 import type { Project } from '@/api/project'
 import type { ProjectVariable } from '@/api/variable'
 import { BASE_URL } from '@/utils/request'
 import StoryGraphEditor from '@/components/StoryGraphEditor.vue'
 import ProjectFlowPreview from '@/components/project/ProjectFlowPreview.vue'
 import ProjectAssetDialog from '@/components/project/ProjectAssetDialog.vue'
+import ProjectMembersDialog from '@/components/project/ProjectMembersDialog.vue'
 
 const props = defineProps<{
   project: Project | null
@@ -150,6 +162,7 @@ const canEdit = computed(() => canEditProject(props.project))
 const showFeaturePreview = ref(false)
 const showNodeEditor = ref(false)
 const assetDialogVisible = ref(false)
+const membersVisible = ref(false)
 
 const goCreate = () => {
   router.push(`/create/${props.projectId}`)

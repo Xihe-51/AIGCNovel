@@ -141,6 +141,69 @@ def test_invite_is_idempotent_and_updates_role(client, make_user, make_project,
     assert rows[0].role == 'viewer'
 
 
+def test_member_list_only_shows_other_emails_to_owner(
+        client, make_user, make_project, make_member, bearer):
+    owner, editor, viewer = [make_user(name) for name in ('owner', 'editor', 'viewer')]
+    project = make_project(owner.user_id)
+    for user in (editor, viewer):
+        make_member(project.project_id, user.user_id, role=user.username)
+    url = f'/project/{project.project_id}/members'
+    for user in (owner, editor, viewer):
+        rows = client.get(url, headers=bearer(user.user_id)).get_json()['data']
+        assert rows[0]['member_id'] is None
+        assert all(row['member_id'] for row in rows[1:])
+        assert {r['username'] for r in rows} == {'owner', 'editor', 'viewer'}
+        emails = {row['email'] for row in rows if row['email']}
+        assert emails == ({owner.email, editor.email, viewer.email} if user == owner else {user.email})
+
+
+def test_add_by_email_requires_a_single_consistent_target(
+        client, make_user, make_project, bearer):
+    owner = make_user('owner')
+    first = make_user('same', email='first@example.com')
+    second = make_user('same', email='second@example.com')
+    project = make_project(owner.user_id)
+    url = f'/project/{project.project_id}/members'
+    headers = bearer(owner.user_id)
+    for body, code in [
+        (['bad'], 400), ({'username': 'same'}, 400),
+        ({'user_id': True}, 400), ({'user_id': 2.1}, 400),
+        ({'email': [first.email]}, 400), ({'email': first.email, 'create_only': 'true'}, 400),
+        ({'user_id': second.user_id, 'email': first.email}, 404),
+        ({'username': owner.username, 'email': first.email}, 404),
+    ]:
+        payload = {**body, 'role': 'editor'} if isinstance(body, dict) else body
+        assert client.post(url, headers=headers, json=payload).status_code == code
+    assert ProjectMember.query.count() == 0
+    data = {'email': f' {second.email} ', 'role': 'viewer', 'create_only': True}
+    added = client.post(url, headers=headers, json=data)
+    assert added.status_code == 200
+    assert added.get_json()['data']['user_id'] == second.user_id
+    assert client.post(url, headers=headers, json={**data, 'role': 'editor'}).status_code == 409
+    member = ProjectMember.query.one()
+    assert member.user_id == second.user_id and member.role == 'viewer'
+
+
+def test_stale_project_member_edits_and_removals_require_reconfirmation(
+        client, make_user, make_project, make_member, bearer):
+    owner, viewer = make_user('owner'), make_user('viewer')
+    project = make_project(owner.user_id)
+    make_member(project.project_id, viewer.user_id, role='viewer')
+    url = f'/project/{project.project_id}/members/{viewer.user_id}'
+    headers = bearer(owner.user_id)
+    original = {'expected_member_id': ProjectMember.query.one().member_id, 'expected_role': 'viewer'}
+    assert client.put(url, headers=headers, json=['bad']).status_code == 400
+    response = client.put(url, headers=headers, json={**original, 'role': 'editor'})
+    assert response.status_code == 200 and response.get_json()['data']['role'] == 'editor'
+    for stale in (original, {'expected_member_id': 99999, 'expected_role': 'editor'}):
+        assert client.put(url, headers=headers, json={**stale, 'role': 'viewer'}).status_code == 409
+        assert client.delete(url, headers=headers, query_string=stale).status_code == 409
+        assert ProjectMember.query.one().role == 'editor'
+    latest = {**original, 'expected_role': 'editor'}
+    assert client.delete(url, headers=headers, query_string=latest).status_code == 200
+    assert ProjectMember.query.count() == 0
+
+
 def test_editor_cannot_manage_members(client, make_user, make_project,
                                       make_member, bearer):
     owner = make_user('owner')
