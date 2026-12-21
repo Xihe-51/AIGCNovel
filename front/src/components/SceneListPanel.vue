@@ -155,7 +155,7 @@
 		</template>
 
 		<button class="slp-add" :disabled="creating" @click="handleAdd">
-			<el-icon :size="14"><Plus /></el-icon>
+			<el-icon :size="14"><Plus aria-hidden="true" /></el-icon>
 			<span>{{ creating ? '创建中…' : '新建场景' }}</span>
 		</button>
 
@@ -258,7 +258,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Trash2 } from '@lucide/vue'
+import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from '@lucide/vue'
 	import { computed, onMounted, watch } from 'vue'
 	import type { Scene } from '@/api/scenes'
 	import { BASE_URL } from '@/utils/request'

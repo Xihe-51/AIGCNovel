@@ -28,7 +28,7 @@
         </div>
       </div>
       <div v-else class="detail-link">
-        <el-icon><Link /></el-icon>
+        <el-icon><Link2 aria-hidden="true" /></el-icon>
         <p>模型仓库地址：</p>
         <a :href="resource.file_url" target="_blank">{{ resource.file_url }}</a>
       </div>
@@ -45,35 +45,35 @@
 
         <div class="detail-stats">
           <div class="stat-card">
-            <el-icon><User /></el-icon>
+            <el-icon><UserRound aria-hidden="true" /></el-icon>
             <div class="stat-content">
               <span class="stat-label">作者</span>
               <span class="stat-value">{{ resource.username }}</span>
             </div>
           </div>
           <div class="stat-card">
-            <el-icon><Download /></el-icon>
+            <el-icon><Download aria-hidden="true" /></el-icon>
             <div class="stat-content">
               <span class="stat-label">下载</span>
               <span class="stat-value">{{ resource.download_count }}</span>
             </div>
           </div>
           <div class="stat-card">
-            <el-icon><Calendar /></el-icon>
+            <el-icon><CalendarDays aria-hidden="true" /></el-icon>
             <div class="stat-content">
               <span class="stat-label">上传</span>
               <span class="stat-value">{{ formatMarketDate(resource.created_at) }}</span>
             </div>
           </div>
           <div class="stat-card">
-            <el-icon><Link /></el-icon>
+            <el-icon><Link2 aria-hidden="true" /></el-icon>
             <div class="stat-content">
               <span class="stat-label">被引用</span>
               <span class="stat-value">{{ resource.reference_count || 0 }} 次</span>
             </div>
           </div>
           <div class="stat-card">
-            <el-icon><Document /></el-icon>
+            <el-icon><FileText aria-hidden="true" /></el-icon>
             <div class="stat-content">
               <span class="stat-label">许可</span>
               <span class="stat-value">{{ resource.license_type }}</span>
@@ -93,7 +93,7 @@
     <template #footer>
       <div class="detail-actions">
         <button class="primary-btn download-btn" @click="emit('download')">
-          <el-icon><Download /></el-icon>
+          <el-icon><Download aria-hidden="true" /></el-icon>
           <span>下载素材</span>
         </button>
         <button
@@ -101,7 +101,7 @@
           class="secondary-btn reference-btn"
           @click="emit('reference')"
         >
-          <el-icon><Link /></el-icon>
+          <el-icon><Link2 aria-hidden="true" /></el-icon>
           <span>引用到项目</span>
         </button>
         <button
@@ -109,7 +109,7 @@
           class="secondary-btn reference-btn"
           @click="emit('import-asset')"
         >
-          <el-icon><FolderAdd /></el-icon>
+          <el-icon><FolderPlus aria-hidden="true" /></el-icon>
           <span>入库到项目</span>
         </button>
         <button
@@ -117,7 +117,7 @@
           class="secondary-btn edit-btn"
           @click="emit('edit')"
         >
-          <el-icon><Edit /></el-icon>
+          <el-icon><PenLine aria-hidden="true" /></el-icon>
           <span>编辑</span>
         </button>
       </div>
@@ -126,8 +126,8 @@
 </template>
 
 <script setup lang="ts">
+import { CalendarDays, Download, FileText, FolderPlus, Link2, PenLine, UserRound } from '@lucide/vue'
 import { computed } from 'vue'
-import { Calendar, Document, Download, Edit, FolderAdd, Link, User } from '@element-plus/icons-vue'
 import type { Resource } from '@/api/market'
 import { BASE_URL } from '@/utils/request'
 import { formatMarketDate, getAudioMimeType, getFileType, getTypeColor } from '@/utils/market'

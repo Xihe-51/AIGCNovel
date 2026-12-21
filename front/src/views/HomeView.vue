@@ -24,14 +24,10 @@
     <div class="left">
       <!-- 头部区域 -->
       <div class="left-section-title">
-    <h2>Ciallo～(∠・ω<)⌒<Star :size="18" aria-hidden="true" /></h2>
+    <h2>Ciallo～ <Star :size="18" aria-hidden="true" /></h2>
     <p class="subtitle">你的创作分析报告:</p>
     </div>
      <div class="project-header">
-      <!-- <h1>
-        <el-icon class="header-icon"><MagicStick /></el-icon>
-        {{ isPublicMode ? '公开项目' : '我的创作项目' }}
-      </h1> -->
       <!-- 列表搜索 -->
       <div class="project-toolbar" v-if="projects.length > 0 || keyword">
         <el-input
@@ -69,7 +65,7 @@
           @click="handleImportClick"
           v-if="!isPublicMode"
         >
-          <el-icon class="btn-icon"><Upload /></el-icon>导入项目
+          <el-icon class="btn-icon"><Upload aria-hidden="true" /></el-icon>导入项目
         </el-button>
         <el-button 
           type="primary" 
@@ -78,17 +74,19 @@
           round
           v-if="!isPublicMode"
         >
-          <el-icon class="btn-icon"><Plus /></el-icon>新建项目
+          <el-icon class="btn-icon"><Plus aria-hidden="true" /></el-icon>新建项目
         </el-button>
         <el-tooltip
           content="回收站"
+          :trigger-keys="[]"
           placement="top"
           v-if="!isPublicMode && !isGuest"
         >
           <el-button
             class="trash-btn"
+            aria-label="回收站"
             circle
-            :icon="Delete"
+            :icon="Trash2"
             @click="openTrash"
           />
         </el-tooltip>
@@ -130,7 +128,7 @@
           <div class="card-actions" v-if="!isPublicMode">
             <span class="action-dropdown" @click.stop>
               <el-dropdown trigger="click" @command="(fmt: string) => handleExport(project, fmt)">
-                <el-button type="info" :icon="Download" circle size="small" />
+                <el-button type="info" :icon="Download" aria-label="导出项目" circle size="small" />
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="json">导出 JSON 包</el-dropdown-item>
@@ -146,7 +144,8 @@
             </span>
             <el-button 
               type="primary" 
-              :icon="Edit" 
+              :icon="PenLine"
+              aria-label="编辑项目"
               circle
               @click.stop="showEditDialog(project)"
               size="small"
@@ -154,7 +153,8 @@
             />
             <el-button 
               type="danger" 
-              :icon="Delete" 
+              :icon="Trash2"
+              aria-label="移到回收站"
               circle
               @click.stop="confirmDelete(project.project_id)"
               size="small"
@@ -173,12 +173,12 @@
             <el-tag size="small" class="genre-chip">{{ project.genre }}</el-tag>
           </div>
           <p class="card-desc">
-            <el-icon><Clock /></el-icon>
+            <el-icon><Clock aria-hidden="true" /></el-icon>
             更新于 {{ formatDate(project.updated_at) }}
           </p>
           <div class="card-footer">
             <span class="word-count">
-              <el-icon><Document /></el-icon>
+              <el-icon><FileText aria-hidden="true" /></el-icon>
               {{ project.word_count }}字
             </span>
             <el-button
@@ -229,7 +229,7 @@
         <el-form-item label="项目名称" required>
           <el-input v-model="projectForm.title" placeholder="请输入项目名称">
             <template #prefix>
-              <el-icon><Notebook /></el-icon>
+              <el-icon><Notebook aria-hidden="true" /></el-icon>
             </template>
           </el-input>
         </el-form-item>
@@ -256,7 +256,7 @@
               <div class="template-card-head">
                 <span class="template-name">{{ tpl.name }}</span>
                 <el-icon v-if="projectForm.template_type === tpl.template_type" class="template-check">
-                  <Select />
+                  <Check aria-hidden="true" />
                 </el-icon>
               </div>
               <p class="template-desc">{{ tpl.description }}</p>
@@ -350,7 +350,7 @@
             <p>{{ project.genre }} · 删除于 {{ formatDate(project.deleted_at || project.updated_at) }}</p>
           </div>
           <div class="trash-actions">
-            <el-button size="small" round :icon="RefreshLeft" @click="restoreFromTrash(project.project_id)">
+            <el-button size="small" round :icon="ArchiveRestore" @click="restoreFromTrash(project.project_id)">
               恢复
             </el-button>
             <el-button
@@ -358,7 +358,7 @@
               type="danger"
               round
               plain
-              :icon="Delete"
+              :icon="Trash2"
               @click="purgeFromTrash(project.project_id)"
             >
               彻底删除
@@ -381,22 +381,12 @@
 </template>
 
 <script setup lang="ts">
-import { Star } from '@lucide/vue'
+import {
+  ArchiveRestore, Check, Clock, Download, FileText, Notebook,
+  PenLine, Plus, Search, Star, Trash2, Upload,
+} from '@lucide/vue'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  Plus,
-  Edit,
-  Delete,
-  Document,
-  Clock,
-  Notebook,
-  Upload,
-  Download,
-  Select,
-  Search,
-  RefreshLeft
-} from '@element-plus/icons-vue'
 import type { Project } from '@/api/project'
 import { BASE_URL } from '@/utils/request'
 import { buildCoverStyle, formatHomeDate as formatDate } from '@/utils/homeStats'

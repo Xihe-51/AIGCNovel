@@ -98,8 +98,8 @@
 			:title="isPanelOpen ? '收起面板，预览舞台' : '展开编辑面板'"
 			@click="$emit('toggle-panel')"
 		>
-			<el-icon :size="24" v-if="isPanelOpen"><ArrowLeft /></el-icon>
-			<el-icon :size="24" v-else><ArrowRight /></el-icon>
+			<el-icon :size="24" v-if="isPanelOpen"><ArrowLeft aria-hidden="true" /></el-icon>
+			<el-icon :size="24" v-else><ArrowRight aria-hidden="true" /></el-icon>
 		</button>
 
 		<div
@@ -192,7 +192,7 @@
 			</div>
 
 			<div v-if="error" class="error-message">
-				<el-icon color="#d9584f" size="24"><WarningFilled /></el-icon>
+				<el-icon color="#d9584f" size="24"><TriangleAlert aria-hidden="true" /></el-icon>
 				<p>错误: {{ error }}</p>
 			</div>
 
@@ -208,7 +208,7 @@
 						<audio :src="BASE_URL + currentDialogue.voice_url" controls autoplay>你的浏览器不支持音频播放</audio>
 					</div>
 					<div class="continue-indicator">
-						<el-icon size="20">></el-icon>
+						<ChevronDown :size="20" aria-hidden="true" />
 					</div>
 				</div>
 
@@ -227,9 +227,12 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Eye, EyeOff, Grid2X2, PencilLine, Plus, RefreshCw, Trash2, Undo2 } from '@lucide/vue'
+import {
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Eye,
+  EyeOff, Grid2X2, PencilLine, Plus, RefreshCw, Trash2,
+  TriangleAlert, Undo2,
+} from '@lucide/vue'
 	import { onBeforeUnmount, ref, watch } from 'vue'
-	import { ArrowLeft, ArrowRight, WarningFilled } from '@element-plus/icons-vue'
 	import { BASE_URL } from '@/utils/request'
 	import { useStageAssetDrop } from '@/composables/scene/useStageAssetDrop'
 	import { useStageLayers } from '@/composables/scene/useStageLayers'

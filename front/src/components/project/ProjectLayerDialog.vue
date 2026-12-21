@@ -48,7 +48,7 @@
 					drag
 				>
 					<div class="upload-area layer-upload-area">
-						<el-icon><UploadFilled /></el-icon>
+						<el-icon><CloudUpload aria-hidden="true" /></el-icon>
 						<p>点击或拖拽上传差分图{{ layerFile ? `：${layerFile.name}` : '' }}</p>
 					</div>
 				</el-upload>
@@ -70,11 +70,11 @@
 </template>
 
 <script setup lang="ts">
+import { CloudUpload } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
 import { formatErrorMessage } from '@/utils/errorMessage'
-import { UploadFilled } from '@element-plus/icons-vue'
 import {
 	uploadCharacterAvatarLayer,
 	updateCharacterAvatarLayer,

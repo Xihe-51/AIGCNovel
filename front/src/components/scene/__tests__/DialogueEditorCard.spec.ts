@@ -4,8 +4,6 @@ import { mount } from '@vue/test-utils'
 import DialogueEditorCard from '@/components/scene/DialogueEditorCard.vue'
 
 const STUBS = {
-  Plus: true,
-  MagicStick: true,
   'el-icon': { template: '<span class="icon"><slot /></span>' },
   'el-button': { inheritAttrs: false, template: '<button v-bind="$attrs"><slot /></button>' },
   'el-checkbox': {
@@ -27,6 +25,11 @@ const STUBS = {
     emits: ['change'],
     template:
       '<div class="stub-select"><span class="stub-select-change" @click="$emit(\'change\', \'next\')">chg</span><slot /></div>',
+  },
+  'el-select-v2': {
+    props: ['options'],
+    emits: ['change'],
+    template: '<button class="virtual-target" @click="$emit(\'change\', options[0].value)">{{ options[0].label }}</button>',
   },
   'el-option': { template: '<div class="stub-option"><slot /></div>' },
   'el-input-number': { template: '<div class="stub-number"><slot /></div>' },
@@ -258,6 +261,16 @@ describe('DialogueEditorCard', () => {
 
     const choice = mountCard({ dialogue: makeDialogue({ content_type: '选择', _choices: [] }) })
     expect(choice.find('.jump-select').exists()).toBe(false)
+  })
+
+  it('目标超过 60 个时，虚拟列表排除当前节点且按数字 ID 发出跳转', async () => {
+    const dialogue = makeDialogue({ content_id: 200 })
+    const targetOptions = Array.from({ length: 62 }, (_, i) => ({ value: 200 + i, label: `节点 ${200 + i}` }))
+    const wrapper = mountCard({ dialogue, targetOptions })
+    const select = wrapper.get('.jump-select.virtual-target')
+    expect(select.text()).toBe('节点 201')
+    await select.trigger('click')
+    expect(wrapper.findComponent(DialogueEditorCard).emitted('set-jump')).toEqual([[{ dialogue, target: 201 }]])
   })
 
   it('类型下拉变更抛出 content-type-change，且不额外抛别的事件', async () => {

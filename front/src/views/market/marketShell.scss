@@ -165,16 +165,6 @@ $mk-serif: 'Yu Mincho', 'Hiragino Mincho ProN', 'Source Han Serif SC', 'Noto Ser
       font-weight: 400;
       letter-spacing: 0.14em;
 
-      // 颜文字：不让明朝体把它拉散
-      .deck-face {
-        margin-left: 5px;
-        color: $mk-sakura;
-        font-family: 'Yu Gothic', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-        font-style: normal;
-        font-size: 12.5px;
-        letter-spacing: 0;
-        text-shadow: 0 0 12px rgba($mk-sakura, 0.6);
-      }
     }
   }
 

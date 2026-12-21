@@ -54,7 +54,7 @@
       <div class="dialog-footer">
         <el-button @click="visibleModel = false">{{ loading ? '停止等待' : '关闭' }}</el-button>
         <el-button type="primary" :loading="loading" :disabled="!question.trim()" @click="send">
-          <el-icon><Promotion /></el-icon>{{ count ? '再生成一稿' : '生成候选稿' }}
+          <el-icon><Send aria-hidden="true" /></el-icon>{{ count ? '再生成一稿' : '生成候选稿' }}
         </el-button>
       </div>
     </template>
@@ -62,8 +62,8 @@
 </template>
 
 <script setup lang="ts">
+import { Send } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
-import { Promotion } from '@element-plus/icons-vue'
 
 const props = defineProps<{
   visible: boolean

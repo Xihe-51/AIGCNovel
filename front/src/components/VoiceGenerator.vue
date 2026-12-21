@@ -1,6 +1,6 @@
 <template>
   <div class="generator-card">
-    <h3><el-icon><Headset /></el-icon>音乐生成</h3>
+    <h3><el-icon><Music2 aria-hidden="true" /></el-icon>音乐生成</h3>
     <p class="card-tip">
       生成 BGM / 环境音 / 旋律片段。描述乐器和氛围，不要写台词。
     </p>
@@ -16,7 +16,7 @@
 
       <el-form-item>
         <el-button size="small" @click="applyPreset" class="preset-btn">
-          <el-icon><DocumentCopy /></el-icon> 用当前场景的描述填充
+          <el-icon><Copy aria-hidden="true" /></el-icon> 用当前场景的描述填充
         </el-button>
       </el-form-item>
 
@@ -36,7 +36,7 @@
         :loading="loading"
         class="generate-btn"
       >
-        <template #icon><el-icon><MagicStick /></el-icon></template>
+        <template #icon><el-icon><WandSparkles aria-hidden="true" /></el-icon></template>
         生成音乐
       </el-button>
     </el-form>
@@ -44,8 +44,8 @@
 </template>
 
 <script setup>
+import { Copy, Music2, WandSparkles } from '@lucide/vue'
 import { ref, computed } from 'vue'
-import { MagicStick, Headset, DocumentCopy } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({

@@ -30,17 +30,17 @@
 			<el-form v-show="activeTab === 'login'" :model="loginForm" :rules="loginRules" ref="loginFormRef"
 				class="form" @keyup.enter="handleLogin">
 				<el-form-item prop="username">
-					<el-input v-model="loginForm.username" placeholder="用户名" prefix-icon="User" size="large" />
+					<el-input v-model="loginForm.username" placeholder="用户名" :prefix-icon="UserRound" size="large" />
 				</el-form-item>
 
 				<el-form-item prop="password">
-					<el-input v-model="loginForm.password" type="password" placeholder="密码" prefix-icon="Lock"
+					<el-input v-model="loginForm.password" type="password" placeholder="密码" :prefix-icon="LockKeyhole"
 						size="large" show-password />
 				</el-form-item>
 
 				<div class="forgot-password" @click="openForgotPassword">
 					<el-icon>
-						<QuestionFilled />
+						<CircleHelp aria-hidden="true" />
 					</el-icon>
 					<span>忘记密码?</span>
 				</div>
@@ -54,25 +54,25 @@
 			<el-form v-show="activeTab === 'register'" :model="registerForm" :rules="registerRules"
 				ref="registerFormRef" class="form" @keyup.enter="handleRegister">
 				<el-form-item prop="username">
-					<el-input v-model="registerForm.username" placeholder="用户名" prefix-icon="User" size="large" />
+					<el-input v-model="registerForm.username" placeholder="用户名" :prefix-icon="UserRound" size="large" />
 				</el-form-item>
 
 				<el-form-item prop="email">
-					<el-input v-model="registerForm.email" placeholder="邮箱" prefix-icon="Message" size="large" />
+					<el-input v-model="registerForm.email" placeholder="邮箱" :prefix-icon="Mail" size="large" />
 				</el-form-item>
 
 				<el-form-item prop="phone">
-					<el-input v-model="registerForm.phone" placeholder="手机号 (可选)" prefix-icon="Iphone" size="large" />
+					<el-input v-model="registerForm.phone" placeholder="手机号 (可选)" :prefix-icon="Smartphone" size="large" />
 				</el-form-item>
 
 				<el-form-item prop="password">
-					<el-input v-model="registerForm.password" type="password" placeholder="密码" prefix-icon="Lock"
+					<el-input v-model="registerForm.password" type="password" placeholder="密码" :prefix-icon="LockKeyhole"
 						size="large" show-password />
 				</el-form-item>
 
 				<el-form-item prop="confirmPassword">
 					<el-input v-model="registerForm.confirmPassword" type="password" placeholder="确认密码"
-						prefix-icon="Lock" size="large" show-password />
+						:prefix-icon="LockKeyhole" size="large" show-password />
 				</el-form-item>
 
 				<el-button type="primary" size="large" @click="handleRegister" class="submit-button" :loading="loading">
@@ -97,19 +97,19 @@
 
 				<div v-if="forgotStep === 1" class="step-content">
 					<p>请输入您的注册邮箱，我们将发送验证码</p>
-					<el-input v-model="forgotEmail" placeholder="请输入邮箱" prefix-icon="Message" class="step-input" />
+					<el-input v-model="forgotEmail" placeholder="请输入邮箱" :prefix-icon="Mail" class="step-input" />
 				</div>
 
 				<div v-if="forgotStep === 2" class="step-content">
 					<p>请输入收到的验证码和新密码</p>
-					<el-input v-model="forgotCode" placeholder="验证码" prefix-icon="Key" class="step-input" />
-					<el-input v-model="forgotNewPassword" type="password" placeholder="新密码" prefix-icon="Lock"
+					<el-input v-model="forgotCode" placeholder="验证码" :prefix-icon="KeyRound" class="step-input" />
+					<el-input v-model="forgotNewPassword" type="password" placeholder="新密码" :prefix-icon="LockKeyhole"
 						class="step-input" show-password />
 				</div>
 
 				<div v-if="forgotStep === 3" class="step-success">
 					<el-icon color="#67C23A" size="60px">
-						<CircleCheckFilled />
+						<CircleCheck aria-hidden="true" />
 					</el-icon>
 					<p>密码重置成功！</p>
 				</div>
@@ -133,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowRight } from '@lucide/vue'
+import { ArrowRight, CircleCheck, CircleHelp, KeyRound, LockKeyhole, Mail, Smartphone, UserRound } from '@lucide/vue'
 import { ref, onMounted } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { login as apiLogin, register as apiRegister, forgotPassword, resetPassword } from '@/api/login'

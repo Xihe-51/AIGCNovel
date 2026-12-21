@@ -64,7 +64,7 @@
           :show-file-list="false"
         >
           <div class="upload-area">
-            <el-icon class="upload-icon"><UploadFilled /></el-icon>
+            <el-icon class="upload-icon"><CloudUpload aria-hidden="true" /></el-icon>
             <p>拖拽或<em>点击上传</em></p>
             <span class="upload-tip">支持图片/音频，不超过10MB</span>
           </div>
@@ -86,10 +86,10 @@
 </template>
 
 <script setup lang="ts">
+import { CloudUpload } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
-import { UploadFilled } from '@element-plus/icons-vue'
 import { createResource, updateResource } from '@/api/market'
 import type { Resource } from '@/api/market'
 import { BASE_URL } from '@/utils/request'

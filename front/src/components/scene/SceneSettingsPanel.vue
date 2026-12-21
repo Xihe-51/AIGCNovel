@@ -94,12 +94,13 @@
 						size="small"
 						type="danger"
 						plain
-						icon="Delete"
+						:icon="Trash2"
+						aria-label="删除场景条件"
 						@click="emit('remove-lock-condition', ci)"
 					/>
 				</div>
 				<div class="scene-lock-actions">
-					<el-button size="small" icon="Plus" @click="emit('add-lock-condition')">添加条件</el-button>
+					<el-button size="small" :icon="Plus" @click="emit('add-lock-condition')">添加条件</el-button>
 					<span class="condition-tip">条件不满足时，顺序播放会跳过该场景</span>
 				</div>
 			</div>
@@ -215,7 +216,7 @@
 </template>
 
 <script setup>
-import { ImagePlus, Music2, Pause, Play } from '@lucide/vue'
+import { ImagePlus, Music2, Pause, Play, Plus, Trash2 } from '@lucide/vue'
 import { ref } from 'vue'
 import { formatClock } from '@/composables/scene/useSceneAudio'
 

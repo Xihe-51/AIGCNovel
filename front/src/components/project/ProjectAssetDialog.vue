@@ -12,7 +12,7 @@
 		</div>
 		<div v-else-if="result" class="asset-check">
 			<div :class="['asset-summary', result.healthy ? 'is-ok' : 'is-warn']">
-				<el-icon><WarningFilled /></el-icon>
+				<el-icon><TriangleAlert aria-hidden="true" /></el-icon>
 				<span v-if="result.healthy">
 					素材全部就位：共 {{ result.total }} 条素材，文件都在。
 				</span>
@@ -57,9 +57,9 @@
 </template>
 
 <script setup lang="ts">
+import { TriangleAlert } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { WarningFilled } from '@element-plus/icons-vue'
 import { checkProjectAssets } from '@/api/asset'
 import type { AssetCheckResult } from '@/api/asset'
 

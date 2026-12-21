@@ -1,6 +1,6 @@
 <template>
   <div class="generator-card">
-    <h3><el-icon><Picture /></el-icon> 文生图</h3>
+    <h3><el-icon><ImageIcon aria-hidden="true" /></el-icon> 文生图</h3>
     <el-form label-position="top">
       <!-- 风格预设 - 可折叠 -->
       <el-form-item>
@@ -9,7 +9,7 @@
           @click="showStylePanel = !showStylePanel"
           class="style-toggle-btn"
         >
-          <el-icon><Setting /></el-icon> 
+          <el-icon><Settings aria-hidden="true" /></el-icon>
           {{ showStylePanel ? '收起风格参数' : '风格参数设置' }}
           <span v-if="selectedStyle" class="selected-badge">
             · {{ selectedStyle }}
@@ -56,7 +56,7 @@
         :loading="loading"
         class="generate-btn"
       >
-        <template #icon><el-icon><MagicStick /></el-icon></template>
+        <template #icon><el-icon><WandSparkles aria-hidden="true" /></el-icon></template>
         生成图像
       </el-button>
     </el-form>
@@ -64,9 +64,8 @@
 </template>
 
 <script setup>
-import { Building2, Castle, Palette, WandSparkles } from '@lucide/vue'
+import { Building2, Castle, ImageIcon, Palette, Settings, WandSparkles } from '@lucide/vue'
 import { ref } from 'vue'
-import { MagicStick, Picture, Setting } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const emit = defineEmits(['generate'])

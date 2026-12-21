@@ -1,13 +1,13 @@
 <template>
 	<div class="dialogue-controls">
 		<el-button size="small" type="success" @click="addLine">
-			<el-icon :size="16"><Plus /></el-icon> 添加对话
+			<el-icon :size="16"><Plus aria-hidden="true" /></el-icon> 添加对话
 		</el-button>
 		<el-button size="small" @click="emit('import-script')">导入剧本</el-button>
 		<el-button size="small" :disabled="!canUndo" @click="emit('undo')">撤销</el-button>
 		<el-button size="small" :disabled="!canRedo" @click="emit('redo')">重做</el-button>
 		<el-button size="small" type="warning" @click="emit('reorder')">
-			<el-icon :size="16"><RefreshLeft /></el-icon> 按当前顺序保存排序
+			<el-icon :size="16"><ListOrdered aria-hidden="true" /></el-icon> 按当前顺序保存排序
 		</el-button>
 		<el-button size="small" type="primary" @click="emit('save-all')">保存全部</el-button>
 		<el-button size="small" @click="emit('open-graph')">剧情图</el-button>
@@ -109,7 +109,7 @@
 </template>
 
 <script setup>
-import { ArrowDown, ArrowUp } from '@lucide/vue'
+import { ArrowDown, ArrowUp, ListOrdered, Plus } from '@lucide/vue'
 /**
  * 左栏脚本面板：工具栏 + 批量操作条 + 台词卡片列表。
  *
@@ -121,7 +121,6 @@ import { ArrowDown, ArrowUp } from '@lucide/vue'
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { PAGE_SIZE, scriptMatches, targetOptions } from '@/composables/scene/scriptNavigation'
-import { Plus, RefreshLeft } from '@element-plus/icons-vue'
 import DialogueEditorCard from '@/components/scene/DialogueEditorCard.vue'
 
 const props = defineProps({

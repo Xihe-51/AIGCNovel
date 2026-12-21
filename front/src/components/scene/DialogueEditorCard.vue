@@ -177,7 +177,7 @@
 			        @click="emit('open-ai', index)"
 			        class="ai-button"
 			    >
-			        <el-icon><MagicStick /></el-icon> AI生成
+			        <el-icon><WandSparkles aria-hidden="true" /></el-icon> AI生成
 			    </el-button>
 			</el-form-item>
 
@@ -207,6 +207,7 @@
 </template>
 
 <script setup lang="ts">
+import { WandSparkles } from '@lucide/vue'
 import { computed } from 'vue'
 import DialogueTargetSelect from './DialogueTargetSelect.vue'
 import DialogueCardHeader from '@/components/scene/DialogueCardHeader.vue'

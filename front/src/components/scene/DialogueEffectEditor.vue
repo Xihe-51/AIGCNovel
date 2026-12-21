@@ -29,13 +29,14 @@
 			<el-button
 				size="small"
 				type="danger"
-				icon="Delete"
+				:icon="Trash2"
+				aria-label="删除数值变化"
 				@click="emit('remove-effect', ei)"
 			/>
 		</div>
 
 		<div class="effect-actions">
-			<el-button size="small" icon="Plus" @click="emit('add-effect')"
+			<el-button size="small" :icon="Plus" @click="emit('add-effect')"
 					   :disabled="!variables.length">添加数值</el-button>
 			<el-button size="small" type="primary"
 					   :disabled="!hasContentId"
@@ -51,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { Plus, Trash2 } from '@lucide/vue'
 defineProps<{
 	effects: any[]
 	variables: any[]
