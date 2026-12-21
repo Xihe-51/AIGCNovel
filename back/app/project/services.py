@@ -15,7 +15,7 @@ from ..models import Project, Character, CharacterAvatar, CharacterAvatarLayer, 
     CharacterNameTranslation, ProjectMember
 from .permissions import resolve_project_role
 from .asset_files import release_files
-from .line_review import imported_sources, update_line_text
+from .line_review import imported_sources, new_translations, update_line_text
 
 # 配音导演：台词情绪标签（批量配音按情绪微调 TTS 语速/音调）
 EMOTION_OPTIONS = ('平静', '犹豫', '生气', '哭腔', '低声')
@@ -1541,8 +1541,22 @@ def save_dialogue(data, content_id=None, *, commit=True, translations=None):
         if not dialogue:
             return None, '对话不存在'
     else:
-        # 创建新对话
+        # 单行新增和场景批量保存都允许携带译文，已有行不使用随台词回传的旧译文。
+        if translations is None:
+            try:
+                translations = new_translations(data.get('translations'))
+            except ValueError as exc:
+                return None, str(exc)
         dialogue = ScriptContent()
+        source_id = data.get('_copySourceId')
+        if source_id is not None and translations:
+            source = db.session.get(ScriptContent, source_id) if type(source_id) is int else None
+            if (not source or source.project_id != data['project_id']
+                    or source.scene_id != data['scene_id']):
+                return None, '复制的原台词已变化，请重新载入场景'
+            # 复用改稿校对逻辑。复制前已过期或复制后又改稿的译文仍需核对。
+            dialogue.content_text = source.content_text
+            dialogue.review_sources = imported_sources(source.review_sources, None, translations)
         dialogue.created_at = datetime.now()
         db.session.add(dialogue)
 
@@ -1586,6 +1600,11 @@ def save_dialogue(data, content_id=None, *, commit=True, translations=None):
         dialogue.branch_condition = normalized_condition
 
     try:
+        if not content_id and translations:
+            db.session.flush()
+            for language, text in translations.items():
+                db.session.add(ContentTranslation(content_id=dialogue.content_id,
+                                                  language=language, text=text))
         if commit:
             db.session.commit()
         else:

@@ -142,3 +142,47 @@ def test_replace_dry_run_and_bundle_roundtrip(draft, client):
     copied = data(client, f'dialogues/{sid}', t.h)[0]
     assert copied['review'] == PENDING and copied['emotion'] == '平静' and copied['voice_url'] == VOICE
     assert m.BranchPath.query.filter_by(project_id=copy.project_id).one().image_url == '/static/letter.jpg'
+
+
+@pytest.mark.parametrize('single', [True, False])
+def test_copy_saves_own_translations_and_keeps_pending_review(draft, client, single):
+    t = draft
+    revise(client, t)
+    rows = lines(client, t)
+    original = rows[0]
+    copy = dict(original, _copySourceId=t.a, voice_url='', order_num=len(rows) + 1)
+    del copy['content_id'], copy['review']
+    if single:
+        response = client.post('/project/dialogues', json=copy, headers=t.h)
+        assert response.status_code in (200, 201), response.get_json()
+        new = response.get_json()['data']
+    else:
+        saved = put(client, t, f'scenes/{t.sid}/script', {'dialogues': [*rows, copy]})
+        new = saved[-1]
+    assert new['content_id'] != t.a
+    assert new['translations'] == original['translations'] == {'en': 'A letter.', 'ja': '手紙です。'}
+    assert new['review'] == {'voice': False, 'languages': ['en', 'ja']}
+    reloaded = lines(client, t)
+    assert reloaded[-1]['translations'] == new['translations']
+    assert not reloaded[-1]['voice_url']
+    put(client, t, f'translations/{new["content_id"]}/en', {'text': 'No letter.'})
+    # 原来的全场编辑器仍持有旧译文，不允许用旧副本覆盖另一窗口刚完成的独立校对。
+    put(client, t, f'scenes/{t.sid}/script', {'dialogues': reloaded})
+    after = lines(client, t)
+    assert after[-1]['translations']['en'] == 'No letter.'
+    assert after[-1]['review']['languages'] == ['ja']
+    assert after[0]['translations']['en'] == 'A letter.'
+    assert after[0]['review'] == PENDING
+
+
+@pytest.mark.parametrize('bad', [{'fr': 'Non.'}, {'en': 1}, [], {'ja': '文' * 22000}])
+def test_copy_bad_translations_roll_back_whole_edit(draft, client, bad):
+    t = draft
+    rows = lines(client, t)
+    rows[0]['content_text'] = REVISED
+    new = dict(rows[0], content_id=None, translations=bad)
+    put(client, t, f'scenes/{t.sid}/script', {'dialogues': [*rows, new]}, status=400)
+    reloaded = lines(client, t)
+    assert len(reloaded) == len(rows)
+    assert reloaded[0]['content_text'] == ORIGINAL
+    assert reloaded[0]['review'] == CLEAN

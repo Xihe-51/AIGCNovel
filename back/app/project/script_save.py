@@ -9,9 +9,9 @@ from .branch_service import (_branch_to_dict, _content_ids_of_project,
                              _normalize_conditions, _validate_edge)
 from .edit_conflict import EditConflict, check_choices, check_effects, use_remote_line
 from .permissions import ROLE_EDITOR, _owned_project
-from .line_review import review_status
+from .line_review import new_translations, review_status
 from .services import delete_script_rows, save_dialogue
-from .translation_views import _branch_translations_of, _translations_of, TRANSLATION_LANGUAGES
+from .translation_views import _branch_translations_of, _translations_of
 from .variable_views import MAX_DELTA
 from .version_service import create_version
 
@@ -57,14 +57,11 @@ def replace_choices(pid, source, items, valid_ids, base=None):
             edge.image_url = image or None
         result.append(edge)
         # 已保存分支保持原主键，译文由译文对话框独立更新。新建分支可携带草稿译文。
-        if path_id is None and item.get('translations'):
-            if not isinstance(item['translations'], dict):
-                raise ValueError('选项译文格式错误')
+        if path_id is None and item.get('translations') is not None:
+            drafts = new_translations(item['translations'])
             db.session.flush()
-            for lang, value in item['translations'].items():
-                if lang in TRANSLATION_LANGUAGES and str(value or '').strip():
-                    db.session.add(BranchPathTranslation(path_id=edge.path_id, language=lang,
-                                                         text=str(value).strip()))
+            for lang, value in drafts.items():
+                db.session.add(BranchPathTranslation(path_id=edge.path_id, language=lang, text=value))
 
     removed = set(existing) - kept
     if removed:
@@ -153,6 +150,8 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
             if (char and char not in chars) or (avatar and avatars.get(avatar) != char):
                 raise ValueError(f'第 {order} 条台词的角色或立绘不匹配')
         previous = current.get(row.get('content_id'))
+        line_translations = (translations.get(previous.content_id, {}) if previous
+                             else new_translations(row.get('translations')))
         was_choice = previous is not None and previous.content_type == '选择'
         data = dict(row, project_id=pid, scene_id=sid, order_num=order)
         origin = base[str(previous.content_id)] if previous and base is not None else {}
@@ -164,7 +163,7 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
             obj = previous
         else:
             obj, error = save_dialogue(data, row.get('content_id'), commit=False,
-                                       translations=translations.get(row.get('content_id'), {}))
+                                       translations=line_translations)
             if error:
                 raise ValueError(f'第 {order} 条台词：{error}')
         valid_ids.add(obj.content_id)
@@ -173,7 +172,7 @@ def _save_scene(scene, rows, replace_ids, user_id, base=None):
             'content_text', 'emotion', 'branch_condition', 'voice_url', 'order_num')}
         if merged:
             saved['_merged'] = True
-        saved['translations'] = translations.get(obj.content_id, {})
+        saved['translations'] = line_translations
         saved['review'] = review_status(obj.review_sources)
         if obj.content_type == '选择' and 'choices' in row:
             saved['choices'] = replace_choices(pid, obj.content_id, row['choices'], valid_ids, origin.get('choices'))

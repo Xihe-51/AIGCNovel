@@ -5,6 +5,24 @@ import re
 TRANSLATION_LANGUAGES = ('zh-TW', 'en', 'ja')
 
 
+def new_translations(raw):
+    """仅用于新台词或新选项。已落库的译文由独立校对接口负责更新。"""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError('译文必须是按语种组织的对象')
+    result = {}
+    for language, value in raw.items():
+        if language not in TRANSLATION_LANGUAGES or not isinstance(value, str):
+            raise ValueError('译文语言或文本格式不正确')
+        text = value.strip()
+        if len(text.encode('utf-8')) > 65535:
+            raise ValueError('译文长度超出限制')
+        if text:
+            result[language] = text
+    return result
+
+
 def review_status(sources):
     sources = sources or {}
     return {'voice': 'voice' in sources,

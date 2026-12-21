@@ -122,6 +122,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
       const pending = before !== JSON.stringify(dialogue)
       if (pending) {
         dialogue.content_id = saved.content_id
+        delete dialogue._copySourceId
         syncReview(dialogue, saved)
         ctx.markDirty()
       } else {
@@ -183,6 +184,7 @@ export function useSceneDialogueList(ctx: SceneDialogueListContext) {
       saved.forEach(({ choices, effects, _merged, ...line }, i) => {
         const row = original[i]
         delete row._replaceIds
+        delete row._copySourceId
         row.content_id = line.content_id
         if (changed) syncReview(row, line)
         if (effects) effectsMap.value[line.content_id] = effects
