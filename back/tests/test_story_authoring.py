@@ -5,7 +5,7 @@ import pytest
 
 from app import db
 from app.ai import memory, story, services
-from app.models import AIGeneration, Scene, ScriptContent
+from app.models import AIGeneration, Character, ProjectTerm, Scene, ScriptContent
 
 
 @pytest.fixture
@@ -131,9 +131,11 @@ def test_async_submission_preserves_empty_prefix_and_regenerate(writing, app, mo
     monkeypatch.setattr(views, '_broker_reachable', lambda: True)
     tasks = SimpleNamespace(TASK_MAP={'story': SimpleNamespace(delay=delay)})
     monkeypatch.setitem(sys.modules, 'app.ai.tasks', tasks)
-    assert writing.send(history=[], refresh=True).status_code == 202
+    editor = dict(scene_description='', include_terms=True, constraints=['入场条件：信任 ≥ 3'])
+    assert writing.send(history=[], refresh=True, editor_context=editor).status_code == 202
     assert writing.send().status_code == 202
     assert submitted[0]['history'] == [] and submitted[0]['refresh'] is True
+    assert submitted[0]['editor_context'] == editor
     assert submitted[1]['history'] is None and submitted[1]['refresh'] is False
     assert not writing.calls
 
@@ -160,3 +162,121 @@ def test_text_generation_requires_visible_content(writing, monkeypatch):
                                                 forbidden_words=[], user_id=writing.uid)
     assert not ok and '正文' in error['message']
     assert not AIGeneration.query.count()
+
+
+def test_editor_context_uses_draft_and_only_its_own_project(writing, make_user, make_project):
+    w = writing
+    other = make_project(make_user('bob').user_id)
+    stranger = Character(project_id=other.project_id, name='外部角色', description='外部秘密')
+    speaker = Character(project_id=w.pid, name='阿芷', description='怕水', settings={'关系': '小舟的姐姐'})
+    partner = Character(project_id=w.pid, name='小舟', description='爱折纸船')
+    scene = db.session.get(Scene, w.sid)
+    scene.description = '已删除的秘密'
+    db.session.add_all([
+        stranger, speaker, partner,
+        ProjectTerm(project_id=w.pid, standard='风栖渡', variants='旧码头；风栖度、东港', note='黄昏停航'),
+        ProjectTerm(project_id=w.pid, standard='灯塔', note='沿岸最高处'),
+        ProjectTerm(project_id=w.pid, standard='尾声', note='结局才知道'),
+        ProjectTerm(project_id=other.project_id, standard='东港', note='其他作品的世界观'),
+    ])
+    db.session.commit()
+    context = dict(scene_title='暮色', scene_description='灯塔已熄灭', include_terms=True,
+                   character_ids=[speaker.character_id, stranger.character_id, partner.character_id,
+                                  speaker.character_id],
+                   constraints=['入场条件：信任 ≥ 3', '本句生效后：信任 +2'])
+    result = w.send(history=[{'content_text': '去东港吗？'}], editor_context=context).get_json()['data']
+    assert [h['name'] for h in result['persona_hits']] == ['阿芷', '小舟']
+    assert all(h['source'] == 'editor' and h['score'] is None for h in result['persona_hits'])
+    assert result['references'] == dict(terms=['风栖渡', '灯塔'], constraints=context['constraints'])
+    prompt = w.calls[0]['prompt']
+    assert prompt.count('怕水') == 1 and '小舟的姐姐' in prompt and '爱折纸船' in prompt
+    assert all(s in prompt for s in ['暮色', '灯塔已熄灭', '黄昏停航', '风栖渡', '东港', '信任 +2', '信任 ≥ 3'])
+    assert not any(s in prompt for s in ['雨后的桥', '已删除的秘密', '外部', '其他作品', '尾声', '结局才'])
+    assert db.session.get(Scene, w.sid).description == '已删除的秘密'
+
+    minimal = dict(scene_description='', include_terms=False, character_ids=[], constraints=[])
+    reply = w.send(history=[], editor_context=minimal, use_rag=False).get_json()['data']
+    assert reply['persona_hits'] == [] and reply['references'] == dict(terms=[], constraints=[])
+    assert '雨后的桥' in w.calls[-1]['prompt']
+    assert all(t not in w.calls[-1]['prompt'] for t in ['已删除的秘密', '尾声', '怕水', '黄昏停航', '信任'])
+
+
+def test_editor_refreshes_cached_metadata_and_ignores_stale_index(writing, app, monkeypatch):
+    w = writing
+    speaker = Character(project_id=w.pid, name='阿芷', description='喜欢看雨')
+    term = ProjectTerm(project_id=w.pid, standard='河堤', note='满是青苔')
+    db.session.add_all([speaker, term])
+    db.session.commit()
+    cid = speaker.character_id
+    monkeypatch.setitem(app.config, 'RAG_ENABLED', True)
+    monkeypatch.setattr(story.rag, 'search', lambda *args, **kw: [
+        dict(character_id=cid, name='旧名字', text='过期设定', score=0.9),
+        dict(character_id=123456, name='已删除', text='不应出现', score=0.8)])
+
+    def generate(ids):
+        return w.send(history=[], user_input='去河堤散步', editor_context={
+            'character_ids': ids, 'include_terms': True}).get_json()['data']
+
+    direct = generate([cid])
+    assert direct['persona_hits'] == [dict(name='阿芷', character_id=cid, source='editor', score=None)]
+    assert '喜欢看雨' in w.calls[0]['prompt'] and '过期设定' not in w.calls[0]['prompt']
+    hit = generate([])
+    assert hit['cached'] and hit['persona_hits'][0]['source'] == 'rag'
+    assert hit['persona_hits'][0]['score'] == 0.9 and hit['references']['terms'] == ['河堤']
+    speaker.description = '只在晴天出门'
+    db.session.commit()
+    assert generate([cid])['generated_text'] == '雨声2'
+    assert '只在晴天出门' in w.calls[-1]['prompt']
+    term.note = '刚刚翻修'
+    db.session.commit()
+    assert generate([cid])['generated_text'] == '雨声3'
+    assert '刚刚翻修' in w.calls[-1]['prompt']
+    db.session.delete(speaker)
+    db.session.commit()
+    assert not generate([cid])['persona_hits']
+
+
+def test_editor_context_is_bounded_and_keeps_nearest_terms(writing):
+    w = writing
+    names = ['地名' + str(i) for i in range(9)]
+    for name in names:
+        db.session.add(ProjectTerm(project_id=w.pid, standard=name, note='长' * 250))
+    ch = Character(project_id=w.pid, name='阿芷', description='慢' * 5000, settings={'关系': '兄妹'})
+    db.session.add(ch)
+    db.session.commit()
+    result = w.send(history=[dict(content_text='、'.join(names))], user_input='先到地名2',
+                    editor_context=dict(character_ids=[ch.character_id], include_terms=True))
+    assert result.get_json()['data']['references']['terms'] == ['地名2', '地名8', '地名7', '地名6', '地名5', '地名4']
+    prompt = w.calls[0]['prompt']
+    assert '兄妹' in prompt and len(prompt) < 1500
+
+
+def test_reject_bad_editor_data_before_queue(writing, monkeypatch):
+    from app.ai import views
+    monkeypatch.setattr(views, '_submit_task', lambda *args, **kwargs: pytest.fail('无效输入不得入队'))
+    for value in ['string', {'character_ids': [True]}, {'character_ids': [2**64]},
+                  {'character_ids': [1, 2, 3, 4, 5]}, {'constraints': ['长' * 181]},
+                  {'constraints': ['a'] * 11}, {'constraints': [{}]}, {'include_terms': 1},
+                  {'scene_description': '长' * 801}, {'scene_title': 15}, {'unknown': '不应转发'}]:
+        assert writing.send(history=[], editor_context=value).status_code == 400
+    assert writing.send(editor_context={}).status_code == 400
+    assert writing.send(scene_id=None, history=[], editor_context={}).status_code == 400
+    assert writing.send(stateful=True, history=[], editor_context={}).status_code == 400
+    assert writing.send(user_input=[]).status_code == 400
+    assert writing.send(scene_id={}).status_code == 400
+    assert writing.send(use_rag='false').status_code == 400
+    assert writing.send(stateful='no').status_code == 400
+    assert not writing.calls
+
+
+def test_queued_editor_loses_permission_before_generation(writing, make_user, make_member):
+    w = writing
+    uid = make_user('coauthor').user_id
+    member = make_member(w.pid, uid)
+    params = dict(user_id=uid, project_id=w.pid, scene_id=w.sid, history=[], editor_context={})
+    assert story.continue_story(**params)[0]
+    member.role = 'viewer'
+    db.session.commit()
+    ok, error = story.continue_story(**params)
+    assert not ok and '编辑权限' in error['message']
+    assert len(w.calls) == 1

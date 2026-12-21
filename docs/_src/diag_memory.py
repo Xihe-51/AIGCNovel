@@ -13,7 +13,7 @@ H = {'Authorization': f'Bearer {tok}', 'Content-Type': 'application/json', 'X-Us
 c = redis.from_url('redis://127.0.0.1:6380/0', socket_timeout=5)
 
 for tag, use_rag in [('RAGoff', False), ('RAGon', True)]:
-    sid = f'exp_{tag}_{random.randint(1000, 9999)}'
+    sid = f'p7_u{uid}:exp_{tag}_{random.randint(1000, 9999)}'
     requests.delete(f'{BASE}/ai/memory/{sid}', headers=H, timeout=20)
     uniq = f'唯一输入{tag}-{random.randint(100000, 999999)}'
     body = {'project_id': 7, 'scene_id': 15, 'user_input': uniq, 'session_id': sid,

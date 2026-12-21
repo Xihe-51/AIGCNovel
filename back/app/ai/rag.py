@@ -102,14 +102,18 @@ def embed_query(text: str) -> List[float]:
 
 # ==================== 文档构造 ====================
 
-def _character_to_doc(ch: Any) -> str:
-    """把一条 characters 记录转成用于嵌入的人设文本。"""
+def character_to_doc(ch: Any, *, field_limit: Optional[int] = None) -> str:
+    """索引用完整人设，写作时限制单个字段，给人物关系等自定义设定留出空间。"""
+    def field(value):
+        text = str(value)
+        return text[:field_limit - 1] + '…' if field_limit and len(text) > field_limit else text
+
     parts = [f"角色：{ch.name}"]
     if ch.age:
         parts.append(f"年龄：{ch.age}岁")
     parts.append(f"定位：{'主角' if ch.is_main else '配角'}")
     if ch.description:
-        parts.append(f"人设：{ch.description}")
+        parts.append(f"人设：{field(ch.description)}")
 
     settings = ch.settings
     if settings:
@@ -126,9 +130,9 @@ def _character_to_doc(ch: Any) -> str:
                     v = '、'.join(str(i) for i in v)
                 elif isinstance(v, dict):
                     v = json.dumps(v, ensure_ascii=False)
-                parts.append(f"{k}：{v}")
+                parts.append(f"{field(k)}：{field(v)}")
         else:
-            parts.append(f"设定：{settings}")
+            parts.append(f"设定：{field(settings)}")
 
     return '\n'.join(parts)
 
@@ -143,7 +147,7 @@ def load_character_docs(project_id: int) -> List[Dict[str, Any]]:
     docs = []
     for ch in rows:
         docs.append({
-            'text': _character_to_doc(ch),
+            'text': character_to_doc(ch),
             'metadata': {
                 'character_id': ch.character_id,
                 'name': ch.name,

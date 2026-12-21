@@ -256,7 +256,7 @@ def main():
 
     # ==================================================================
     section('第 2 批 ③LangChain 上下文 —— 有状态模式（多轮记忆落 Redis）')
-    sid = f'e2e_p{PID}_u{uid}'
+    sid = f'p{PID}_u{uid}:e2e'
     requests.delete(f'{BASE}/ai/memory/{sid}', headers=H, timeout=20)
     r = requests.get(f'{BASE}/ai/memory/{sid}', headers=H, timeout=20)
     before = (r.json().get('data') or {}).get('message_count', -1)
@@ -547,8 +547,8 @@ def main():
         ('GET', '/ai/rag/status/7'),
         ('POST', '/ai/rag/rebuild/7'),
         ('GET', '/ai/rag/search?project_id=7&q=test'),
-        ('GET', '/ai/memory/probe'),
-        ('DELETE', '/ai/memory/probe'),
+        ('GET', f'/ai/memory/p{PID}_u{uid}:probe'),
+        ('DELETE', f'/ai/memory/p{PID}_u{uid}:probe'),
         ('GET', f'/project/branches/{PID}'),
         ('GET', f'/project/story_graph/{PID}'),
         ('POST', f'/project/story_graph/{PID}/validate'),

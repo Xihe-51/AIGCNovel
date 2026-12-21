@@ -8,24 +8,10 @@ from .. import db
 from ..models import (BranchPath, BranchPathTranslation, ContentTranslation, ProjectTerm,
                       Scene, SceneTranslation, ScriptContent)
 from . import project
+from .glossary_terms import split_variants
 from .permissions import ROLE_EDITOR
 from .save_views import _owned_project
 from .translation_views import LANGUAGE_LABELS
-
-_VARIANT_SPLIT = re.compile(r'[,，、;；\n]')
-
-
-def _split_variants(raw):
-    if not raw:
-        return []
-    parts = [p.strip() for p in _VARIANT_SPLIT.split(str(raw)) if p.strip()]
-    seen = set()
-    result = []
-    for p in parts:
-        if p not in seen:
-            seen.add(p)
-            result.append(p)
-    return result
 
 
 def _term_json(term):
@@ -45,7 +31,7 @@ def _parse_payload(data):
         return None, '标准写法不能为空'
     if len(standard) > 100:
         return None, '标准写法最多 100 字'
-    variants = _split_variants(data.get('variants'))
+    variants = split_variants(data.get('variants'))
     variants = [v for v in variants if v != standard]
     note = str(data.get('note') or '').strip()[:255]
     return {'standard': standard, 'variants': '，'.join(variants), 'note': note}, None
@@ -233,7 +219,7 @@ def scan_project_terms(project_id):
     total = 0
 
     for term in terms:
-        variants = _split_variants(term.variants)
+        variants = split_variants(term.variants)
         standard_hits = []
         if term.standard:
             pattern = re.compile(re.escape(term.standard), re.IGNORECASE)

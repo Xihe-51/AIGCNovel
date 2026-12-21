@@ -248,26 +248,33 @@ def get_memory(session_id: str):
     return mem
 
 
+_SESSION_SCOPE = re.compile(r'p([1-9][0-9]{0,18})_u([1-9][0-9]{0,18})(?::[^/\x00-\x1f\x7f]{1,128})?')
+
+
+def session_project(session_id: str, user_id) -> Optional[int]:
+    """仅识别当前账号下有明确作品归属的会话。"""
+    match = _SESSION_SCOPE.fullmatch(session_id)
+    if not match or int(match.group(2)) != int(user_id or 0):
+        return None
+    project_id = int(match.group(1))
+    return project_id if project_id < 2**63 else None
+
+
 def make_session_id(project_id, user_id, session_id: Optional[str] = None) -> str:
-    if session_id:
-        return str(session_id)
-    return f'p{project_id or 0}_u{user_id or 0}'
-
-
-_SESSION_OWNER_RE = re.compile(r'^p-?\d+_u(\d+)$')
-
-
-def session_owned_by(session_id: str, user_id) -> bool:
-    """判断标准会话标识 ``p<project>_u<user>`` 是否属于该用户。"""
-    m = _SESSION_OWNER_RE.match(str(session_id or ''))
-    return bool(m) and int(m.group(1)) == int(user_id or 0)
-
-
-def scoped_session_id(user_id, session_id: str) -> str:
-    """把非标准会话标识收进用户命名空间，避免跨用户读写同一段记忆（幂等）。"""
-    sid = str(session_id or '')
-    prefix = f'u{int(user_id or 0)}:'
-    return sid if sid.startswith(prefix) else prefix + sid
+    """保留既有标准编号。命名会话也必须绑定作品，返回的编号可在后续轮次直接复用。"""
+    base = f'p{int(project_id)}_u{int(user_id)}'
+    if session_id is None or session_id == '':
+        return base
+    if not isinstance(session_id, str):
+        raise ValueError('会话名必须是文本')
+    if _SESSION_SCOPE.fullmatch(session_id):
+        if session_project(session_id, user_id) != int(project_id):
+            raise ValueError('会话与当前作品或账号不匹配')
+        return session_id
+    scoped = f'{base}:{session_id}'
+    if not session_id.strip() or not _SESSION_SCOPE.fullmatch(scoped):
+        raise ValueError('会话名最多 128 字，不能包含斜线或控制字符')
+    return scoped
 
 
 # ==================== 历史消息转换 ====================
@@ -382,11 +389,19 @@ def remember_turn(session_id: str, user_input: str, ai_output: str) -> Dict[str,
 
 def memory_state(session_id: str) -> Dict[str, Any]:
     """查看某会话的记忆状态（消息条数 / 摘要长度）。"""
-    hist = _make_history(session_id)
-    try:
-        count = len(hist.messages)
-    except Exception:
-        count = 0
+    # 查看数量不需要加载 LangChain，也无需逐条反序列化历史消息。
+    from ..extensions import get_redis
+    key = CHAT_KEY_PREFIX + session_id
+    r = get_redis()
+    count = None
+    if r is not None:
+        try:
+            count = r.llen(key)
+        except Exception:
+            pass
+    if count is None:
+        with _MEM_LOCK:
+            count = len(_MEM_STORE.get(key, []))
     summary = _load_summary(session_id)
     return {
         'session_id': session_id,
@@ -398,12 +413,14 @@ def memory_state(session_id: str) -> Dict[str, Any]:
 
 def reset_session(session_id: str) -> bool:
     """清空某会话的历史与摘要。"""
-    _make_history(session_id).clear()
     from ..extensions import get_redis
+    key = CHAT_KEY_PREFIX + session_id
+    with _MEM_LOCK:
+        _MEM_STORE.pop(key, None)
     r = get_redis()
     if r is not None:
         try:
-            r.delete(SUMMARY_KEY_PREFIX + session_id)
+            r.delete(key, SUMMARY_KEY_PREFIX + session_id)
         except Exception:
-            pass
+            return False
     return True
