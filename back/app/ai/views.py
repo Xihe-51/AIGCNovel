@@ -1,10 +1,12 @@
 import socket
 
 from flask import request, jsonify, current_app
+from itsdangerous import BadData, SignatureExpired, URLSafeTimedSerializer
 from . import ai
 from .services import (generate_and_save_text, generate_anime_image,
                        generate_music, generate_voice)
 from .story import continue_story
+from .writing_context import validate_editor_context
 from . import rag, memory
 from .backends import text_ollama
 from ..extensions import get_redis
@@ -46,6 +48,11 @@ def _broker_reachable(timeout: float = 1.0) -> bool:
         return False
 
 
+def _task_tickets():
+    """对外的 task_id 绑定提交者和作品，和可单独关闭的 Redis 缓存无关。"""
+    return URLSafeTimedSerializer(current_app.config['SECRET_KEY'], salt='aigcnovel.ai.task.v1')
+
+
 def _submit_task(kind: str, params: dict, sync_fn):
     """
     统一的任务投递入口。
@@ -59,15 +66,19 @@ def _submit_task(kind: str, params: dict, sync_fn):
         else:
             try:
                 from .tasks import TASK_MAP
+                tickets = _task_tickets()
                 task = TASK_MAP[kind].delay(**params)
+            except Exception as e:
+                current_app.logger.warning(f'[async] 投递任务失败，回退同步: {e}')
+            else:
+                # 成功入队后不允许因构造 HTTP 响应出错而再次执行生成。
+                ticket = tickets.dumps([task.id, current_user_id(), params.get('project_id')])
                 return jsonify({
                     "status": "success",
                     "async": True,
-                    "task_id": task.id,
+                    "task_id": ticket,
                     "message": "任务已提交，请轮询 /ai/task/<task_id>",
                 }), 202
-            except Exception as e:
-                current_app.logger.warning(f'[async] 投递任务失败，回退同步: {e}')
 
     # 同步回退
     ok, result = sync_fn()
@@ -189,9 +200,22 @@ def task_status(task_id):
             "message": "异步任务未启用（ASYNC_ENABLED=false）",
         }), 400
 
+    # 查询进度和错误也要先鉴权，避免跨用户读取草稿、生成内容或模型错误。
+    try:
+        internal_id, owner, project_id = _task_tickets().loads(task_id, max_age=3600)
+    except SignatureExpired:
+        return jsonify(status='error', message='任务查询已过期，请重新生成'), 410
+    except (BadData, TypeError, ValueError):
+        return jsonify(status='error', message='任务不存在或无权查看'), 403
+    if not owner or owner != current_user_id():
+        return jsonify(status='error', message='任务不存在或无权查看'), 403
+    if project_id is not None:
+        _, err = _owned_project_or_error(project_id, ROLE_EDITOR)
+        if err:
+            return err
     try:
         from celery_app import celery_app
-        res = celery_app.AsyncResult(task_id)
+        res = celery_app.AsyncResult(internal_id)
         state = res.state
 
         payload = {
@@ -473,6 +497,7 @@ def continue_story_view():
         "scene_id": 15,                   # 可选，用于取场景背景与已写剧情
         "user_input": "让主角在这里表白",  # 本次创作要求
         "history": [...],                 # 光标前原文，[] 表示开场，省略时才从服务器取历史
+        "editor_context": {},             # 可选，草稿场景、角色编号、术语开关与分支规则
         "refresh": false,                 # 重新生成候选时跳过缓存
         "session_id": "p7_u4",            # 可选，有状态模式：多轮记忆落 Redis
         "stateful": false,                # 是否启用服务端多轮记忆
@@ -486,12 +511,17 @@ def continue_story_view():
         data = request.get_json(silent=True) or {}
         user_id = current_user_id()
 
+        if not isinstance(data, dict) or not isinstance(data.get('user_input', ''), str):
+            return jsonify(status='error', message='续写请求或创作要求格式错误'), 400
         project_id = data.get('project_id')
         scene_id = data.get('scene_id')
-        user_input = (data.get('user_input') or '').strip()
+        user_input = data.get('user_input', '').strip()
         history = data.get('history')
         if 'history' in data and not isinstance(history, list):
             return jsonify(status='error', message='history 必须是数组'), 400
+        for flag in ('stateful', 'use_rag'):
+            if flag in data and not isinstance(data[flag], bool):
+                return jsonify(status='error', message=f'{flag} 必须是布尔值'), 400
         session_id = data.get('session_id')
         stateful = bool(data.get('stateful', False))
         use_rag = bool(data.get('use_rag', True))
@@ -512,20 +542,28 @@ def continue_story_view():
         project_id = project.project_id
         if scene_id is not None:
             from ..models import Scene
+            if isinstance(scene_id, str) and scene_id.isdecimal() and len(scene_id) <= 19:
+                scene_id = int(scene_id)
+            if type(scene_id) is not int or not 0 < scene_id < 2**63:
+                return jsonify(status='error', message='场景编号无效'), 400
             scene = Scene.query.filter_by(project_id=project_id, scene_id=scene_id).first()
             if not scene:
                 return jsonify(status='error', message='当前作品中找不到该场景'), 400
             scene_id = scene.scene_id
+        editor_context = data.get('editor_context')
+        try:
+            validate_editor_context(editor_context, scene_id=scene_id, history=history, stateful=stateful)
+        except ValueError as exc:
+            return jsonify(status='error', message=str(exc)), 400
         if type(temperature) not in (float, int) or not 0 <= temperature <= 2:
             return jsonify(status='error', message='temperature 必须在 0 到 2 之间'), 400
         if type(length) is not int or length <= 0:
             return jsonify({"status": "error", "message": "length必须是正整数"}), 400
-        if stateful and not session_id:
-            # 有状态模式必须给会话标识，否则记忆无处可挂
-            session_id = memory.make_session_id(project_id, user_id, None)
-        elif stateful and session_id and not memory.session_owned_by(session_id, user_id):
-            # 显式传入但不是自己的会话标识：收进自己的命名空间，避免与他人串号
-            session_id = memory.scoped_session_id(user_id, session_id)
+        if stateful:
+            try:
+                session_id = memory.make_session_id(project_id, user_id, session_id)
+            except ValueError as exc:
+                return jsonify(status='error', message=str(exc)), 400
 
         params = {
             'user_id': user_id,
@@ -533,6 +571,7 @@ def continue_story_view():
             'scene_id': scene_id,
             'user_input': user_input,
             'history': history,
+            'editor_context': editor_context,
             'refresh': data.get('refresh') is True,
             'session_id': session_id,
             'stateful': stateful,
@@ -612,14 +651,17 @@ def rag_search():
 '''
 
 
-@ai.route('/memory/<string:session_id>', methods=['GET'])
-def memory_get(session_id):
-    """查看某会话的上下文记忆状态（消息条数 / 滚动摘要）。"""
-    return jsonify({"status": "success", "data": memory.memory_state(session_id)}), 200
-
-
-@ai.route('/memory/<string:session_id>', methods=['DELETE'])
-def memory_reset(session_id):
-    """清空某会话的记忆（重新开始一段多轮创作时用）。"""
-    memory.reset_session(session_id)
-    return jsonify({"status": "success", "message": "会话记忆已清空"}), 200
+@ai.route('/memory/<string:session_id>', methods=['GET', 'DELETE'])
+def session_memory(session_id):
+    """查看和清空记忆都要求会话本人仍可编辑该作品。"""
+    project_id = memory.session_project(session_id, current_user_id())
+    if project_id is None:
+        return jsonify(status='error', message='请使用当前账号续写返回的会话编号'), 403
+    _, err = _owned_project_or_error(project_id, ROLE_EDITOR)
+    if err:
+        return err
+    if request.method == 'DELETE':
+        if not memory.reset_session(session_id):
+            return jsonify(status='error', message='清空会话记忆失败，请稍后重试'), 503
+        return jsonify(status='success', message='会话记忆已清空'), 200
+    return jsonify(status='success', data=memory.memory_state(session_id)), 200

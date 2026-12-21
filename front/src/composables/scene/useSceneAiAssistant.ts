@@ -5,8 +5,10 @@
 import type { Ref } from 'vue'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { continueStory } from '@/api/ai'
+import { continueStory, type ContinueStoryResult, type StoryReferences } from '@/api/ai'
 import { formatErrorMessage } from '@/utils/errorMessage'
+import type { SceneCharacterLike } from '@/utils/scene'
+import { buildWritingContext, mentionedCharacters, type ReferenceOptions, type WritingRules } from './sceneAiContext'
 
 export interface AiHistoryEntry {
   content_type: string | undefined
@@ -43,6 +45,8 @@ export interface SceneAiAssistantContext {
   scene: Ref<any>
   dialogues: Ref<any[]>
   getCharacterName: (characterId: any) => string
+  readRules?: (row: any) => WritingRules
+  characters?: Ref<SceneCharacterLike[]>
   pushHistory: () => void
   markDirty: () => void
   clearSelection: () => void
@@ -51,7 +55,8 @@ export interface SceneAiAssistantContext {
 
 interface Candidate {
   text: string
-  refs: any[]
+  refs: ContinueStoryResult['persona_hits']
+  references?: StoryReferences
   recent?: number
   summarized: boolean
 }
@@ -66,6 +71,7 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
   const originalText = ref('')
   const candidates = ref<Candidate[]>([])
   const aiCandidateIndex = ref(0)
+  const aiReferenceOptions = ref<ReferenceOptions>({ characters: true, terms: true, branches: true })
   const active = computed(() => candidates.value[aiCandidateIndex.value])
   const aiRefs = computed(() => active.value?.refs || [])
   const aiAnswer = computed({
@@ -75,10 +81,6 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
       else if (text) candidates.value.push({ text, refs: [], summarized: false })
     },
   })
-  const aiDetails = computed(() => ({
-    original: originalText.value, count: candidates.value.length, selected: aiCandidateIndex.value,
-    recent: active.value?.recent, summarized: active.value?.summarized,
-  }))
   let target: any
   let targetScene: number
   let targetProject: number
@@ -110,6 +112,23 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
     return dialogues.value.findIndex(d => d === target || (target.content_id && d.content_id === target.content_id))
   }
 
+  const writingContext = computed(() => {
+    if (!aiDialogVisible.value || currentAIIndex.value === null) return
+    const index = resolveTarget()
+    if (index < 0) return
+    const row = dialogues.value[index]
+    const mentions = aiReferenceOptions.value.characters
+      ? mentionedCharacters(aiQuestion.value, ctx.characters?.value || []) : []
+    return buildWritingContext(dialogues.value, index, scene.value,
+      ctx.readRules?.(row) || {}, aiReferenceOptions.value, getCharacterName, mentions)
+  })
+  const aiDetails = computed(() => ({
+    original: originalText.value, count: candidates.value.length, selected: aiCandidateIndex.value,
+    recent: active.value?.recent, summarized: active.value?.summarized,
+    referenceOptions: aiReferenceOptions.value, preview: writingContext.value?.preview,
+    references: active.value?.references,
+  }))
+
   const sendToAI = async (mode: 'continue' | 'polish' = 'continue') => {
     if (aiLoading.value) return
     const question = aiQuestion.value.trim()
@@ -136,7 +155,9 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
     aiStage.value = '正在整理上下文…'
     try {
       const history = buildAiHistory(dialogues.value, index, getCharacterName)
-      const author = target?.character_id ? getCharacterName(target.character_id) : ''
+      const current = index === null ? null : dialogues.value[index]
+      const author = current?.content_type === '对话' && current.character_id
+        ? getCharacterName(current.character_id) : ''
       const instruction = mode === 'polish'
         ? '润色当前原文，保留原意，不推进剧情。\n原文：' + originalText.value + '\n要求：' + question
         : question
@@ -144,7 +165,8 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
         project_id: Number(projectId.value),
         scene_id: Number(scene.value.scene_id),
         user_input: instruction + (author ? '\n本句由' + author + '说出，只输出台词正文。' : ''),
-        history, use_rag: true, length: 500, temperature: 0.8, forbidden_words: '',
+        history, editor_context: writingContext.value?.snapshot, use_rag: aiReferenceOptions.value.characters,
+        length: 500, temperature: 0.8, forbidden_words: '',
         refresh: candidates.value.length > 0,
       }, {
         signal: request.signal,
@@ -160,10 +182,10 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
       }
       candidates.value.push({
         text, refs: result.persona_hits || [], recent: result.memory?.recent_count,
-        summarized: !!result.memory?.summary,
+        summarized: !!result.memory?.summary, references: result.references,
       })
       aiCandidateIndex.value = candidates.value.length - 1
-      if (aiRefs.value.length) {
+      if (aiRefs.value.length && !result.references) {
         ElMessage.success('已生成（参考角色：' + aiRefs.value.map(r => r.name).join('、') + '）')
       }
     } catch (err: any) {
@@ -210,6 +232,6 @@ export function useSceneAiAssistant(ctx: SceneAiAssistantContext) {
 
   return {
     aiDialogVisible, aiQuestion, aiAnswer, aiLoading, currentAIIndex, aiStage, aiRefs,
-    aiCandidateIndex, aiDetails, openAIDialog, sendToAI, applyAIAnswer, cancelAiRequest,
+    aiCandidateIndex, aiReferenceOptions, aiDetails, openAIDialog, sendToAI, applyAIAnswer, cancelAiRequest,
   }
 }
