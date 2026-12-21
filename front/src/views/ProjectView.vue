@@ -212,6 +212,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { canEditProject } from '@/utils/projectAccess'
+import { useProjectSession } from '@/composables/project/useProjectSession'
 import { ElMessage } from 'element-plus'
 import type { Character } from '@/api/character'
 import { getProject, getDialogueCount, type Project } from '@/api/project'
@@ -228,6 +229,7 @@ import { useProjectEndings } from '@/composables/project/useProjectEndings'
 import { useProjectCgs } from '@/composables/project/useProjectCgs'
 
 const props = defineProps<{ projectId: number }>()
+useProjectSession()
 
 // 原有状态
 const project = ref<Project | null>(null)

@@ -4,6 +4,8 @@ import { ElMessage } from 'element-plus'
 import { saveEditorSettings, type EditorSettings } from '@/api/scenes'
 import { createProjectVersion } from '@/api/version'
 import { formatErrorMessage } from '@/utils/errorMessage'
+import { confirmChoice } from '@/utils/confirm'
+import { createSceneDrafts } from './sceneDrafts'
 import { buildSceneLockPayload, normalizeSceneLock } from './useSceneLock'
 
 export interface SceneSettingsAutosaveContext {
@@ -34,11 +36,13 @@ function snapshot(scene: any, rawLock: unknown): EditorSettings {
 
 function isSettings(data: any): data is EditorSettings {
   return !!data && keys.every(k => k === 'lock'
-    ? data.lock === null || Array.isArray(data.lock?.items)
+    ? data.lock === null || (Array.isArray(data.lock?.items) && data.lock.items.every((c: any) =>
+        typeof c?.variable === 'string' && typeof c.op === 'string' && Number.isFinite(c.value)))
     : typeof data[k] === 'string')
 }
 
 export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
+  const drafts = createSceneDrafts(ctx, 'settings')
   const sceneDirty = ref(false)
   const sceneSaving = ref(false)
   const conflictKeys = ref<Field[]>([])
@@ -47,6 +51,8 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
   let generation = 0
   let sceneSaveTimer: ReturnType<typeof setTimeout> | undefined
   let sceneSaveQueued = false
+  let inFlight: EditorSettings | null = null
+  let disposed = false
 
   const read = () => snapshot(ctx.scene.value, ctx.buildLock())
   const currentSceneSnapshot = () => JSON.stringify(read())
@@ -66,6 +72,7 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
     generation++
     loadedScene = Number(ctx.sceneId())
     baseline = read()
+    inFlight = null
     conflictKeys.value = []
     sceneSaveQueued = false
     sceneSaving.value = false
@@ -74,7 +81,7 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
 
   const scheduleSceneSave = () => {
     cancelScheduledSave()
-    if (conflictKeys.value.length) return
+    if (disposed || conflictKeys.value.length) return
     sceneSaveTimer = setTimeout(() => {
       sceneSaveTimer = undefined
       if (sceneDirty.value) void persistSceneSettings({ silent: true, version: false })
@@ -82,22 +89,66 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
   }
 
   const refreshSceneDirty = () => {
-    if (!ctx.getSceneReady() || !baseline || loadedScene !== Number(ctx.sceneId())) return
+    if (disposed || !ctx.getSceneReady() || !baseline || loadedScene !== Number(ctx.sceneId())) return
     const local = read()
     conflictKeys.value = conflictKeys.value.filter(k => !same(local[k], baseline[k]))
-    sceneDirty.value = keys.some(k => !same(local[k], baseline[k]))
-    if (sceneDirty.value) scheduleSceneSave()
-    else cancelScheduledSave()
+    // 保存途中又改回原值时，也保留这次输入，以防前一次请求先落库。
+    const base = { ...baseline }
+    if (inFlight) {
+      for (const k of keys) {
+        if (same(local[k], baseline[k])) Object.assign(base, { [k]: inFlight[k] })
+      }
+    }
+    sceneDirty.value = keys.some(k => !same(local[k], base[k]))
+    if (sceneDirty.value) {
+      drafts.save({ local, base, conflicts: conflictKeys.value })
+      scheduleSceneSave()
+    } else {
+      drafts.clear()
+      cancelScheduledSave()
+    }
   }
 
-  const applyRemote = (field: Field) => {
-    if (field === 'lock') ctx.applyLock(baseline.lock)
-    else ctx.scene.value[field] = baseline[field]
+  const applyField = (field: Field, source: EditorSettings) => {
+    if (field === 'lock') ctx.applyLock(source.lock)
+    else ctx.scene.value[field] = source[field]
+  }
+
+  const maybeRestoreSettingsDraft = async () => {
+    if (disposed || sceneDirty.value || !baseline || !ctx.getSceneReady()) return false
+    const entry = drafts.latest()
+    if (!entry || !isSettings(entry.data.base) || !isSettings(entry.data.local)) return false
+    const { base, local, conflicts } = entry.data
+    const changed = keys.filter(k => !same(base[k], local[k]) && !same(baseline[k], local[k]))
+    if (!changed.length) {
+      drafts.clear(entry)
+      return false
+    }
+    // 之前已提示过的冲突即使基线没再改变，也不能用恢复草稿替代逐项确认。
+    const pending = changed.filter(k => !same(base[k], baseline[k]) ||
+      (Array.isArray(conflicts) && conflicts.includes(k)))
+    const epoch = generation
+    const initial = currentSceneSnapshot()
+    const note = pending.length ? `其中 ${pending.length} 项需要与服务器版本对比确认。` : ''
+    const choice = await confirmChoice(
+      `本机有 ${new Date(entry.data.at).toLocaleString()} 未保存的场景设置。${note}关闭弹窗可暂时保留。`,
+      { title: '恢复场景设置', confirmButtonText: '恢复', cancelButtonText: '丢弃', type: 'info' },
+    )
+    if (choice === 'close' || disposed || epoch !== generation || sceneDirty.value || sceneSaving.value ||
+      initial !== currentSceneSnapshot() || !drafts.adopt(entry)) return false
+    if (choice === 'cancel') {
+      drafts.clear()
+      return false
+    }
+    for (const k of changed) applyField(k, local)
+    conflictKeys.value = pending
+    refreshSceneDirty()
+    return true
   }
 
   const resolveSceneConflict = (key: Field, choice: 'local' | 'remote') => {
     if (!conflictKeys.value.includes(key) || loadedScene !== Number(ctx.sceneId())) return
-    if (choice === 'remote') applyRemote(key)
+    if (choice === 'remote') applyField(key, baseline)
     conflictKeys.value = conflictKeys.value.filter(k => k !== key)
     refreshSceneDirty()
     if (!sceneDirty.value) ctx.onSaved()
@@ -112,7 +163,7 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
     const conflicts: Field[] = []
     for (const key of keys) {
       if (same(local[key], baseline[key]) || same(previous[key], baseline[key])) continue
-      if (same(local[key], previous[key]) && same(local[key], sent[key])) applyRemote(key)
+      if (same(local[key], previous[key]) && same(local[key], sent[key])) applyField(key, baseline)
       else conflicts.push(key)
     }
     conflictKeys.value = conflicts
@@ -122,7 +173,7 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
 
   const persistSceneSettings = async ({ silent = false, version = true } = {}) => {
     const sid = Number(ctx.sceneId())
-    if (!sid || !ctx.getSceneReady() || !baseline || sid !== loadedScene) return
+    if (disposed || !sid || !ctx.getSceneReady() || !baseline || sid !== loadedScene) return
     if (conflictKeys.value.length) {
       if (!silent) ElMessage.warning('请先处理场景设置中的版本冲突')
       return
@@ -138,17 +189,24 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
     const current = () => epoch === generation && sid === Number(ctx.sceneId()) && pid === Number(ctx.projectId())
     const sent = read()
     const changes = Object.fromEntries(keys.filter(k => !same(sent[k], baseline[k])).map(k => [k, sent[k]]))
+    inFlight = sent
     sceneSaving.value = true
     try {
       const response = await saveEditorSettings(sid, changes, baseline)
       if (!current()) return
       if (!isSettings(response)) throw new Error('场景设置保存响应不完整')
+      inFlight = null
+      if (disposed) {
+        if (currentSceneSnapshot() === JSON.stringify(sent)) drafts.clear()
+        return
+      }
       reconcile(response, sent, true)
       if (!silent && !sceneDirty.value) ElMessage.success('场景设置保存成功')
       if (version && pid) createProjectVersion(pid, '保存场景设置').catch(() => {})
       ctx.onSaved()
     } catch (err: any) {
-      if (!current()) return
+      if (!current() || disposed) return
+      inFlight = null
       const server = err?.response?.data?.data
       if (err?.response?.status === 409 && isSettings(server)) {
         reconcile(server, sent, false)
@@ -161,7 +219,7 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
         sceneSaving.value = false
         const queued = sceneSaveQueued
         sceneSaveQueued = false
-        if (queued && current() && sceneDirty.value && !conflictKeys.value.length) {
+        if (!disposed && queued && current() && sceneDirty.value && !conflictKeys.value.length) {
           void persistSceneSettings({ silent: true, version: false })
         }
       }
@@ -169,10 +227,17 @@ export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
   }
 
   const saveSceneSettings = () => persistSceneSettings({ silent: false, version: true })
+  const disposeSettings = () => {
+    if (disposed) return
+    refreshSceneDirty()
+    cancelScheduledSave()
+    if (sceneDirty.value && !sceneSaving.value) void persistSceneSettings({ silent: true, version: false })
+    disposed = true
+  }
 
   return {
     sceneDirty, sceneSaving, sceneConflicts, resolveSceneConflict,
     currentSceneSnapshot, resetSnapshot, refreshSceneDirty, scheduleSceneSave,
-    cancelScheduledSave, persistSceneSettings, saveSceneSettings,
+    cancelScheduledSave, persistSceneSettings, saveSceneSettings, maybeRestoreSettingsDraft, disposeSettings,
   }
 }

@@ -3,6 +3,8 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { saveEditorSettings } from '@/api/scenes'
 import { createProjectVersion } from '@/api/version'
+import { confirmChoice } from '@/utils/confirm'
+import { scenesWithDrafts } from '../sceneDrafts'
 import { useSceneSettingsAutosave } from '@/composables/scene/useSceneSettingsAutosave'
 
 vi.mock('element-plus', () => ({
@@ -16,6 +18,7 @@ vi.mock('@/api/scenes', () => ({
 vi.mock('@/api/version', () => ({
   createProjectVersion: vi.fn(),
 }))
+vi.mock('@/utils/confirm', () => ({ confirmChoice: vi.fn() }))
 
 function createAutosave(options: {
   scene?: any
@@ -109,6 +112,113 @@ describe('useSceneSettingsAutosave / 快照与脏标记', () => {
     a.scene.value.title = '改过'
     a.refreshSceneDirty()
     expect(a.sceneDirty.value).toBe(false)
+  })
+})
+
+describe('场景设置草稿恢复', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    localStorage.setItem('token', 'test.' + btoa('{"identity":5}') + '.test')
+    vi.mocked(confirmChoice).mockReset().mockResolvedValue('confirm')
+  })
+
+  const edit = () => {
+    const a = createAutosave()
+    a.resetSnapshot()
+    a.scene.value.title = '本地稿'
+    a.refreshSceneDirty()
+    a.cancelScheduledSave()
+    return a
+  }
+
+  it('时隔一次刷新，只恢复本地修改过的字段，不覆盖远端新说明', async () => {
+    edit()
+    const b = createAutosave({ scene: { description: '新的说明' } })
+    b.resetSnapshot()
+    expect(await b.maybeRestoreSettingsDraft()).toBe(true)
+    expect(b.scene.value).toMatchObject({ title: '本地稿', description: '新的说明' })
+    await vi.advanceTimersByTimeAsync(1200)
+    expect(saveEditorSettings).toHaveBeenCalledWith(15, { title: '本地稿' },
+      expect.objectContaining({ description: '新的说明' }))
+    expect(scenesWithDrafts(7).size).toBe(0)
+  })
+
+  it('恢复前服务器有新标题会暂停保存，已提示的冲突再次刷新仍须逐项确认', async () => {
+    edit()
+    const b = createAutosave({ scene: { title: '远端稿' } })
+    b.resetSnapshot()
+    expect(await b.maybeRestoreSettingsDraft()).toBe(true)
+    expect(b.sceneConflicts.value).toEqual([{ key: 'title', local: '本地稿', remote: '远端稿' }])
+    b.disposeSettings()
+    const c = createAutosave({ scene: { title: '远端稿' } })
+    c.resetSnapshot()
+    expect(await c.maybeRestoreSettingsDraft()).toBe(true)
+    expect(c.sceneConflicts.value).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(saveEditorSettings).not.toHaveBeenCalled()
+    c.resolveSceneConflict('title', 'remote')
+    expect(c.scene.value.title).toBe('远端稿')
+    expect(scenesWithDrafts(7).size).toBe(0)
+  })
+
+  it('断网后离开保留剧情锁，恢复时可关闭保留，也可主动丢弃', async () => {
+    const a = edit()
+    a.lock.value = { mode: 'or', items: [{ variable: 'gold', op: '>=', value: 12 }] }
+    vi.mocked(saveEditorSettings).mockRejectedValueOnce(new Error('断线'))
+    a.disposeSettings()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(scenesWithDrafts(7).size).toBe(1)
+    const b = createAutosave()
+    b.resetSnapshot()
+    vi.mocked(confirmChoice).mockResolvedValueOnce('close')
+    expect(await b.maybeRestoreSettingsDraft()).toBe(false)
+    expect(scenesWithDrafts(7).size).toBe(1)
+    vi.mocked(confirmChoice).mockResolvedValueOnce('cancel')
+    expect(await b.maybeRestoreSettingsDraft()).toBe(false)
+    expect(scenesWithDrafts(7).size).toBe(0)
+    expect(b.scene.value.title).toBe('初稿')
+    expect(b.lock.value).toBeNull()
+  })
+
+  it('提交刚成功但未收到响应时，重开不提示相同的草稿', async () => {
+    edit()
+    const b = createAutosave({ scene: { title: '本地稿' } })
+    b.resetSnapshot()
+    expect(await b.maybeRestoreSettingsDraft()).toBe(false)
+    expect(confirmChoice).not.toHaveBeenCalled()
+    expect(scenesWithDrafts(7).size).toBe(0)
+  })
+
+  it('保存途中改回原值并切走，迟到的成功回包不能删除刚改的版本', async () => {
+    const a = edit()
+    const saving = a.persistSceneSettings()
+    a.scene.value.title = '初稿'
+    a.refreshSceneDirty()
+    a.disposeSettings()
+    await saving
+    expect(scenesWithDrafts(7).size).toBe(1)
+    const b = createAutosave({ scene: { title: '本地稿' } })
+    b.resetSnapshot()
+    expect(await b.maybeRestoreSettingsDraft()).toBe(true)
+    expect(b.scene.value.title).toBe('初稿')
+    expect(b.sceneConflicts.value).toHaveLength(0)
+    b.cancelScheduledSave()
+  })
+
+  it('确认框显示期间换号或卸载后，迟到的恢复不能写回旧内容', async () => {
+    edit()
+    const b = createAutosave()
+    b.resetSnapshot()
+    const restore = b.maybeRestoreSettingsDraft()
+    b.disposeSettings()
+    expect(await restore).toBe(false)
+    const c = createAutosave()
+    c.resetSnapshot()
+    const pending = c.maybeRestoreSettingsDraft()
+    localStorage.setItem('token', 'test.' + btoa('{"identity":6}') + '.test')
+    expect(await pending).toBe(false)
+    expect(scenesWithDrafts(7).size).toBe(0)
+    expect(saveEditorSettings).not.toHaveBeenCalled()
   })
 })
 

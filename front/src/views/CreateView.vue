@@ -180,6 +180,7 @@
 	import { ArrowLeft, Files, Play, Wrench } from '@lucide/vue'
 	import { computed, ref, onMounted, watch } from 'vue'
 	import { usePublishPreparation, type PublishEditor } from '@/composables/project/usePublishPreparation'
+	import { useProjectSession } from '@/composables/project/useProjectSession'
 	import { useRoute, useRouter } from 'vue-router'
 	import { ElMessage } from 'element-plus'
 	import { canEditProject, ownsProject } from '@/utils/projectAccess'
@@ -197,6 +198,7 @@
 	const router = useRouter()
 
 	const projectId = String(route.params.projectId || '')
+	useProjectSession()
 
 	// 作者和编辑协作者都能创作，发布和恢复版本仍仅限作品所有者。
 	const guardState = ref<'loading' | 'ok'>('loading')
@@ -254,7 +256,8 @@
 	const graphEditor = ref<PublishEditor | null>(null)
 	const { prepare, preparing, ready } = usePublishPreparation(
 		() => [scriptEditor.value, graphEditor.value].filter((item): item is PublishEditor => !!item),
-		() => scenePanel.value?.scenes || []
+		() => scenePanel.value?.scenes || [],
+		projectId
 	)
 	const openPublish = async () => {
 		if (isOwner.value && await prepare()) publishVisible.value = true

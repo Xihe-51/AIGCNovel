@@ -95,6 +95,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     maybeRestoreDraft,
   } = useSceneHistory({
     sceneId,
+    projectId: () => projectId.value,
     getSaveBase: base.get,
     restoreSaveBase: base.restore,
     getDialogues: () => dialogues.value,
@@ -218,6 +219,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     cancelScheduledSave,
     persistSceneSettings,
     saveSceneSettings,
+    maybeRestoreSettingsDraft,
+    disposeSettings,
   } = useSceneSettingsAutosave({
     sceneId,
     scene,
@@ -542,7 +545,13 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
       clearHistory()
       dirty.value = false
     },
-    maybeRestoreDraft,
+    maybeRestoreDraft: async () => {
+      await maybeRestoreDraft()
+      if (await maybeRestoreSettingsDraft()) {
+        isPanelOpen.value = true
+        panelTab.value = 'settings'
+      }
+    },
     focusDialogueByContentId: (id: any) => focusDialogueByContentId(id),
   })
 
@@ -673,7 +682,10 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   // 全局快捷键（Ctrl/Cmd+S 保存全部、Ctrl/Cmd+Z 撤销/重做）与离场守卫（见 useSceneEditorShortcuts）
   useSceneEditorShortcuts({
     isActive: () => !paused() && !aiDialogVisible.value,
-    saveAll: saveAllDialogues,
+    saveAll: () => {
+      if (sceneDirty.value && !sceneSaving.value) void savePending()
+      else if (dirty.value || !sceneSaving.value) void saveAllDialogues()
+    },
     isSaving: () => loading.value,
     undo: stage.undoLast,
     redo,
@@ -705,11 +717,9 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     stopBackgroundMusic()
     stopSettingsAudio()
     cancelFocusPulse()
-    cancelScheduledSave()
     flushTextHistory()
     saveDraftNow()
-    // 切场景时兜底保存场景设置，避免标题/背景/音乐改动被静默丢掉
-    if (sceneDirty.value) persistSceneSettings({ silent: true, version: false })
+    disposeSettings()
   })
 
   return {
