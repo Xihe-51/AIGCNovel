@@ -5,7 +5,7 @@
 		:title="t('player.settingsTitle')"
 		@click="emit('open-settings')"
 	>
-		<el-icon><Setting /></el-icon>
+		<el-icon><Settings aria-hidden="true" /></el-icon>
 	</button>
 	<button
 		v-if="ready && canRollback"
@@ -13,7 +13,7 @@
 		:title="t('player.backOneLine')"
 		@click="emit('rollback')"
 	>
-		<el-icon><RefreshLeft /></el-icon>
+		<el-icon><RotateCcw aria-hidden="true" /></el-icon>
 	</button>
 	<button
 		v-if="ready && canPerform"
@@ -22,7 +22,7 @@
 		title="演出模式（作者预览）"
 		@click="emit('toggle-perform')"
 	>
-		<el-icon><EditPen /></el-icon>
+		<el-icon><PenLine aria-hidden="true" /></el-icon>
 	</button>
 	<button
 		v-if="ready && hasVariables"
@@ -30,7 +30,7 @@
 		:title="t('player.statusTitle')"
 		@click="emit('open-status')"
 	>
-		<el-icon><DataLine /></el-icon>
+		<el-icon><ChartLine aria-hidden="true" /></el-icon>
 	</button>
 	<button
 		v-if="ready"
@@ -38,7 +38,7 @@
 		:title="t('player.galleryTitle')"
 		@click="emit('open-gallery')"
 	>
-		<el-icon><Picture /></el-icon>
+		<el-icon><Images aria-hidden="true" /></el-icon>
 	</button>
 	<button
 		v-if="ready && hasReleases"
@@ -71,8 +71,8 @@
 </template>
 
 <script setup lang="ts">
+import { ChartLine, Images, PenLine, RotateCcw, Settings } from '@lucide/vue'
 import { computed } from 'vue'
-import { Setting, RefreshLeft, EditPen, DataLine, Picture } from '@element-plus/icons-vue'
 import { playerText } from '@/utils/playerI18n'
 
 // 播放器右上角入口栏 + 竖屏提示：只接收「能不能显示 / 显示什么文案」的数据，

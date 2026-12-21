@@ -6,6 +6,7 @@ export const ZH_CN: Dict = {
   'common.backToList': '返回项目列表',
   'common.confirm': '确定',
   'common.cancel': '取消',
+  'common.close': '关闭',
 
   'player.settingsTitle': '阅读设置',
   'player.backOneLine': '回到上一句（←）',

@@ -6,6 +6,7 @@ export const EN: Dict = {
   'common.backToList': 'Back to projects',
   'common.confirm': 'OK',
   'common.cancel': 'Cancel',
+  'common.close': 'Close',
 
   'player.settingsTitle': 'Reading settings',
   'player.backOneLine': 'Back one line (←)',

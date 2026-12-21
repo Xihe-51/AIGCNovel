@@ -153,6 +153,29 @@ describe('usePlayerKeyboard', () => {
     expect(actions.nextDialogue).toHaveBeenCalledTimes(3)
   })
 
+  it.each([' ', 'Enter'])('在图标按钮和剧情选项上按 %s 时保留原生激活行为，不翻页', (key) => {
+    const { api, actions } = createKeyboard()
+    const button = document.createElement('button')
+    const icon = button.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'))
+    const option = document.createElement('span')
+    option.setAttribute('role', 'button')
+    for (const target of [button, icon, option]) {
+      const event = keyEvent(key, target)
+      api.handleKeydown(event)
+      expect(event.preventDefault).not.toHaveBeenCalled()
+    }
+    expect(actions.nextDialogue).not.toHaveBeenCalled()
+  })
+
+  it('输入法选词或控件已处理的按键不会推进剧情', () => {
+    const { api, actions } = createKeyboard()
+    const handled = keyEvent(' ')
+    handled.preventDefault()
+    api.handleKeydown(handled)
+    api.handleKeydown(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }))
+    expect(actions.nextDialogue).not.toHaveBeenCalled()
+  })
+
   it('H 切换回想，大小写都识别', () => {
     const { api, actions } = createKeyboard()
     api.handleKeydown(keyEvent('h'))

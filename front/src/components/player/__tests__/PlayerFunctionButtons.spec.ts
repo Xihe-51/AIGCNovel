@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { ElTooltip } from 'element-plus'
 import PlayerFunctionButtons from '@/components/player/PlayerFunctionButtons.vue'
 
 const BUTTON_EVENTS = [
@@ -18,7 +19,6 @@ const mountButtons = (props: { language?: string; autoPlay?: boolean } = {}) =>
     global: {
       stubs: {
         'el-tooltip': { template: '<div><slot /></div>' },
-        'el-icon': { template: '<button><slot /></button>' },
       },
     },
   })
@@ -27,6 +27,29 @@ describe('PlayerFunctionButtons', () => {
   it('按固定顺序渲染 7 个功能按钮', () => {
     const wrapper = mountButtons()
     expect(wrapper.findAll('button.func-btn')).toHaveLength(BUTTON_EVENTS.length)
+  })
+
+  it('实际提示框保留回车和空格的原生按钮激活行为', () => {
+    const wrapper = mount(PlayerFunctionButtons, {
+      props: { language: 'zh-CN', autoPlay: false },
+      global: { components: { ElTooltip } },
+      attachTo: document.body,
+    })
+    try {
+      const controls = wrapper.findAll('button.func-btn')
+      expect(controls).toHaveLength(7)
+      for (const button of controls) {
+        for (const code of ['Enter', 'NumpadEnter', 'Space']) {
+          const event = new KeyboardEvent('keydown', {
+            bubbles: true, cancelable: true, code, key: code === 'Space' ? ' ' : 'Enter',
+          })
+          button.element.dispatchEvent(event)
+          expect(event.defaultPrevented).toBe(false)
+        }
+      }
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('每个按钮点击只抛出对应的领域事件', async () => {

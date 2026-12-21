@@ -69,6 +69,7 @@ describe('PlayerEntryBar', () => {
     expect(wrapper.find('.player-settings-btn').exists()).toBe(true)
     expect(wrapper.find('.player-gallery-btn').exists()).toBe(true)
     expect(wrapper.findAll('button')).toHaveLength(ALWAYS_ENTRIES.length)
+    expect(wrapper.findAll('button svg[aria-hidden="true"]')).toHaveLength(ALWAYS_ENTRIES.length)
   })
 
   it('各功能开关独立控制对应入口显隐', () => {
