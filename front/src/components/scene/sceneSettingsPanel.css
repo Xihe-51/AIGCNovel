@@ -1,4 +1,42 @@
 /* ===== 场景设置：字段块 ===== */
+.settings-conflicts {
+  margin: 0 0 18px;
+  padding: 12px;
+  border: 1px solid var(--mk-accent-a30, #efc4bb);
+  border-radius: 10px;
+  background: var(--mk-accent-a06, #fff5f0);
+  color: var(--mk-ink, #2c3542);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.conflict-heading,
+.conflict-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+
+.settings-conflicts p { margin: 6px 0; color: var(--mk-ink-2, #5d6a7b); }
+.conflict-item { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--mk-line, #ddd); }
+.conflict-item dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; margin: 8px 0 12px; }
+.conflict-item dt { color: var(--mk-ink-2, #5d6a7b); }
+.conflict-item dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 9em; overflow-y: auto; }
+.conflict-actions button {
+  flex: 1 0 auto;
+  cursor: pointer;
+  padding: 7px;
+  border: 1px solid var(--mk-border, #d8d2c4);
+  border-radius: 7px;
+  color: var(--mk-ink, #2c3542);
+  background: var(--mk-shell, #fffdf8);
+  font-size: 12px;
+}
+.conflict-actions button:hover { border-color: var(--mk-accent, #c9553f); }
+.conflict-actions button:focus-visible { outline: 2px solid var(--mk-accent, #c9553f); outline-offset: 1px; }
+
 .field-block { margin-bottom: 16px; }
 
 .field-label {

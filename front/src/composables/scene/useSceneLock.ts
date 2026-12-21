@@ -10,7 +10,7 @@
  */
 import type { Ref } from 'vue'
 import { ref } from 'vue'
-import { listSceneLocks } from '@/api/scenes'
+import { listSceneLocks, type SceneConditionGroup } from '@/api/scenes'
 
 export interface SceneLockContext {
   projectId: Ref<string | number>
@@ -55,7 +55,7 @@ export function describeSceneLock(raw: unknown, labels: ReadonlyMap<string, stri
 }
 
 /** 编辑态 → 存盘 payload：没填变量视为不加锁。纯函数，便于单测。 */
-export const buildSceneLockPayload = (mode: string, items: SceneLockItem[]) => {
+export const buildSceneLockPayload = (mode: string, items: SceneLockItem[]): SceneConditionGroup | null => {
   const cleaned = (items || [])
     .filter(c => c && c.variable)
     .map(c => ({
@@ -81,17 +81,19 @@ export function useSceneLock(ctx: SceneLockContext) {
     sceneLockItems.value.splice(index, 1)
   }
 
-  const loadSceneLock = async () => {
-    sceneLockMode.value = 'and'
-    sceneLockItems.value = []
+  const applySceneLock = (raw: unknown) => {
+    const next = normalizeSceneLock(raw)
+    sceneLockMode.value = next.mode
+    sceneLockItems.value = next.items
+  }
+
+  const loadSceneLock = async (initial?: unknown) => {
+    applySceneLock(initial)
+    if (initial !== undefined) return
     if (!projectId.value) return
     try {
       const map = await listSceneLocks(Number(projectId.value))
-      const raw = map[String(sceneId())]
-      if (!raw) return
-      const next = normalizeSceneLock(raw)
-      sceneLockMode.value = next.mode
-      sceneLockItems.value = next.items
+      applySceneLock(map[String(sceneId())])
     } catch (e) {
       console.warn('读取场景播放条件失败:', e)
     }
@@ -104,6 +106,7 @@ export function useSceneLock(ctx: SceneLockContext) {
     sceneLockItems,
     addSceneLockCondition,
     removeSceneLockCondition,
+    applySceneLock,
     loadSceneLock,
     buildSceneLockPayload: getSceneLockPayload,
   }

@@ -48,7 +48,7 @@ export interface SceneLoaderContext {
   loading: Ref<boolean>
   error: Ref<string>
   sceneReady: Ref<boolean>
-  loadSceneLock: () => Promise<void> | void
+  loadSceneLock: (initial?: unknown) => Promise<void> | void
   resetSnapshot: () => void
   loadJumpMap: () => Promise<Map<number, any[]> | null>
   loadFsmStates: () => void
@@ -122,7 +122,7 @@ export function useSceneLoader(ctx: SceneLoaderContext) {
       projectId.value = sceneData.project_id || ''
       const [dialoguesData, cast, groups] = await Promise.all([
         getDialoguesBySceneId(sceneIdNum), loadCharacters(Number(projectId.value)),
-        ctx.loadJumpMap(), loadProjectNodes(), loadVariablesAndEffects(), ctx.loadSceneLock(),
+        ctx.loadJumpMap(), loadProjectNodes(), loadVariablesAndEffects(), ctx.loadSceneLock(sceneData.scene_lock),
       ])
       characters.value = cast
       // 场景设置与剧情锁加载完成后才建立基线，避免加载过程被误判成用户改动

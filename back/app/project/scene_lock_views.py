@@ -12,6 +12,7 @@ from ..models import Scene, SceneLock
 from . import project
 from .branch_service import _normalize_conditions
 from .permissions import ROLE_EDITOR
+from .scene_settings import scene_lock_for_update, write_scene_lock
 from .save_views import _owned_project, _readable_project
 
 
@@ -34,7 +35,8 @@ def set_scene_lock(project_id, scene_id):
     if err:
         return err
 
-    scene = db.session.get(Scene, int(scene_id))
+    # 与场景编辑器合并保存保持相同的加锁顺序。
+    scene = Scene.query.filter_by(scene_id=scene_id).populate_existing().with_for_update().first()
     if not scene or int(scene.project_id) != int(project_id):
         return jsonify({'success': False, 'message': '场景不存在或不属于该项目'}), 404
 
@@ -44,21 +46,7 @@ def set_scene_lock(project_id, scene_id):
     if cerr:
         return jsonify({'success': False, 'message': cerr}), 400
 
-    row = db.session.get(SceneLock, int(scene_id))
-    if conditions is None:
-        if row:
-            db.session.delete(row)
-            db.session.commit()
-        return jsonify({'success': True, 'data': {'scene_id': int(scene_id), 'conditions': None}})
-
-    if row:
-        row.conditions = conditions
-    else:
-        db.session.add(SceneLock(
-            scene_id=int(scene_id),
-            project_id=project_id,
-            conditions=conditions,
-        ))
+    write_scene_lock(scene, scene_lock_for_update(scene_id), conditions)
     db.session.commit()
     return jsonify({
         'success': True,

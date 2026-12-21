@@ -66,6 +66,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     sceneLockItems,
     addSceneLockCondition,
     removeSceneLockCondition,
+    applySceneLock,
     loadSceneLock,
     buildSceneLockPayload,
   } = useSceneLock({ projectId, sceneId })
@@ -210,6 +211,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
   const {
     sceneDirty,
     sceneSaving,
+    sceneConflicts,
+    resolveSceneConflict,
     resetSnapshot,
     refreshSceneDirty,
     cancelScheduledSave,
@@ -221,6 +224,7 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     projectId: () => projectId.value,
     getSceneReady: () => sceneReady.value,
     buildLock: () => buildSceneLockPayload(),
+    applyLock: applySceneLock,
     onSaved: () => emit('scene-updated'),
   })
   const currentDialogueIndex = ref(0)
@@ -729,6 +733,8 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     sceneSaving,
     sceneReady,
     sceneDirty,
+    sceneConflicts,
+    resolveSceneConflict,
     settingsPanelRef,
     openSceneTranslationDialog,
     addSceneLockCondition,

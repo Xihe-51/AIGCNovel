@@ -1,130 +1,178 @@
-/**
- * 场景设置的脏标记与防抖自动保存（标题 / 描述 / 背景 / 音乐 / 剧情锁）。
- *
- * 快照只包含会被保存的字段，避免 order_num / created_at 之类误触发 dirty；
- * 自动保存期间又有新改动时会排队补一次，防止后一次请求覆盖前一次。
- */
-import { ref } from 'vue'
-import type { Ref } from 'vue'
+/** 场景设置与剧情锁按字段比较读取基线，一次提交，出现分歧时暂停自动保存。 */
+import { computed, ref, type Ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { updateScene, setSceneLock } from '@/api/scenes'
+import { saveEditorSettings, type EditorSettings } from '@/api/scenes'
 import { createProjectVersion } from '@/api/version'
 import { formatErrorMessage } from '@/utils/errorMessage'
+import { buildSceneLockPayload, normalizeSceneLock } from './useSceneLock'
 
 export interface SceneSettingsAutosaveContext {
   sceneId: () => number | string
   scene: Ref<any>
   projectId: () => string
   getSceneReady: () => boolean
-  /** 生成剧情锁载荷（由页面的 lockMode / lockItems 推导） */
-  buildLock: () => any
-  /** 保存成功后的通知，页面用来 emit('scene-updated') */
+  buildLock: () => EditorSettings['lock']
+  applyLock: (value: EditorSettings['lock']) => void
   onSaved: () => void
+}
+
+const keys = ['title', 'description', 'background_url', 'music_url', 'lock'] as const
+type Field = typeof keys[number]
+type FieldValue = EditorSettings[Field]
+const same = (a: FieldValue, b: FieldValue) => a === b || JSON.stringify(a) === JSON.stringify(b)
+
+function snapshot(scene: any, rawLock: unknown): EditorSettings {
+  const { mode, items } = normalizeSceneLock(rawLock)
+  return {
+    title: scene?.title || '',
+    description: scene?.description || '',
+    background_url: scene?.background_url || '',
+    music_url: scene?.music_url || '',
+    lock: buildSceneLockPayload(mode, items),
+  }
+}
+
+function isSettings(data: any): data is EditorSettings {
+  return !!data && keys.every(k => k === 'lock'
+    ? data.lock === null || Array.isArray(data.lock?.items)
+    : typeof data[k] === 'string')
 }
 
 export function useSceneSettingsAutosave(ctx: SceneSettingsAutosaveContext) {
   const sceneDirty = ref(false)
   const sceneSaving = ref(false)
-  let sceneSnapshot = ''
-  let sceneSaveTimer: ReturnType<typeof setTimeout> | null = null
+  const conflictKeys = ref<Field[]>([])
+  let baseline: EditorSettings
+  let loadedScene = 0
+  let generation = 0
+  let sceneSaveTimer: ReturnType<typeof setTimeout> | undefined
   let sceneSaveQueued = false
 
-  // 快照只包含会被保存的字段，避免 order_num/created_at 之类误触发 dirty
-  const sceneSnapshotOf = (sceneData = ctx.scene.value, lock = ctx.buildLock()) => JSON.stringify({
-    title: sceneData?.title || '',
-    description: sceneData?.description || '',
-    background_url: sceneData?.background_url || '',
-    music_url: sceneData?.music_url || '',
-    lock: lock || null
+  const read = () => snapshot(ctx.scene.value, ctx.buildLock())
+  const currentSceneSnapshot = () => JSON.stringify(read())
+  const sceneConflicts = computed(() => {
+    if (!conflictKeys.value.length) return []
+    const local = read()
+    return conflictKeys.value.map(key => ({ key, local: local[key], remote: baseline[key] }))
   })
 
-  const currentSceneSnapshot = () => sceneSnapshotOf()
+  const cancelScheduledSave = () => {
+    if (sceneSaveTimer !== undefined) clearTimeout(sceneSaveTimer)
+    sceneSaveTimer = undefined
+  }
 
-  /** 加载完成后以当前内容为基线，清掉脏标记 */
   const resetSnapshot = () => {
-    sceneSnapshot = currentSceneSnapshot()
+    cancelScheduledSave()
+    generation++
+    loadedScene = Number(ctx.sceneId())
+    baseline = read()
+    conflictKeys.value = []
+    sceneSaveQueued = false
+    sceneSaving.value = false
     sceneDirty.value = false
   }
 
-  /** 内容变化后重算脏标记，脏了才排队自动保存 */
-  const refreshSceneDirty = () => {
-    if (!ctx.getSceneReady()) return
-    if (currentSceneSnapshot() === sceneSnapshot) {
-      sceneDirty.value = false
-      return
-    }
-    sceneDirty.value = true
-    scheduleSceneSave()
-  }
-
   const scheduleSceneSave = () => {
-    if (sceneSaveTimer) clearTimeout(sceneSaveTimer)
+    cancelScheduledSave()
+    if (conflictKeys.value.length) return
     sceneSaveTimer = setTimeout(() => {
-      if (sceneDirty.value) persistSceneSettings({ silent: true, version: false })
+      sceneSaveTimer = undefined
+      if (sceneDirty.value) void persistSceneSettings({ silent: true, version: false })
     }, 1200)
   }
 
-  const cancelScheduledSave = () => {
-    if (sceneSaveTimer) {
-      clearTimeout(sceneSaveTimer)
-      sceneSaveTimer = null
+  const refreshSceneDirty = () => {
+    if (!ctx.getSceneReady() || !baseline || loadedScene !== Number(ctx.sceneId())) return
+    const local = read()
+    conflictKeys.value = conflictKeys.value.filter(k => !same(local[k], baseline[k]))
+    sceneDirty.value = keys.some(k => !same(local[k], baseline[k]))
+    if (sceneDirty.value) scheduleSceneSave()
+    else cancelScheduledSave()
+  }
+
+  const applyRemote = (field: Field) => {
+    if (field === 'lock') ctx.applyLock(baseline.lock)
+    else ctx.scene.value[field] = baseline[field]
+  }
+
+  const resolveSceneConflict = (key: Field, choice: 'local' | 'remote') => {
+    if (!conflictKeys.value.includes(key) || loadedScene !== Number(ctx.sceneId())) return
+    if (choice === 'remote') applyRemote(key)
+    conflictKeys.value = conflictKeys.value.filter(k => k !== key)
+    refreshSceneDirty()
+    if (!sceneDirty.value) ctx.onSaved()
+  }
+
+  // 成功时以发出请求的那一刻为参照。被拒时整次没有落库，仍以读取时为参照。
+  // 请求途中如果作者也编辑了远端刚改变的字段，同样需要确认，不能静默覆盖。
+  const reconcile = (remote: EditorSettings, sent: EditorSettings, saved: boolean) => {
+    const local = read()
+    const previous = saved ? sent : baseline
+    baseline = snapshot(remote, remote.lock)
+    const conflicts: Field[] = []
+    for (const key of keys) {
+      if (same(local[key], baseline[key]) || same(previous[key], baseline[key])) continue
+      if (same(local[key], previous[key]) && same(local[key], sent[key])) applyRemote(key)
+      else conflicts.push(key)
     }
+    conflictKeys.value = conflicts
+    refreshSceneDirty()
+    if (conflicts.length) ElMessage.warning('场景设置有其他版本，请在「场景设置」中逐项确认')
   }
 
   const persistSceneSettings = async ({ silent = false, version = true } = {}) => {
-    if (!ctx.sceneId() || !ctx.getSceneReady()) return
+    const sid = Number(ctx.sceneId())
+    if (!sid || !ctx.getSceneReady() || !baseline || sid !== loadedScene) return
+    if (conflictKeys.value.length) {
+      if (!silent) ElMessage.warning('请先处理场景设置中的版本冲突')
+      return
+    }
     if (sceneSaving.value) {
-      // 自动保存期间又有新改动：等这次请求结束再补一次，避免覆盖
       if (silent) sceneSaveQueued = true
       else ElMessage.info('场景设置正在保存，请稍候')
       return
     }
-    const payload = JSON.parse(JSON.stringify(ctx.scene.value || {}))
-    const lock = ctx.buildLock()
-    const payloadSnapshot = sceneSnapshotOf(payload, lock)
+    cancelScheduledSave()
+    const pid = Number(ctx.projectId())
+    const epoch = generation
+    const current = () => epoch === generation && sid === Number(ctx.sceneId()) && pid === Number(ctx.projectId())
+    const sent = read()
+    const changes = Object.fromEntries(keys.filter(k => !same(sent[k], baseline[k])).map(k => [k, sent[k]]))
     sceneSaving.value = true
     try {
-      await updateScene(Number(ctx.sceneId()), payload)
-      const pid = ctx.projectId()
-      if (pid) {
-        await setSceneLock(Number(pid), Number(ctx.sceneId()), lock)
-      }
-      sceneSnapshot = payloadSnapshot
-      // 请求期间用户可能又改了字段：只有当前值和刚保存的一致才算干净
-      sceneDirty.value = currentSceneSnapshot() !== payloadSnapshot
-      if (!silent) ElMessage.success('场景设置保存成功')
-      if (version && pid) {
-        createProjectVersion(Number(pid), '保存场景设置').catch(() => {})
-      }
+      const response = await saveEditorSettings(sid, changes, baseline)
+      if (!current()) return
+      if (!isSettings(response)) throw new Error('场景设置保存响应不完整')
+      reconcile(response, sent, true)
+      if (!silent && !sceneDirty.value) ElMessage.success('场景设置保存成功')
+      if (version && pid) createProjectVersion(pid, '保存场景设置').catch(() => {})
       ctx.onSaved()
-      if (sceneDirty.value) scheduleSceneSave()
     } catch (err: any) {
-      console.error('保存场景设置失败:', err)
+      if (!current()) return
+      const server = err?.response?.data?.data
+      if (err?.response?.status === 409 && isSettings(server)) {
+        reconcile(server, sent, false)
+        return
+      }
       if (silent) ElMessage.warning('场景设置自动保存失败，请手动保存')
       else ElMessage.error(formatErrorMessage('保存场景设置失败', err))
     } finally {
-      sceneSaving.value = false
-      if (sceneSaveQueued) {
+      if (epoch === generation) {
+        sceneSaving.value = false
+        const queued = sceneSaveQueued
         sceneSaveQueued = false
-        if (sceneDirty.value) persistSceneSettings({ silent: true, version: false })
+        if (queued && current() && sceneDirty.value && !conflictKeys.value.length) {
+          void persistSceneSettings({ silent: true, version: false })
+        }
       }
     }
   }
 
-  const saveSceneSettings = () => {
-    cancelScheduledSave()
-    persistSceneSettings({ silent: false, version: true })
-  }
+  const saveSceneSettings = () => persistSceneSettings({ silent: false, version: true })
 
   return {
-    sceneDirty,
-    sceneSaving,
-    currentSceneSnapshot,
-    resetSnapshot,
-    refreshSceneDirty,
-    scheduleSceneSave,
-    cancelScheduledSave,
-    persistSceneSettings,
-    saveSceneSettings,
+    sceneDirty, sceneSaving, sceneConflicts, resolveSceneConflict,
+    currentSceneSnapshot, resetSnapshot, refreshSceneDirty, scheduleSceneSave,
+    cancelScheduledSave, persistSceneSettings, saveSceneSettings,
   }
 }

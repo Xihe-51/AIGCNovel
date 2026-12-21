@@ -21,7 +21,7 @@ from .services import get_user_projects, get_project_by_id, create_project, upda
     purge_project as purge_project_service, get_trashed_projects
 from .. import db, STATIC_ROOT
 from ..models import Project, CharacterAvatar, CharacterAvatarLayer, Scene, ScriptContent, Character, BranchPath, \
-    ProjectMember
+    ProjectMember, SceneLock
 from ..security import current_user_id
 from .edit_conflict import EditConflict, use_remote_line
 from .line_review import mark_reviewed, review_status
@@ -1230,11 +1230,13 @@ def get_scene(scene_id):
                 'message': '场景不存在'
             }), 404
 
+        lock = db.session.get(SceneLock, scene_id)
         return jsonify({
             'success': True,
             'data': {
                 'scene_id': scene.scene_id,
                 'project_id': scene.project_id,
+                'scene_lock': lock.conditions if lock else None,
                 'title': scene.title,
                 'description': scene.description,
                 'translations': _scene_translations_of([scene.scene_id]).get(int(scene.scene_id), {}),

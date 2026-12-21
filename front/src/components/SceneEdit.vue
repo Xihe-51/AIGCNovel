@@ -13,7 +13,7 @@
 						type="button"
 						:class="['panel-tab', { 'is-active': panelTab === 'settings' }]"
 						@click="panelTab = 'settings'"
-					>场景设置</button>
+					>场景设置<span v-if="sceneConflicts.length"> · {{ sceneConflicts.length }} 项待确认</span></button>
 				</div>
 				<button @click="togglePanel" class="toggle-btn" :title="isPanelOpen ? '收起面板，预览舞台' : '展开编辑面板'">
 					<el-icon :size="20" v-if="isPanelOpen"><ArrowRight aria-hidden="true" /></el-icon>
@@ -42,6 +42,8 @@
 					:scene-saving="sceneSaving"
 					:scene-ready="sceneReady"
 					:scene-dirty="sceneDirty"
+					:conflicts="sceneConflicts"
+					@resolve-conflict="resolveSceneConflict"
 					@update:scene-lock-mode="sceneLockMode = $event"
 					@update:drag-over-bg="dragOverBg = $event"
 					@update:drag-over-music="dragOverMusic = $event"
@@ -229,6 +231,8 @@ const {
 	sceneSaving,
 	sceneReady,
 	sceneDirty,
+	sceneConflicts,
+	resolveSceneConflict,
 	settingsPanelRef,
 	openSceneTranslationDialog,
 	addSceneLockCondition,

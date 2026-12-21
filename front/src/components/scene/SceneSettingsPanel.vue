@@ -1,5 +1,23 @@
 <template>
 	<el-form :model="scene" size="small" class="scene-form">
+		<section v-if="conflicts.length" ref="conflictPanel" class="settings-conflicts" aria-label="场景设置冲突">
+			<div class="conflict-heading" role="status">
+				<GitCompareArrows :size="16" aria-hidden="true" />有 {{ conflicts.length }} 项设置需要确认
+			</div>
+			<p>其他窗口也改了这些设置。自动保存已暂停，全部确认后恢复。</p>
+			<div v-for="item in conflicts" :key="item.key" class="conflict-item" role="group"
+				:aria-label="fieldNames[item.key]">
+				<strong>{{ fieldNames[item.key] }}</strong>
+				<dl>
+					<dt>我的修改</dt><dd>{{ describeSetting(item.key, item.local) }}</dd>
+					<dt>服务器</dt><dd>{{ describeSetting(item.key, item.remote) }}</dd>
+				</dl>
+				<div class="conflict-actions">
+					<button type="button" @click="emit('resolve-conflict', item.key, 'remote')">采用服务器版本</button>
+					<button type="button" @click="emit('resolve-conflict', item.key, 'local')">保留我的修改</button>
+				</div>
+			</div>
+		</section>
 		<div class="field-block">
 			<div class="field-label">场景标题</div>
 			<el-input v-model="scene.title" placeholder="例如：雨夜相遇" />
@@ -206,22 +224,26 @@
 			</div>
 		</div>
 
-		<button type="button" class="save-scene-btn" :disabled="sceneSaving || !sceneReady" @click="emit('save')">
+		<button v-if="conflicts.length" type="button" class="save-scene-btn"
+			@click="conflictPanel?.scrollIntoView({ block: 'nearest' })">查看待确认设置</button>
+		<button v-else type="button" class="save-scene-btn" :disabled="sceneSaving || !sceneReady" @click="emit('save')">
 			{{ sceneSaving ? '保存中…' : '保存场景设置' }}
 		</button>
-		<div :class="['scene-save-state', { 'is-dirty': sceneDirty }]">
+		<div v-if="!conflicts.length" :class="['scene-save-state', { 'is-dirty': sceneDirty }]">
 			{{ !sceneReady ? '场景设置加载中…' : (sceneSaving ? '正在保存场景设置…' : (sceneDirty ? '场景设置有未保存改动，离开会自动保存' : '场景设置已保存')) }}
 		</div>
 	</el-form>
 </template>
 
 <script setup>
-import { ImagePlus, Music2, Pause, Play, Plus, Trash2 } from '@lucide/vue'
-import { ref } from 'vue'
+import { GitCompareArrows, ImagePlus, Music2, Pause, Play, Plus, Trash2 } from '@lucide/vue'
+import { computed, ref } from 'vue'
 import { formatClock } from '@/composables/scene/useSceneAudio'
+import { describeSceneLock } from '@/composables/scene/useSceneLock'
 
-defineProps({
+const props = defineProps({
 	scene: { type: Object, required: true },
+	conflicts: { type: Array, default: () => [] },
 	variables: { type: Array, default: () => [] },
 	baseUrl: { type: String, default: '' },
 	sceneLockMode: { type: String, default: 'and' },
@@ -240,6 +262,7 @@ defineProps({
 })
 
 const emit = defineEmits([
+	'resolve-conflict',
 	'update:sceneLockMode',
 	'update:dragOverBg',
 	'update:dragOverMusic',
@@ -261,6 +284,14 @@ const emit = defineEmits([
 ])
 
 const settingsAudio = ref(null)
+const conflictPanel = ref(null)
+const fieldNames = {
+	title: '场景标题', description: '场景描述', background_url: '背景图', music_url: '背景音乐', lock: '剧情锁',
+}
+const labels = computed(() => new Map(props.variables.map(v => [v.name, v.label || v.name])))
+const describeSetting = (key, value) => key === 'lock'
+	? describeSceneLock(value, labels.value) || '无条件'
+	: value || '（空）'
 
 const uploadBackground = (options) => new Promise((resolve, reject) => {
 	emit('background-upload', { ...options, onSuccess: resolve, onError: reject })
