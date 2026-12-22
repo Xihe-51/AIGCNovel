@@ -19,6 +19,9 @@ export const ZH_CN: Dict = {
   'player.voiceBtn': '语音',
   'player.voiceReplay': '重播本句语音',
 
+  'history.unavailable': '本句已从作品中移除',
+  'history.earlier': '更早的对话',
+  'history.newer': '较新的对话',
   'history.title': '历史对话',
   'history.choiceLabel': '选择：',
 
@@ -67,6 +70,8 @@ export const ZH_CN: Dict = {
   'save.deleted': '存档已删除',
   'save.deleteFailed': '删除存档失败',
   'save.saved': '存档成功',
+  'save.loadFailed': '无法读取存档，也没有可用的本地进度。请重试或选择其他槽位。',
+  'save.localRestored': '云端读取失败，已恢复本地进度',
   'save.loaded': '已读取存档',
   'save.positionMissing': '此版本已找不到存档位置，将从首个可播放节点重新开始。原存档未覆盖。',
   'save.autoSaved': '自动存档已更新',

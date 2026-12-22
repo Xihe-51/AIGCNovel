@@ -64,8 +64,9 @@ export function usePlayerLocale(ctx: PlayerLocaleContext) {
     return title || scene.title || ''
   }
 
+  const scenesById = computed(() => new Map((ctx.getScenes() || []).map(s => [Number(s.scene_id), s])))
   const sceneTitleById = (sceneId: any): string => {
-    const scene = (ctx.getScenes() || []).find(s => Number(s.scene_id) === Number(sceneId))
+    const scene = scenesById.value.get(Number(sceneId))
     return scene ? localizedSceneTitle(scene) : ''
   }
 
@@ -77,8 +78,9 @@ export function usePlayerLocale(ctx: PlayerLocaleContext) {
     return pickTranslated(translated, branch.choice_text)
   }
 
+  const branchesById = computed(() => new Map((ctx.getBranches() || []).map(b => [Number(b.path_id), b])))
   const choiceTextById = (pathId: any): string => {
-    const branch = (ctx.getBranches() || []).find(b => Number(b.path_id) === Number(pathId))
+    const branch = branchesById.value.get(Number(pathId))
     return branch ? localizedChoice(branch) : ''
   }
 

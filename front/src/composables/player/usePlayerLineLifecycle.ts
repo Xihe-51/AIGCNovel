@@ -8,7 +8,7 @@
  * 同时把「设置变更后如何重播当前句」的四个 watch 与「切句后重播」的 watch 一并收口，
  * 避免视图里散落一串互不相关的监听器。
  */
-import { nextTick, watch, type Ref } from 'vue'
+import { nextTick, ref, watch, type Ref } from 'vue'
 
 export interface PlayerLineLifecycleContext {
   currentDialogue: Ref<any>
@@ -42,9 +42,16 @@ export interface PlayerLineLifecycleContext {
 }
 
 export function usePlayerLineLifecycle(ctx: PlayerLineLifecycleContext) {
+  // 读档、回退、修正开局会主动起播。同步标记位置变化，再合并同一轮的场景和台词更新。
+  // 用进入次数区分再次走到同一节点与同一次进入被重复调度。
+  const visit = ref(0)
+  let startedVisit = -1
+  watch([ctx.sceneIndex, ctx.dialogueIndex], () => { visit.value++ }, { flush: 'sync' })
+
   const startTyping = () => {
     // 本地进度先于分支和效果表恢复，此时不能将尚未结算的台词标为已结算。
     if (ctx.isLoading?.() || !ctx.currentDialogue.value) return
+    startedVisit = visit.value
 
     ctx.applyEffectsForCurrent()
 
@@ -94,8 +101,9 @@ export function usePlayerLineLifecycle(ctx: PlayerLineLifecycleContext) {
   })
 
   // 切换对话/场景时重新逐字显示
-  watch([ctx.sceneIndex, ctx.dialogueIndex], () => {
+  watch(visit, (requested) => {
     nextTick(() => {
+      if (requested !== visit.value || requested === startedVisit) return
       startTyping()
       ctx.applyVolumes()
     })

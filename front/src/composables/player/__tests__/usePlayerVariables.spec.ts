@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { withSetup } from '@/__tests__/helpers'
 import {
   usePlayerVariables,
@@ -24,10 +25,11 @@ vi.mock('@/api/scenes', () => ({
   listSceneLocks: (...args: any[]) => listSceneLocks(...args),
 }))
 
-function createVariables(showNotices = true) {
+function createVariables(showNotices = true, active = () => true) {
   const { result, wrapper } = withSetup(() => usePlayerVariables({
     projectId: () => 7,
     showNotices: () => showNotices,
+    active,
   }))
   return { result, wrapper }
 }
@@ -135,6 +137,39 @@ describe('usePlayerVariables / 跨周目持久化', () => {
       vi.advanceTimersByTime(500)
       expect(saveProjectMeta).toHaveBeenCalledTimes(1)
       expect(saveProjectMeta).toHaveBeenCalledWith(7, { keep: 2 })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('上一笔云端同步未完成时只排队保留最后一次回退值', async () => {
+    let finish!: () => void
+    const pending = new Promise<void>(resolve => { finish = resolve })
+    saveProjectMeta.mockReturnValueOnce(pending)
+    const { result } = createVariables()
+    result.projectVariables.value = [{ name: 'keep', persist: true, initial_value: 0 }]
+    for (const keep of [5, 3, 0]) {
+      result.variableValues.value = { keep }
+      result.syncProjectMeta(true)
+    }
+    expect(result.metaVariables.value.keep).toBe(0)
+    expect(saveProjectMeta).toHaveBeenCalledTimes(1)
+    finish()
+    await flushPromises()
+    expect(saveProjectMeta).toHaveBeenCalledTimes(2)
+    expect(saveProjectMeta).toHaveBeenLastCalledWith(7, { keep: 0 })
+  })
+
+  it('跨窗口切换用户后不再写出排队中的跨周目变量', () => {
+    vi.useFakeTimers()
+    try {
+      let active = true
+      const { result } = createVariables(true, () => active)
+      result.projectVariables.value = [{ name: 'keep', persist: true, initial_value: 0 }]
+      result.syncProjectMeta()
+      active = false
+      vi.advanceTimersByTime(500)
+      expect(saveProjectMeta).not.toHaveBeenCalled()
     } finally {
       vi.useRealTimers()
     }
@@ -249,6 +284,23 @@ describe('usePlayerVariables / 行为变量', () => {
       // 第二次提交没有新的开始时间，不应再写
       result.commitHesitation()
       expect(result.variableValues.value[BEHAVIOR_HESITATION]).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('回退或读档后回到同一选择节点，重新计算本次犹豫时间', () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = createVariables()
+      result.projectVariables.value = [{ name: BEHAVIOR_HESITATION, initial_value: 0 }]
+      result.markHesitationStart(101)
+      vi.advanceTimersByTime(7000)
+      result.resetHesitation()
+      expect(result.pendingHesitation()).toBeUndefined()
+      result.markHesitationStart(101)
+      vi.advanceTimersByTime(2000)
+      expect(result.pendingHesitation()).toBe(2)
     } finally {
       vi.useRealTimers()
     }

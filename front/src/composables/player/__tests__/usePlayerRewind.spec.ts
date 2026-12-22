@@ -15,6 +15,8 @@ function createRewind() {
     isPlaying: ref(false),
     showDialogueBox: ref(false),
     bumpBehaviorReview: vi.fn(),
+    resetLineState: vi.fn(),
+    syncProjectMeta: vi.fn(),
     clearWait: vi.fn(),
     clearTyping: vi.fn(),
     resetAutoTimer: vi.fn(),
@@ -41,6 +43,8 @@ function createRewind() {
     setIsPlaying: (value) => { state.isPlaying.value = value },
     setShowDialogueBox: (value) => { state.showDialogueBox.value = value },
     bumpBehaviorReview: () => state.bumpBehaviorReview(),
+    resetLineState: () => state.resetLineState(),
+    syncProjectMeta: () => state.syncProjectMeta(state.variables.value.hp),
     clearWait: () => state.clearWait(),
     clearTyping: () => state.clearTyping(),
     resetAutoTimer: () => state.resetAutoTimer(),
@@ -194,12 +198,14 @@ describe('usePlayerRewind', () => {
     expect(state.sceneIndex.value).toBe(1)
     expect(state.dialogueIndex.value).toBe(2)
     expect(state.variables.value).toEqual({ hp: 5 })
+    expect(state.syncProjectMeta).toHaveBeenCalledWith(5)
+    expect(state.resetLineState).toHaveBeenCalledTimes(1)
     expect(state.lastEffectKey.value).toBe('fx_1')
     expect([...state.endings.value]).toEqual(['end_a'])
     expect(state.history.value).toEqual([{ content_id: 1 }, { content_id: 2 }])
   })
 
-  it('回退弹出栈顶，连续回退按倒序还原', () => {
+  it('连续回退按倒序还原，最后停留的台词只重播一次', async () => {
     const { api, state } = createRewind()
     state.dialogueIndex.value = 5
     api.pushLineSnapshot()
@@ -213,6 +219,18 @@ describe('usePlayerRewind', () => {
     api.rollbackOneLine()
     expect(state.dialogueIndex.value).toBe(5)
     expect(api.canRollback.value).toBe(false)
+    await nextTick()
+    expect(state.startTyping).toHaveBeenCalledTimes(1)
+    expect(state.applyVolumes).toHaveBeenCalledTimes(1)
+  })
+
+  it('读档或重开清空快照时，取消已排队的回退演出', async () => {
+    const { api, state } = createRewind()
+    api.pushLineSnapshot()
+    api.rollbackOneLine()
+    api.clearLineSnapshots()
+    await nextTick()
+    expect(state.startTyping).not.toHaveBeenCalled()
   })
 
   it('回退中断逐字、停顿与自动播放并重开对话框', () => {

@@ -16,6 +16,7 @@ export const BEHAVIOR_REVIEW = 'behavior_review'
 
 export interface PlayerVariablesContext {
   projectId: () => number
+  active?: () => boolean
   /** 是否展示变量变化浮层（由阅读设置控制） */
   showNotices: () => boolean
 }
@@ -34,6 +35,8 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
   const variableNoticeTimers = new Set<ReturnType<typeof setTimeout>>()
   let variableNoticeSeq = 0
   let metaSaveTimer: ReturnType<typeof setTimeout> | null = null
+  let savingMeta = false
+  let queuedMeta: { id: number; snapshot: Record<string, number> } | undefined
   let hesitationStartedAt: number | null = null
   let hesitationContentId: number | string | null = null
 
@@ -69,10 +72,33 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
     return out
   }
 
+  const canWriteMeta = () => (ctx.active?.() ?? true) && canUseCloudWrites()
+
+  // 同一会话只发起一次写请求，慢请求结束后只需补交最后一份快照。
+  const pushMeta = async (id: number, snapshot: Record<string, number>) => {
+    if (!canWriteMeta() || id !== ctx.projectId()) return
+    if (savingMeta) {
+      queuedMeta = { id, snapshot }
+      return
+    }
+    savingMeta = true
+    try {
+      await saveProjectMeta(id, snapshot)
+    } catch (e) {
+      console.warn('保存跨周目变量失败:', e)
+    } finally {
+      savingMeta = false
+      const next = queuedMeta
+      queuedMeta = undefined
+      if (next) void pushMeta(next.id, next.snapshot)
+    }
+  }
+
   // 本地同步 + 防抖写回服务端（变量频繁变化时只在停止变化后发一次）
   const syncProjectMeta = (immediate = false) => {
     // 免登录试玩没有云端写入权限：跨周目变量只留在当前会话，不发必然 401 的请求
-    if (!canUseCloudWrites()) return
+    if (!canWriteMeta()) return
+    const id = ctx.projectId()
     const snapshot = snapshotPersistVariables()
     if (!Object.keys(snapshot).length) return
     metaVariables.value = { ...metaVariables.value, ...snapshot }
@@ -80,15 +106,11 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
       clearTimeout(metaSaveTimer)
       metaSaveTimer = null
     }
-    const push = () => {
-      saveProjectMeta(ctx.projectId(), snapshot).catch((e: any) => {
-        console.warn('保存跨周目变量失败:', e)
-      })
-    }
-    if (immediate) push()
+    queuedMeta = undefined
+    if (immediate) void pushMeta(id, snapshot)
     else metaSaveTimer = setTimeout(() => {
       metaSaveTimer = null
-      push()
+      void pushMeta(id, snapshot)
     }, 500)
   }
 
@@ -166,10 +188,14 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
     return clampVariable(def, Math.max(0, Math.min(60, seconds)))
   }
 
-  const commitHesitation = (seconds = pendingHesitation()) => {
-    if (hesitationStartedAt === null) return
+  const resetHesitation = () => {
     hesitationStartedAt = null
     hesitationContentId = null
+  }
+
+  const commitHesitation = (seconds = pendingHesitation()) => {
+    if (hesitationStartedAt === null) return
+    resetHesitation()
     if (seconds !== undefined) setBehaviorVariable(BEHAVIOR_HESITATION, seconds)
   }
 
@@ -207,6 +233,7 @@ export function usePlayerVariables(ctx: PlayerVariablesContext) {
     pushVariableNotices,
     setBehaviorVariable,
     markHesitationStart,
+    resetHesitation,
     pendingHesitation,
     commitHesitation,
     bumpBehaviorReview,
