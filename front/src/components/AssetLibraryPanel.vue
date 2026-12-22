@@ -265,7 +265,7 @@
 	const pendingReplace = ref<AssetItem | null>(null)
 	const replacing = ref(false)
 
-	const editable = (it: AssetItem) => it.kind !== 'market' && it.kind !== 'unreferenced' &&
+	const editable = (it: AssetItem) => it.can_change !== false && it.kind !== 'market' && it.kind !== 'unreferenced' &&
 		it.status !== 'external' && ['image', 'audio'].includes(assetMedia(it) || '')
 	const canReplace = (it: AssetItem) => editable(it) && assetKey(it).startsWith('/static/project/')
 	const canRepair = (it: AssetItem) => editable(it) && it.status === 'missing' && assetKey(it).startsWith('/static/')

@@ -113,4 +113,12 @@ describe('创作页素材库', () => {
     expect(checkProjectAssets).toHaveBeenCalledTimes(1)
     expect(view.find('.ai-card').exists()).toBe(true)
   })
+
+  it('失效文件受封面权限保护时仍能定位，不提供修复和导入入口', async () => {
+    vi.mocked(checkProjectAssets).mockResolvedValue(report([{ ...missing, can_change: false }]))
+    const view = panel(true)
+    await flushPromises()
+    expect(view.findAll('.al-acts button').map(b => b.attributes('aria-label'))).toEqual(['复制地址', '定位'])
+    expect(view.find('.al-item img').exists()).toBe(false)
+  })
 })

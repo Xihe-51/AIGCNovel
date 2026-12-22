@@ -113,8 +113,7 @@
     </el-dialog>
 
     <!-- 素材体检 -->
-    <ProjectAssetDialog v-model:visible="assetDialogVisible" :project-id="projectId"
-      :can-edit="project.role === 'owner' || project.role === 'editor'" />
+    <ProjectAssetDialog v-model:visible="assetDialogVisible" :project-id="projectId" />
   </div>
 
   <div v-else class="loading-state">

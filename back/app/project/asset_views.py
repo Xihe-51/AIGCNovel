@@ -30,7 +30,7 @@ from . import project
 from .asset_files import directive_urls, local_path, media_folder, referenced_files
 from .asset_inspection import asset_key, duplicate_report, inspect_asset, local_file
 from .asset_repair import AssetError, prepare_target, relink, store_upload
-from .permissions import ROLE_EDITOR
+from .permissions import ROLE_EDITOR, can_manage, can_write, resolve_project_role
 from .save_views import _owned_project
 
 # app/static 的绝对路径：不依赖进程工作目录
@@ -181,9 +181,14 @@ def _inventory(row):
     items = _collect_items(row)
     usage = Counter(asset_key(it['url']) for it in items)
     items.extend(_collect_unreferenced(row.project_id, usage))
+    role = resolve_project_role(row, current_user_id())
+    editable = can_write(role)
+    # 封面可能和背景、立绘共用文件；合并操作会同时改动所有位置。
+    protected = asset_key(row.cover_url) if row.cover_url and not can_manage(role) else None
     for item in items:
         key = asset_key(item['url'])
-        item.update(key=key, usage_count=usage[key])
+        item.update(key=key, usage_count=usage[key],
+                    can_change=editable and key != protected and usage[key] > 0)
     return items
 
 

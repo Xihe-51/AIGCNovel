@@ -28,32 +28,28 @@ export function useHealthReport<T>(ctx: HealthReportContext<T>): HealthReportSta
   const loading = ref(false)
   const data = ref<T | null>(null) as Ref<T | null>
   const error = ref('')
-  let request = 0
-  let currentProject = 0
+  let inFlight: number | undefined
+  let revision = 0
 
   const run = async () => {
     const projectId = Number(ctx.projectId())
-    if (loading.value && currentProject === projectId) return
-    // 同项目只发一次，跨项目切换不能复用报告，包括 A → B → A。
-    const version = ++request
-    if (currentProject !== projectId) data.value = null
-    currentProject = projectId
-    error.value = ''
-    if (!projectId) {
-      loading.value = false
-      return
-    }
+    if (!projectId || inFlight === projectId) return
+    const seq = ++revision
+    const current = () => revision === seq && Number(ctx.projectId()) === projectId
+    inFlight = projectId
     loading.value = true
-    const active = () => version === request && Number(ctx.projectId()) === projectId
+    error.value = ''
+    data.value = null
     try {
-      const result = await ctx.fetch(projectId)
-      if (active()) data.value = result
+      const report = await ctx.fetch(projectId)
+      if (current()) data.value = report
     } catch (e: any) {
-      if (!active()) return
-      data.value = null
-      error.value = reportErrorMessage(ctx.errorLabel, e)
+      if (current()) error.value = reportErrorMessage(ctx.errorLabel, e)
     } finally {
-      if (request === version) loading.value = false
+      if (revision === seq) {
+        loading.value = false
+        inFlight = undefined
+      }
     }
   }
 

@@ -63,7 +63,9 @@
                   </span>
                 </label>
                 <span v-if="kept[i] === file.url" class="ar-tag">引用目标</span>
-                <button v-else-if="file.usage_count" type="button" @click="merge(group.files, file, i)">合并引用</button>
+                <button v-else-if="file.usage_count && file.can_change !== false" type="button"
+                  @click="merge(group.files, file, i)">合并引用</button>
+                <small v-else-if="file.usage_count">只读</small>
                 <small v-else>未引用</small>
               </div>
             </section>

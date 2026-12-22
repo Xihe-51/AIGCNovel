@@ -187,6 +187,31 @@ def test_alternate_extension_uses_new_address_and_keeps_case_distinct(client, ar
     assert scene.background_url == _url(art, 'Portrait.png')
 
 
+def test_inventory_protects_shared_covers_across_all_aliases(client, art, bearer, make_user):
+    viewer = make_user('reader').user_id
+    editor = make_user('editor').user_id
+    db.session.add_all([m.ProjectMember(project_id=art.pid, user_id=viewer, role='viewer'),
+                        m.ProjectMember(project_id=art.pid, user_id=editor, role='editor')])
+    db.session.get(m.Project, art.pid).cover_url = art.image + '?cover=1'
+    db.session.get(m.Scene, art.sid).background_url = art.image
+    db.session.commit()
+    (art.folder / 'copy.png').write_bytes(b'portrait')
+
+    def items(uid):
+        res = client.get(f'/project/assets/check/{art.pid}', headers=bearer(uid))
+        assert res.status_code == 200
+        return res.get_json()['data']['items']
+
+    assert not any(it['can_change'] for it in items(viewer))
+    assert [it['url'] for it in items(editor) if it['can_change']] == [art.layer]
+    assert sum(it['can_change'] for it in items(art.uid)) == 4
+    duplicate = client.get(f'/project/assets/duplicates/{art.pid}', headers=bearer(editor)).get_json()
+    assert not any(row['can_change'] for row in duplicate['data']['groups'][0]['files'])
+    attempt = _reuse(client, art, art.image, _url(art, 'copy.png'), 'duplicate', 3, bearer(editor))
+    assert attempt.status_code == 403
+    assert db.session.get(m.Scene, art.sid).background_url == art.image
+
+
 def test_large_cast_does_not_query_avatars_per_character(client, art):
     characters = [m.Character(project_id=art.pid, name=f'出场{i}') for i in range(50)]
     db.session.add_all(characters)

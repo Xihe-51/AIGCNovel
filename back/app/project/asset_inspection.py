@@ -90,7 +90,7 @@ def duplicate_report(root, project_id, items):
             continue
         candidates[kind, info['size']].append({
             'url': url, 'where': item['where'], 'usage_count': item['usage_count'],
-            'key': asset_key(url),
+            'key': asset_key(url), 'can_change': item['can_change'],
         })
     groups = []
     skipped = total = read = 0

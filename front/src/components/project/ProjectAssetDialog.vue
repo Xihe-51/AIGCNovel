@@ -29,7 +29,7 @@
 					<span class="asset-kind">{{ m.kind_label }}</span>
 					<span class="asset-where" :title="m.where">{{ m.where }}</span>
 					<span class="asset-url" :title="m.url">{{ m.reason }} · {{ assetName(m.url) }}</span>
-					<el-button v-if="canEdit && m.asset_kind && m.asset_kind !== 'video'"
+					<el-button v-if="m.can_change && m.asset_kind && m.asset_kind !== 'video'"
 						size="small" @click="target = m">从库修复</el-button>
 				</div>
 			</div>
@@ -48,7 +48,8 @@
 				</div>
 			</div>
 
-			<p v-if="canEdit && result.missing_count" class="asset-tip">也可以到创作页的「外观 → 素材」补传项目文件。</p>
+			<p v-if="result.missing.some(m => m.can_change && m.key?.startsWith('/static/project/'))"
+				class="asset-tip">也可以到创作页的「外观 → 素材」补传项目文件。</p>
 			<p v-if="result.market_missing.length" class="asset-tip">缺失的市场素材请在工坊中核对。</p>
 		</div>
 		<template #footer>
@@ -72,7 +73,6 @@ import AssetRelinkDialog from '../AssetRelinkDialog.vue'
 const props = defineProps<{
 	visible: boolean
 	projectId: number
-	canEdit?: boolean
 }>()
 
 const emit = defineEmits<{

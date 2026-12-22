@@ -12,6 +12,7 @@ export interface AssetItem {
   reason?: string
   size?: number
   usage_count?: number
+  can_change?: boolean
   scene_id?: number
   character_id?: number
   avatar_id?: number
@@ -61,6 +62,7 @@ export interface DuplicateAsset {
   key: string
   where: string
   usage_count: number
+  can_change?: boolean
 }
 
 export interface DuplicateReport {
