@@ -51,11 +51,13 @@
 			<AssetLibraryPanel
 				v-else-if="tab === 'assets'"
 				:project-id="projectId"
+				:initial-missing="repairMissing"
 				@locate="onLocate"
 			/>
 			<ProjectHealthPanel
 				v-else-if="tab === 'health'"
 				:project-id="projectId"
+				@repair-assets="openMissingAssets"
 				@locate="onLocateHealth"
 			/>
 			<ToolAiPanel v-else-if="tab === 'ai'" />
@@ -105,6 +107,11 @@ const tabs = [
 type TabKey = (typeof tabs)[number]['key']
 
 const tab = ref<TabKey>('characters')
+const repairMissing = ref(false)
+const openMissingAssets = () => {
+	repairMissing.value = true
+	tab.value = 'assets'
+}
 
 // 14 个工具按「内容 / 数据 / 质量 / 外观」分组，避免 300px 面板里横向滚动找 tab
 const tabGroups = [
@@ -135,6 +142,7 @@ const visibleTabs = computed(() => {
 })
 
 const selectGroup = (group: (typeof tabGroups)[number]) => {
+	repairMissing.value = false
 	const last = lastTabByGroup.value[group.key]
 	const next = (group.tabs as readonly string[]).includes(last) ? last : group.tabs[0]
 	tab.value = next as TabKey

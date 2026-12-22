@@ -2,7 +2,7 @@
 	<el-dialog
 		v-model="visibleModel"
 		title="素材体检"
-		width="720px"
+		width="min(720px, 94vw)"
 		class="custom-dialog"
 		:close-on-click-modal="false"
 	>
@@ -10,24 +10,27 @@
 			<span class="ui-spinner ui-spinner-sm"></span>
 			<span>正在核对素材文件…</span>
 		</div>
+		<p v-else-if="error" role="alert">{{ error }}</p>
 		<div v-else-if="result" class="asset-check">
 			<div :class="['asset-summary', result.healthy ? 'is-ok' : 'is-warn']">
-				<el-icon><TriangleAlert aria-hidden="true" /></el-icon>
+				<el-icon><CircleCheck v-if="result.healthy" aria-hidden="true" /><TriangleAlert v-else aria-hidden="true" /></el-icon>
 				<span v-if="result.healthy">
-					素材全部就位：共 {{ result.total }} 条素材，文件都在。
+					已检查 {{ result.ok_count }} 条本地素材，未发现缺失。
 				</span>
 				<span v-else>
-					发现 {{ result.missing_count }} 条缺失素材
-					（共 {{ result.total }} 条，正常 {{ result.ok_count }} 条）。
+					{{ result.missing_count }} 处项目素材、{{ result.market_missing.length }} 处市场素材不可用。
 				</span>
 			</div>
+			<p v-if="result.external_count" class="asset-tip">另有 {{ result.external_count }} 条外链，未访问远端文件。</p>
 
 			<div v-if="result.missing_count" class="asset-section">
 				<div class="asset-section-title">缺失的文件</div>
-				<div v-for="(m, i) in result.missing" :key="'m' + i" class="asset-row">
+				<div v-for="(m, i) in result.missing" :key="'m' + i" class="asset-row asset-problem">
 					<span class="asset-kind">{{ m.kind_label }}</span>
-					<span class="asset-where">{{ m.where }}</span>
-					<span class="asset-url">{{ m.url }}</span>
+					<span class="asset-where" :title="m.where">{{ m.where }}</span>
+					<span class="asset-url" :title="m.url">{{ m.reason }} · {{ assetName(m.url) }}</span>
+					<el-button v-if="m.can_change && m.asset_kind && m.asset_kind !== 'video'"
+						size="small" @click="target = m">从库修复</el-button>
 				</div>
 			</div>
 
@@ -45,23 +48,27 @@
 				</div>
 			</div>
 
-			<p class="asset-tip">
-				缺失通常是静态文件被删/搬走，或从市场素材删除后遗留。重新上传即可修复。
-			</p>
+			<p v-if="result.missing.some(m => m.can_change && m.key?.startsWith('/static/project/'))"
+				class="asset-tip">也可以到创作页的「外观 → 素材」补传项目文件。</p>
+			<p v-if="result.market_missing.length" class="asset-tip">缺失的市场素材请在工坊中核对。</p>
 		</div>
 		<template #footer>
 			<button class="dialog-btn cancel" @click="visibleModel = false">关闭</button>
-			<button class="dialog-btn confirm" @click="runCheck">重新检查</button>
+			<button class="dialog-btn confirm" :disabled="loading" @click="runCheck">重新检查</button>
 		</template>
 	</el-dialog>
+	<AssetRelinkDialog v-if="visible && result && target" :target="target" :items="result.items"
+		:project-id="projectId" @close="target = null" @updated="runCheck" />
 </template>
 
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
+import { CircleCheck, TriangleAlert } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import { checkProjectAssets } from '@/api/asset'
-import type { AssetCheckResult } from '@/api/asset'
+import type { AssetCheckResult, AssetItem } from '@/api/asset'
+import { assetName } from '@/utils/assetLibrary'
+import { useHealthReport } from '@/composables/project/useHealthReport'
+import AssetRelinkDialog from '../AssetRelinkDialog.vue'
 
 const props = defineProps<{
 	visible: boolean
@@ -77,28 +84,23 @@ const visibleModel = computed({
 	set: (value: boolean) => emit('update:visible', value),
 })
 
-const loading = ref(false)
-const result = ref<AssetCheckResult | null>(null)
-
-// 体检结果只在弹窗打开时拉取，关闭后保留上一次结果
-const runCheck = async () => {
-	loading.value = true
-	result.value = null
-	try {
-		result.value = await checkProjectAssets(props.projectId)
-	} catch (error) {
-		console.error('素材体检失败:', error)
-		ElMessage.error('素材体检失败，请稍后重试')
-	} finally {
-		loading.value = false
-	}
+const target = ref<AssetItem | null>(null)
+const { loading, error, data: result, run } = useHealthReport<AssetCheckResult>({
+	projectId: () => props.projectId,
+	fetch: checkProjectAssets,
+	errorLabel: '素材体检失败',
+})
+const runCheck = () => {
+	target.value = null
+	void run()
 }
 
 watch(
-	() => props.visible,
-	(open: boolean) => {
+	[() => props.visible, () => props.projectId],
+	([open]) => {
 		if (open) runCheck()
-	}
+	},
+	{ immediate: true },
 )
 </script>
 
@@ -172,7 +174,7 @@ watch(
 }
 
 .asset-where {
-  flex-shrink: 0;
+  min-width: 0;
   max-width: 200px;
   color: $w-ink;
   white-space: nowrap;
@@ -213,5 +215,20 @@ watch(
   font-size: 11px;
   color: $w-ink-3;
   line-height: 1.6;
+}
+@media (max-width: 560px) {
+  .asset-row { flex-wrap: wrap; }
+  .asset-where { flex: 1 1 45%; }
+  .asset-problem {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    .asset-where, .asset-url {
+      max-width: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .asset-url { grid-column: 1 / -1; }
+    .el-button { grid-column: 1 / -1; min-height: 32px; }
+  }
 }
 </style>

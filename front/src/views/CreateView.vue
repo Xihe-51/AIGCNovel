@@ -190,6 +190,7 @@
 	import PublishWizard from '@/components/PublishWizard.vue'
 	import CreateToolPanel from '@/components/CreateToolPanel.vue'
 	import StoryCompilerDialog from '@/components/StoryCompilerDialog.vue'
+	import { provideAssetRefresh } from '@/composables/project/useAssetRefresh'
 
 	const route = useRoute()
 	const router = useRouter()
@@ -284,6 +285,10 @@
 	const onSceneUpdated = () => {
 		reloadSceneLists()
 	}
+	provideAssetRefresh(reloadSceneLists, [
+		{ editor: scriptEditor, refresh: () => { scriptReloadKey.value++ } },
+		{ editor: graphEditor, refresh: () => { graphKey.value++ } },
+	])
 
 	const onSceneDeleted = (sceneId: string) => {
 		graphKey.value += 1

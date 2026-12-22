@@ -1,7 +1,7 @@
 """本地素材由草稿、导入副本和历史版本按 URL 共用，修改时仅切换本项目草稿。"""
 import json
 import os
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from sqlalchemy import or_, select, union_all
 
@@ -42,12 +42,14 @@ def local_path(url):
     """只返回 static 目录内的相对路径；去除前端刷新缓存时添加的查询参数。"""
     try:
         parsed = urlsplit(str(url or '').strip().replace('\\', '/'))
+        path = unquote(parsed.path, errors='strict').replace('\\', '/').removeprefix('./').lstrip('/')
     except ValueError:
         return ''
-    path = parsed.path.lstrip('/')
-    if parsed.scheme or parsed.netloc or not path.startswith('static/') or '..' in path.split('/'):
+    if parsed.scheme or parsed.netloc or not path.startswith('static/'):
         return ''
-    return path[len('static/'):].lstrip('/')
+    if any(part in ('', '.', '..') or '\x00' in part for part in path.split('/')):
+        return ''
+    return path[len('static/'):]
 
 
 def _snapshot_urls(snapshot):
@@ -110,8 +112,12 @@ def _unlink(root, name):
         os.remove(path)
 
 
-def replace_draft_url(project_id, old, new):
-    """所有草稿引用一起改，其他项目与只读快照继续使用旧文件。"""
+def replace_draft_urls(project_id, aliases, new):
+    """只改当前草稿。按原地址精确比对，避免 MySQL 忽略文件名大小写造成误替换。"""
+    aliases = set(aliases)
+    if not aliases:
+        return 0
+    changed = 0
     chars = select(m.Character.character_id).where(m.Character.project_id == project_id)
     avatars = select(m.CharacterAvatar.avatar_id).where(m.CharacterAvatar.character_id.in_(chars))
     for column in _DRAFT_URLS:
@@ -122,11 +128,18 @@ def replace_draft_url(project_id, old, new):
             scope = model.avatar_id.in_(avatars)
         else:
             scope = model.project_id == project_id
-        model.query.filter(scope, column == old).update({column: new}, synchronize_session=False)
-    matches = or_(*(column == old for column in _DIRECTIVE_URLS))
-    for directive in m.ContentDirective.query.filter_by(project_id=project_id).filter(matches):
+        rows = model.query.filter(scope, column.in_(aliases)).with_for_update().populate_existing()
+        for row in rows:
+            if getattr(row, column.key) in aliases:
+                setattr(row, column.key, new)
+                changed += 1
+    matches = or_(*(column.in_(aliases) for column in _DIRECTIVE_URLS))
+    rows = m.ContentDirective.query.filter_by(project_id=project_id).filter(matches)
+    for directive in rows.with_for_update().populate_existing():
         payload = dict(directive.payload)
+        changed += sum(url in aliases for url in directive_urls(payload))
         for key in _DIRECTIVE_KEYS:
-            if payload.get(key) == old:
+            if isinstance(payload.get(key), str) and payload[key] in aliases:
                 payload[key] = new
         directive.payload = payload
+    return changed

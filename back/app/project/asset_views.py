@@ -11,7 +11,7 @@
    把 `/static/...` 映射到磁盘路径并判断存在性，列出缺失项；
 2. 汇总该项目引用的市场素材（含引用计数），并给出文件状态。
 
-路由：GET /project/assets/check/<project_id>（仅作者本人可读）
+路由：GET /project/assets/check/<project_id>（项目成员可读）
 """
 import os
 import shutil
@@ -19,6 +19,7 @@ from collections import Counter
 from uuid import uuid4
 
 from flask import jsonify, request
+from sqlalchemy import func
 from werkzeug.utils import secure_filename
 
 from .. import db
@@ -26,8 +27,10 @@ from ..models import Character, CharacterAvatar, CharacterAvatarLayer, Scene, Sc
     ProjectCG, ContentDirective, MarketResource, ResourceReference, AIGeneration
 from ..security import current_user_id
 from . import project
-from .asset_files import directive_urls, local_path, media_folder, referenced_files, replace_draft_url
-from .permissions import ROLE_EDITOR
+from .asset_files import directive_urls, local_path, media_folder, referenced_files
+from .asset_inspection import asset_key, duplicate_report, inspect_asset, local_file
+from .asset_repair import AssetError, prepare_target, relink, store_upload
+from .permissions import ROLE_EDITOR, can_manage, can_write, resolve_project_role
 from .save_views import _owned_project
 
 # app/static 的绝对路径：不依赖进程工作目录
@@ -49,16 +52,12 @@ KIND_LABELS = {
 
 def _disk_path(url):
     """把落库的 URL 映射为磁盘路径；外链（http/https）返回 None。"""
-    rel = local_path(url)
-    return os.path.join(STATIC_ROOT, rel) if rel else None
+    return local_file(STATIC_ROOT, url)
 
 
 def _status_of(url):
     """ok / missing / external。"""
-    path = _disk_path(url)
-    if path is None:
-        return 'external'
-    return 'ok' if os.path.exists(path) else 'missing'
+    return inspect_asset(STATIC_ROOT, url)['status']
 
 
 def _collect_items(project_row):
@@ -81,32 +80,38 @@ def _collect_items(project_row):
         add('music', f'场景「{s.title}」音乐', s.music_url, scene_id=s.scene_id)
 
     avatar_names = {}
-    for c in Character.query.filter_by(project_id=project_id).all():
-        avatars = CharacterAvatar.query.filter_by(character_id=c.character_id).all()
-        for a in avatars:
-            avatar_names[a.avatar_id] = c.name
-            add('avatar', f'角色「{c.name}」立绘（{a.avatar_type}）', a.image_url,
-                character_id=c.character_id, avatar_id=a.avatar_id)
+    avatars = (db.session.query(CharacterAvatar, Character.name)
+               .join(Character, CharacterAvatar.character_id == Character.character_id)
+               .filter(Character.project_id == project_id)
+               .order_by(CharacterAvatar.character_id, CharacterAvatar.avatar_id))
+    for a, name in avatars:
+        avatar_names[a.avatar_id] = name
+        add('avatar', f'角色「{name}」立绘（{a.avatar_type}）', a.image_url,
+            character_id=a.character_id, avatar_id=a.avatar_id)
 
     if avatar_names:
         for layer in CharacterAvatarLayer.query.filter(CharacterAvatarLayer.avatar_id.in_(avatar_names)):
             add('avatar', f'角色「{avatar_names[layer.avatar_id]}」差分层（{layer.layer_name or layer.layer_id}）',
                 layer.image_url, avatar_id=layer.avatar_id, layer_id=layer.layer_id)
 
-    for ct in ScriptContent.query.filter_by(project_id=project_id).all():
-        add('voice', f'节点 #{ct.content_id} 配音', ct.voice_url, content_id=ct.content_id)
+    lines = (db.session.query(ScriptContent.content_id, ScriptContent.scene_id, ScriptContent.voice_url)
+             .filter(ScriptContent.project_id == project_id))
+    node_scenes = {}
+    for cid, sid, voice in lines:
+        node_scenes[cid] = sid
+        add('voice', f'节点 #{cid} 配音', voice, content_id=cid, scene_id=sid)
 
     for cg in ProjectCG.query.filter_by(project_id=project_id).all():
         add('cg', f'CG「{cg.title}」', cg.image_url, cg_id=cg.cg_id)
 
     for b in BranchPath.query.filter_by(project_id=project_id).all():
         add('choice', f'选项配图（节点 #{b.source_content_id}）', b.image_url,
-            path_id=b.path_id, content_id=b.source_content_id)
+            path_id=b.path_id, content_id=b.source_content_id, scene_id=node_scenes.get(b.source_content_id))
 
     for d in ContentDirective.query.filter_by(project_id=project_id).all():
         for url in directive_urls(d.payload):
             add('directive', f'演出指令 #{d.directive_id}（{d.directive_type}）',
-                url, directive_id=d.directive_id, content_id=d.content_id)
+                url, directive_id=d.directive_id, content_id=d.content_id, scene_id=node_scenes.get(d.content_id))
 
     return items
 
@@ -114,26 +119,20 @@ def _collect_items(project_row):
 def _collect_unreferenced(project_id, known_urls):
     """项目素材目录里存在、但没有被任何字段引用的文件（市场入库/手工上传后可见）。"""
     root = os.path.join(STATIC_ROOT, 'project', str(project_id))
-    if not os.path.isdir(root):
+    if not os.path.isdir(root) or os.path.realpath(root) != os.path.abspath(root):
         return []
 
-    image_ext = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}
-    audio_ext = {'mp3', 'wav', 'ogg'}
     out = []
     for dirpath, _, filenames in os.walk(root):
         for fn in filenames:
             if fn.startswith('.'):
                 continue
-            ext = os.path.splitext(fn)[1].lower().lstrip('.')
-            if ext in image_ext:
-                asset_kind = 'image'
-            elif ext in audio_ext:
-                asset_kind = 'audio'
-            else:
+            asset_kind = media_folder(os.path.splitext(fn)[1])
+            if asset_kind not in ('image', 'audio'):
                 continue
             full = os.path.join(dirpath, fn)
             url = '/static/' + os.path.relpath(full, STATIC_ROOT).replace('\\', '/')
-            if url in known_urls:
+            if url in known_urls or _status_of(url) != 'ok':
                 continue
             out.append({
                 'kind': 'unreferenced',
@@ -160,6 +159,10 @@ def _collect_market_references(project_id):
     rows = (db.session.query(ResourceReference, MarketResource)
             .join(MarketResource, MarketResource.resource_id == ResourceReference.resource_id)
             .filter(ResourceReference.project_id == project_id).all())
+    ids = {res.resource_id for _, res in rows}
+    counts = dict(db.session.query(ResourceReference.resource_id, func.count())
+                  .filter(ResourceReference.resource_id.in_(ids))
+                  .group_by(ResourceReference.resource_id).all()) if ids else {}
     out = []
     for ref, res in rows:
         out.append({
@@ -169,10 +172,43 @@ def _collect_market_references(project_id):
             'resource_type': res.resource_type,
             'file_url': res.file_url,
             'status': _status_of(res.file_url),
-            'reference_count': ResourceReference.query.filter_by(
-                resource_id=res.resource_id).count(),
+            'reference_count': counts.get(res.resource_id, 0),
         })
     return out
+
+
+def _inventory(row):
+    items = _collect_items(row)
+    usage = Counter(asset_key(it['url']) for it in items)
+    items.extend(_collect_unreferenced(row.project_id, usage))
+    role = resolve_project_role(row, current_user_id())
+    editable = can_write(role)
+    # 封面可能和背景、立绘共用文件；合并操作会同时改动所有位置。
+    protected = asset_key(row.cover_url) if row.cover_url and not can_manage(role) else None
+    for item in items:
+        key = asset_key(item['url'])
+        item.update(key=key, usage_count=usage[key],
+                    can_change=editable and key != protected and usage[key] > 0)
+    return items
+
+
+def _inspect_items(items):
+    """同一地址可能用于数百条台词，每次检查只读取一遍文件状态。"""
+    checked = {}
+    for item in items:
+        key = item.get('key') or asset_key(item['url'])
+        if key not in checked:
+            checked[key] = inspect_asset(STATIC_ROOT, item['url'])
+        item.update(checked[key])
+        yield item
+
+
+@project.route('/assets/duplicates/<int:project_id>', methods=['GET'])
+def check_duplicates(project_id):
+    row, err = _owned_project(project_id)
+    if err:
+        return err
+    return jsonify(success=True, data=duplicate_report(STATIC_ROOT, project_id, _inventory(row)))
 
 
 @project.route('/assets/check/<int:project_id>', methods=['GET'])
@@ -182,16 +218,12 @@ def check_project_assets(project_id):
     if err:
         return err
 
-    items = _collect_items(row)
-    known_urls = {it['url'] for it in items}
-    unreferenced = _collect_unreferenced(project_id, known_urls)
-    items.extend(unreferenced)
+    items = _inventory(row)
     missing = []
     ok_count = 0
     external_count = 0
-    for it in items:
-        status = _status_of(it['url'])
-        it['status'] = status
+    for it in _inspect_items(items):
+        status = it['status']
         if status == 'ok':
             ok_count += 1
         elif status == 'external':
@@ -201,11 +233,6 @@ def check_project_assets(project_id):
 
     market = _collect_market_references(project_id)
     market_missing = [m for m in market if m['status'] == 'missing']
-
-    # 同一文件被多个字段复用时的引用计数（未引用文件为 0）
-    usage = Counter(it['url'] for it in items if it.get('kind') != 'unreferenced')
-    for it in items:
-        it['usage_count'] = usage.get(it['url'], 0)
 
     return jsonify({
         'success': True,
@@ -219,54 +246,38 @@ def check_project_assets(project_id):
             'healthy': not missing and not market_missing,
             'missing': missing,
             'items': items,
-            'unreferenced_count': len(unreferenced),
+            'unreferenced_count': sum(it['kind'] == 'unreferenced' for it in items),
             'market_references': market,
             'market_missing': market_missing,
         },
     })
 
 
-def _replacement_target(row, url):
-    """旧工程包仍指向原工程时，只接收新文件写入本项目，不能改原文件。"""
-    rel = local_path(url)
-    root = os.path.join(STATIC_ROOT, 'project', str(row.project_id))
-    if rel.startswith(f'project/{row.project_id}/'):
-        target = os.path.abspath(os.path.join(STATIC_ROOT, rel))
-        if os.path.realpath(target) == target:
-            return target, False
-    elif rel.startswith('project/'):
-        ext = os.path.splitext(rel)[1].lower()
-        folder = media_folder(ext)
-        if folder and any(item['url'] == url for item in _collect_items(row)):
-            target = os.path.abspath(os.path.join(root, folder, uuid4().hex + ext))
-            if os.path.realpath(target) == target:
-                return target, True
-    return None, False
+@project.errorhandler(AssetError)
+def _asset_error(error):
+    db.session.rollback()
+    return jsonify(success=False, message=str(error)), error.status
 
 
-def _store_asset(project_id, url, target, source, *, relink=False):
-    """补传缺失文件时恢复原地址。替换已有文件时写新地址，旧版仍读取原文件。"""
-    directory = os.path.dirname(target)
-    os.makedirs(directory, exist_ok=True)
+@project.route('/assets/relink/<int:project_id>', methods=['POST'])
+def relink_project_asset(project_id):
+    """将失效或重复的草稿引用指向素材库里已有的文件。"""
+    row, err = _owned_project(project_id, ROLE_EDITOR)
+    if err:
+        return err
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise AssetError('请选择要修复的素材')
+    mode = data.get('mode')
+    items = _inventory(row)
+    target = prepare_target(row, current_user_id(), str(data.get('target_url') or '').strip(),
+                            items, data.get('usage_count'), missing_link=mode == 'missing')
+    source = str(data.get('source_url') or '').strip()
     try:
-        dest = open(target, 'xb')
-    except FileExistsError:
-        filename = uuid4().hex + os.path.splitext(target)[1]
-        dest = open(os.path.join(directory, filename), 'xb')
-
-    try:
-        with dest:
-            shutil.copyfileobj(source, dest)
-        if dest.name == target and not relink:
-            return url
-        new_url = '/static/' + os.path.relpath(dest.name, STATIC_ROOT).replace(os.sep, '/')
-        replace_draft_url(project_id, url, new_url)
-        db.session.commit()
-        return new_url
-    except Exception:
-        db.session.rollback()
-        os.remove(dest.name)
-        raise
+        url = relink(STATIC_ROOT, target, source, items, mode)
+    except OSError:
+        raise AssetError('无法读取文件，请刷新素材库后重试', 409)
+    return jsonify(success=True, data={'url': url, 'updated_count': target.count})
 
 
 @project.route('/assets/replace/<int:project_id>', methods=['POST'])
@@ -274,7 +285,7 @@ def replace_project_asset(project_id):
     """
     替换草稿内所有使用该素材的位置，保留其他项目和历史版本的文件。
 
-    仅允许替换 /static/project/<project_id>/ 下的文件，避免越权覆盖其他项目/系统文件。
+    仅在本项目目录补传或新建文件，旧副本引用原项目时也不会覆盖原文件。
     """
     row, err = _owned_project(project_id, ROLE_EDITOR)
     if err:
@@ -287,20 +298,12 @@ def replace_project_asset(project_id):
     if not file or not file.filename:
         return jsonify({'success': False, 'message': '请选择要上传的文件'}), 400
 
-    target, relink = _replacement_target(row, url)
-    if not target:
-        return jsonify({'success': False, 'message': '该素材不属于当前项目，无法替换'}), 400
-
-    ext = os.path.splitext(target)[1].lower()
-    if not ext:
-        return jsonify({'success': False, 'message': '素材地址缺少扩展名'}), 400
-
+    target = prepare_target(row, current_user_id(), url, _collect_items(row), request.form.get('usage_count'))
     try:
-        url = _store_asset(project_id, url, target, file.stream, relink=relink)
-    except OSError as e:
-        return jsonify({'success': False, 'message': f'写入文件失败：{e}'}), 500
-
-    return jsonify({'success': True, 'data': {'url': url}, 'message': '素材已替换'})
+        url = store_upload(STATIC_ROOT, target, file.stream, file.filename)
+    except OSError:
+        raise AssetError('写入素材失败，请检查磁盘和目录权限', 500)
+    return jsonify(success=True, data={'url': url, 'updated_count': target.count}, message='素材已替换')
 
 
 AI_ASSET_TYPES = {'image': 'image', 'music': 'music', 'voice': 'voice'}
@@ -352,10 +355,7 @@ def import_ai_asset(project_id):
     if not target_url or not source_url:
         return jsonify({'success': False, 'message': '缺少目标或来源地址'}), 400
 
-    target, relink = _replacement_target(row, target_url)
-    if not target:
-        return jsonify({'success': False, 'message': '目标素材不属于当前项目'}), 400
-
+    target = prepare_target(row, current_user_id(), target_url, _collect_items(row), data.get('usage_count'))
     source_path = _disk_path(source_url)
     if not source_path:
         return jsonify({'success': False, 'message': '来源必须是本机 AI 素材'}), 400
@@ -364,6 +364,7 @@ def import_ai_asset(project_id):
     allowed_roots = [
         os.path.abspath(os.path.join(STATIC_ROOT, 'images', str(uid))),
         os.path.abspath(os.path.join(STATIC_ROOT, 'music', str(uid))),
+        os.path.abspath(os.path.join(STATIC_ROOT, 'voice', str(uid))),
     ]
     source = os.path.abspath(source_path)
     if not any(source.startswith(root + os.sep) for root in allowed_roots):
@@ -373,13 +374,13 @@ def import_ai_asset(project_id):
 
     try:
         with open(source, 'rb') as stream:
-            target_url = _store_asset(project_id, target_url, target, stream, relink=relink)
+            target_url = store_upload(STATIC_ROOT, target, stream, source)
     except OSError as e:
         return jsonify({'success': False, 'message': f'复制失败：{e}'}), 500
 
     return jsonify({
         'success': True,
-        'data': {'url': target_url, 'source_url': source_url},
+        'data': {'url': target_url, 'source_url': source_url, 'updated_count': target.count},
         'message': '已从 AI 历史导入',
     })
 
@@ -404,15 +405,12 @@ def import_market_asset(project_id):
     source_path = _disk_path(res.file_url)
     if not source_path:
         return jsonify({'success': False, 'message': '仅支持导入本站素材'}), 400
-    if not os.path.isfile(source_path):
+    if _status_of(res.file_url) != 'ok':
         return jsonify({'success': False, 'message': '素材文件已丢失'}), 404
 
     ext = os.path.splitext(source_path)[1].lower().lstrip('.')
-    if ext in {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'}:
-        sub_folder = 'image'
-    elif ext in {'mp3', 'wav', 'ogg'}:
-        sub_folder = 'audio'
-    else:
+    sub_folder = media_folder('.' + ext)
+    if sub_folder not in ('image', 'audio'):
         return jsonify({'success': False, 'message': '该素材格式不支持入库'}), 400
 
     base = secure_filename(os.path.splitext(os.path.basename(source_path))[0]) or 'asset'

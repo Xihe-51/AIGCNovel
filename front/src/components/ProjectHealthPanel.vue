@@ -38,12 +38,14 @@
 			<div class="hp-note" v-if="!loading && healthy">一切正常，可以发布。</div>
 
 			<section v-if="missingAssets.length" class="hp-section">
-				<h4 class="hp-section-title">缺失素材</h4>
+				<h4 class="hp-section-title">缺失素材
+					<button type="button" class="hp-run" @click="emit('repair-assets')">去素材库修复</button>
+				</h4>
 				<div
 					v-for="(m, i) in missingAssets"
 					:key="'m' + i"
 					class="hp-item hp-item-bad"
-					@click="locate(m.scene_id, null)"
+					@click="locate(m.scene_id, m.content_id ?? null)"
 				>
 					<span class="hp-item-tag">{{ m.kind_label }}</span>
 					<span class="hp-item-text">{{ m.where }}</span>
@@ -123,6 +125,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+	(e: 'repair-assets'): void
 	(e: 'locate', sceneId: number, contentId: number | null): void
 }>()
 
