@@ -6,7 +6,7 @@ from .. import db
 from ..models import (BranchPath, Character, Ending, ProjectCG, ProjectVariable,
                       Scene, SceneChapter, ScriptContent, StoryChapter)
 from . import project
-from .asset_views import _collect_items, _collect_unreferenced, _status_of
+from .asset_views import _inspect_items, _inventory
 from .save_views import _owned_project
 
 # 中文阅读速度按 350 字/分钟估算
@@ -76,9 +76,8 @@ def project_overview(project_id):
 
     ungrouped_ids = [sid for sid in scene_ids if sid not in assigned_scene_ids]
 
-    items = _collect_items(row)
-    unreferenced = _collect_unreferenced(project_id, {it['url'] for it in items})
-    missing = [it for it in items if _status_of(it['url']) == 'missing']
+    items = _inventory(row)
+    missing = [it for it in _inspect_items(items) if it['status'] == 'missing']
 
     return jsonify({
         'success': True,
@@ -96,7 +95,7 @@ def project_overview(project_id):
             'cg_count': ProjectCG.query.filter_by(project_id=project_id).count(),
             'character_count': Character.query.filter_by(project_id=project_id).count(),
             'variable_count': ProjectVariable.query.filter_by(project_id=project_id).count(),
-            'asset_total': len(items) + len(unreferenced),
+            'asset_total': len(items),
             'asset_missing': len(missing),
             'chapters': chapter_rows,
             'ungrouped': {

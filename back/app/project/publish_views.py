@@ -5,7 +5,7 @@ from flask import jsonify, request
 from .. import db
 from ..models import Ending, Project, Scene, ScriptContent
 from . import project
-from .asset_views import _collect_items, _status_of
+from .asset_views import _collect_items, _inspect_items
 from .branch_service import validate_project_story
 from .line_review import review_status
 from .permissions import ROLE_OWNER
@@ -17,9 +17,10 @@ from .save_views import _owned_project
 def _asset_issues(project_row):
     items = _collect_items(project_row)
     missing = []
-    for it in items:
-        if _status_of(it['url']) == 'missing':
+    for it in _inspect_items(items):
+        if it['status'] == 'missing':
             missing.append({
+                'reason': it['reason'],
                 'where': it.get('where') or it.get('kind_label') or it['url'],
                 'url': it['url'],
                 'kind': it.get('kind'),
@@ -129,7 +130,7 @@ def build_publish_check(project_id, project_row):
         issues.append({
             'level': 'error',
             'code': 'ASSET_MISSING',
-            'message': f'素材丢失：{m["where"]}',
+            'message': f'{m["where"]} · {m["reason"]}',
             'detail': m,
         })
 
