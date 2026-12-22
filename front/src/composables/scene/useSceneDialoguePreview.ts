@@ -69,6 +69,7 @@ export interface SceneDialoguePreviewContext {
   currentDialogueIndex: Ref<number>
   focusedContentId: Ref<number | null>
   focusContentId: () => number | null
+  onFocus?: (contentId: number) => void
   getCharacterName: (characterId: any) => string
 }
 
@@ -96,11 +97,13 @@ export function useSceneDialoguePreview(ctx: SceneDialoguePreviewContext) {
     if (index < 0) return
     currentDialogueIndex.value = index
     focusedContentId.value = Number(contentId)
+    ctx.onFocus?.(Number(contentId))
     clearTimeout(focusPulseTimer)
     focusPulseTimer = setTimeout(() => { focusedContentId.value = null }, FOCUS_PULSE_MS)
     await nextTick()
     const el = document.querySelector(`.dialogue-editor-item[data-content-id="${contentId}"]`)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    // 带多个分支的卡片可能高于屏幕。定位到开头才能看见台词和入口按钮。
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   watch(

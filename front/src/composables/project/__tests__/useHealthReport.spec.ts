@@ -102,3 +102,20 @@ describe('useHealthReport', () => {
     expect(state.loading.value).toBe(false)
   })
 })
+
+it('切换项目后允许立即推演，旧响应不覆盖新结果，也不重置新请求状态', async () => {
+  let projectId = 7
+  let finish!: (value: string) => void
+  const state = makeState({
+    projectId: () => projectId,
+    fetch: id => id === 7 ? new Promise<string>(resolve => { finish = resolve }) : Promise.resolve('当前报告'),
+  })
+  const old = state.run()
+  projectId = 9
+  await state.run()
+  expect(state.data.value).toBe('当前报告')
+  finish('上一份报告')
+  await old
+  expect(state.data.value).toBe('当前报告')
+  expect(state.loading.value).toBe(false)
+})

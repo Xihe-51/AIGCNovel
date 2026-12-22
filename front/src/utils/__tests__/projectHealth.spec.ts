@@ -116,10 +116,13 @@ describe('buildHealthReport', () => {
 })
 
 describe('stopReasonLabel', () => {
-  it('映射四种终止原因', () => {
+  it('区分循环、推演上限和未能进入剧情等原因', () => {
     expect(stopReasonLabel('ending')).toBe('达成结局')
     expect(stopReasonLabel('dropoff')).toBe('中途流失')
     expect(stopReasonLabel('dead_end')).toBe('走进死路')
+    expect(stopReasonLabel('cycle')).toBe('重复同一路线')
+    expect(stopReasonLabel('max_steps')).toBe('已达推演上限')
+    expect(stopReasonLabel('no_content')).toBe('无可播放内容')
     expect(stopReasonLabel('other')).toBe('未达结局')
   })
 })

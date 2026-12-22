@@ -144,6 +144,7 @@ const createPreview = (options: {
   const currentDialogueIndex = ref(options.index ?? 0)
   const focusedContentId = ref<any>(null)
   const externalFocus = ref<any>(options.focusContentId ?? null)
+  const onFocus = vi.fn()
   const getCharacterName = vi.fn((characterId: any) => (characterId === 'c1' ? '小林' : '旁白'))
   const { result, wrapper } = withSetup(() => useSceneDialoguePreview({
     dialogues,
@@ -151,10 +152,12 @@ const createPreview = (options: {
     currentDialogueIndex,
     focusedContentId,
     focusContentId: () => externalFocus.value,
+    onFocus,
     getCharacterName,
   }))
   return {
     preview: result,
+    onFocus,
     dialogues,
     characters,
     currentDialogueIndex,
@@ -253,6 +256,21 @@ describe('useSceneDialoguePreview', () => {
 
     expect(currentDialogueIndex.value).toBe(2)
     expect(focusedContentId.value).toBe(13)
+  })
+
+  it('仅在找到台词后回报定位，允许再次请求同一台词', async () => {
+    const { preview, onFocus, externalFocus, currentDialogueIndex } = mountPreview()
+    await preview.focusDialogueByContentId(999)
+    expect(onFocus).not.toHaveBeenCalled()
+    onFocus.mockImplementation(() => { externalFocus.value = null })
+    for (let i = 0; i < 2; i++) {
+      currentDialogueIndex.value = 0
+      externalFocus.value = 12
+      await nextTick()
+      expect(currentDialogueIndex.value).toBe(1)
+      expect(externalFocus.value).toBeNull()
+    }
+    expect(onFocus.mock.calls).toEqual([[12], [12]])
   })
 
   it('nextDialogue 下标前移，到底后不再变化', () => {

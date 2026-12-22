@@ -68,6 +68,17 @@ def test_long_story_check_and_publish(client, make_user, make_project, bearer):
     assert data['validation']['ok']
     assert data['validation']['summary']['reachable_nodes'] == 1200
 
+    simulated = client.get(f'/project/story_regression/{pid}', headers=headers)
+    assert simulated.status_code == 200
+    summary = simulated.get_json()['data']['summary']
+    assert summary['state_count'] == summary['node_visited'] == 1200
+    assert summary['path_count'] == 1 and summary['capped'] is False
+
+    patrol = client.get(f'/project/story_patrol/{pid}', headers=headers).get_json()['data']
+    assert patrol['summary']['path_count'] == 1 and patrol['summary']['dead_end_paths'] == 1
+    assert patrol['paths'][0]['length'] == 1200 and patrol['paths'][0]['truncated']
+    assert len(patrol['paths'][0]['nodes']) == 40
+
     validation = client.post(f'{graph_url}/validate', headers=headers)
     assert validation.status_code == 200
     assert validation.get_json()['data']['summary'] == data['validation']['summary']

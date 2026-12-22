@@ -11,83 +11,11 @@
 from ..models import (BranchPath, Character, CharacterAvatar, ContentDirective, ContentEffect,
                       Ending, ProjectVariable, Scene, SceneLock, ScriptContent)
 
-OP_LABELS = {'>': '>', '>=': '≥', '<': '<', '<=': '≤', '==': '=', '!=': '≠'}
+from .story_runtime import (_clamp, _int, _snippet, condition_text, ending_hit, eval_condition,
+                            first_playable, play_step)
+from .route_search import control_variables, search_routes
+
 MAX_STEPS = 800
-
-
-def _int(value, default=0):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _snippet(text, size=40):
-    t = (text or '').replace('\n', ' ').strip()
-    return t[:size] + ('…' if len(t) > size else '')
-
-
-def _clamp(var_def, value):
-    n = _int(value, var_def['initial'])
-    if var_def['min'] is not None:
-        n = max(int(var_def['min']), n)
-    if var_def['max'] is not None:
-        n = min(int(var_def['max']), n)
-    return n
-
-
-def eval_condition(cond, values, var_defs):
-    if not isinstance(cond, dict):
-        return True
-    items = cond.get('items')
-    if isinstance(items, list):
-        items = [i for i in items if isinstance(i, dict) and i.get('variable')]
-        if not items:
-            return True
-        if cond.get('mode') == 'or':
-            return any(_eval_single(i, values, var_defs) for i in items)
-        return all(_eval_single(i, values, var_defs) for i in items)
-    return _eval_single(cond, values, var_defs)
-
-
-def _eval_single(cond, values, var_defs):
-    if not isinstance(cond, dict):
-        return True
-    name = cond.get('variable')
-    if not name or name not in var_defs:
-        return False
-    current = _int(values.get(name, var_defs[name]['initial']), var_defs[name]['initial'])
-    target = _int(cond.get('value'), None)
-    if target is None:
-        return False
-    op = cond.get('op')
-    return {
-        '>': current > target,
-        '>=': current >= target,
-        '<': current < target,
-        '<=': current <= target,
-        '==': current == target,
-        '!=': current != target,
-    }.get(op, False)
-
-
-def condition_text(cond):
-    if not isinstance(cond, dict):
-        return ''
-    items = cond.get('items') if isinstance(cond.get('items'), list) else [cond]
-    parts = []
-    for item in items:
-        if not isinstance(item, dict) or not item.get('variable'):
-            continue
-        parts.append(f"{item['variable']} {OP_LABELS.get(item.get('op'), item.get('op'))} {item.get('value')}")
-    return (' 或 ' if cond.get('mode') == 'or' else ' 且 ').join(parts)
-
-
-def ending_hit(ending, values, var_defs):
-    conds = ending.conditions or []
-    if not isinstance(conds, list):
-        return True
-    return all(_eval_single(c, values, var_defs) for c in conds if isinstance(c, dict))
 
 
 def _single_impossible(item, var_def):
@@ -130,7 +58,7 @@ def impossible_condition(cond, var_defs):
     return any(flags)
 
 
-def load_graph(project_id):
+def load_graph(project_id, *, presentation=True):
     scenes = (Scene.query.filter_by(project_id=project_id)
               .order_by(Scene.order_num.asc(), Scene.scene_id.asc()).all())
     contents = (ScriptContent.query.filter_by(project_id=project_id)
@@ -144,7 +72,8 @@ def load_graph(project_id):
         for ni, node in enumerate(by_scene.get(int(scene.scene_id), [])):
             position[int(node.content_id)] = (si, ni)
 
-    branches = BranchPath.query.filter_by(project_id=project_id).all()
+    branches = (BranchPath.query.filter_by(project_id=project_id)
+                .order_by(BranchPath.path_id.asc()).all())
     branches_by_source = {}
     for b in branches:
         branches_by_source.setdefault(int(b.source_content_id), []).append(b)
@@ -164,10 +93,27 @@ def load_graph(project_id):
         if name:
             effects.setdefault(int(e.content_id), []).append((name, _int(e.delta, 0)))
 
-    endings = Ending.query.filter_by(project_id=project_id).all()
+    endings = (Ending.query.filter_by(project_id=project_id)
+               .order_by(Ending.ending_id.asc()).all())
     endings_by_content = {}
     for e in endings:
         endings_by_content.setdefault(int(e.content_id), []).append(e)
+
+    graph = {
+        'nodes': {int(c.content_id): c for c in contents if int(c.content_id) in position},
+        'scenes': scenes,
+        'contents': contents,
+        'by_scene': by_scene,
+        'position': position,
+        'branches_by_source': branches_by_source,
+        'locks': locks,
+        'var_defs': var_defs,
+        'effects': effects,
+        'endings': endings,
+        'endings_by_content': endings_by_content,
+    }
+    if not presentation:
+        return graph
 
     characters = {int(c.character_id): (c.name or '') for c in
                   Character.query.filter_by(project_id=project_id).all()}
@@ -191,70 +137,8 @@ def load_graph(project_id):
             'payload': d.payload or {},
         })
 
-    return {
-        'scenes': scenes,
-        'contents': contents,
-        'by_scene': by_scene,
-        'position': position,
-        'branches_by_source': branches_by_source,
-        'locks': locks,
-        'var_defs': var_defs,
-        'effects': effects,
-        'endings': endings,
-        'endings_by_content': endings_by_content,
-        'characters': characters,
-        'avatars': avatars,
-        'directives': directives,
-    }
-
-
-def _next_playable(graph, scene_id, start, values, skipped=None):
-    lst = graph['by_scene'].get(scene_id, [])
-    i = max(0, start)
-    var_defs = graph['var_defs']
-    while i < len(lst):
-        if eval_condition(lst[i].branch_condition, values, var_defs):
-            return i
-        if skipped is not None:
-            skipped.add(int(lst[i].content_id))
-        i += 1
-    return len(lst)
-
-
-def _first_scene(graph, start, values):
-    scenes = graph['scenes']
-    si = max(0, start)
-    while si < len(scenes):
-        sid = int(scenes[si].scene_id)
-        if not eval_condition(graph['locks'].get(sid), values, graph['var_defs']):
-            si += 1
-            continue
-        if _next_playable(graph, sid, 0, values) >= len(graph['by_scene'].get(sid, [])):
-            si += 1
-            continue
-        return si
-    return None
-
-
-def _scene_title(graph, scene_id):
-    for s in graph['scenes']:
-        if int(s.scene_id) == int(scene_id):
-            return s.title
-    return ''
-
-
-def _scene_music(graph, scene_id):
-    for s in graph['scenes']:
-        if int(s.scene_id) == int(scene_id):
-            return s.music_url or ''
-    return ''
-
-
-def _scene_background(graph, scene_id):
-    for s in graph['scenes']:
-        if int(s.scene_id) == int(scene_id):
-            return s.background_url or ''
-    return ''
+    graph.update(characters=characters, avatars=avatars, directives=directives)
+    return graph
 
 
 def _build_edges(graph):
@@ -263,7 +147,7 @@ def _build_edges(graph):
         cid = int(c.content_id)
         outs = [int(b.target_content_id) for b in graph['branches_by_source'].get(cid, [])]
         target = graph['position'].get(cid)
-        if target:
+        if target and (c.content_type != '选择' or not outs):
             si, ni = target
             sid = int(graph['scenes'][si].scene_id)
             lst = graph['by_scene'].get(sid, [])
@@ -282,15 +166,18 @@ def _reverse_distances(graph, starts):
     starts = {int(cid) for cid in starts if int(cid) in graph['position']}
     if not starts:
         return {}
-    edges = _build_edges(graph)
+    incoming = {}
+    for src, targets in _build_edges(graph).items():
+        for target in targets:
+            incoming.setdefault(target, []).append(src)
     dist = {cid: 0 for cid in starts}
     queue = list(dist.keys())
     head = 0
     while head < len(queue):
         cur = queue[head]
         head += 1
-        for src, targets in edges.items():
-            if cur in targets and src not in dist:
+        for src in incoming.get(cur, []):
+            if src not in dist:
                 dist[src] = dist[cur] + 1
                 queue.append(src)
     return dist
@@ -301,92 +188,61 @@ def ending_distances(graph):
     return _reverse_distances(graph, graph['endings_by_content'].keys())
 
 
-def _make_target_picker(dist):
-    def pick(options, _ctx):
-        best = None
-        best_score = None
-        for opt in options:
-            d = dist.get(int(opt['target_content_id']))
-            score = d if d is not None else 10 ** 6
-            if best_score is None or score < best_score:
-                best, best_score = opt, score
-        return best
-    return pick
-
-
 def walk_route(graph, choice_picker=None, patience=0, max_steps=None,
                include_directives=False, global_visit=None, global_pick=None,
-               default_first_choice=True, target_ending_id=None):
+               default_first_choice=True, target_ending_id=None, fixed_picker=False):
     """按运行时规则走一条代表性路线。
 
     choice_picker(options, context) → 选中的选项；不传则按顺序选第一个。
+    fixed_picker：选法只取决于当前位置和可用选项，再次进入相同状态不会改选。
     patience>0 时，连续 N 个节点没有选择就判定流失。
-    target_ending_id：尽量朝指定结局选路（用于按结局导出）。
+    target_ending_id：只导出经过实际条件与数值推演、能触发指定结局的路线。
     """
+    values = {name: d['initial'] for name, d in graph['var_defs'].items()}
+    cid = first_playable(graph, values)
     requested_ending = None
+    route, choices, ignored_options = [], [], []
+    ending = dropoff = None
+    stop_reason = 'no_content'
+    planned = None
+    plan_length = 0
     if target_ending_id:
+        target_ending_id = int(target_ending_id)
         requested_ending = next(
-            (e for e in graph.get('endings', []) if int(e.ending_id) == int(target_ending_id)), None)
-        if requested_ending and not choice_picker:
-            dist = _reverse_distances(graph, {int(requested_ending.content_id)})
-            if dist:
-                choice_picker = _make_target_picker(dist)
+            (e for e in graph['endings'] if int(e.ending_id) == target_ending_id), None)
+        search = search_routes(graph, target_ending_id)
+        if target_ending_id not in search.endings:
+            stop_reason = 'search_capped' if search.capped else 'unreachable'
+            cid = None
+        else:
+            plan_length, selected = search.route(search.endings[target_ending_id])
+            planned = iter(selected)
 
     if max_steps is None:
-        # 长篇线性项目也要能走完：上限随节点数放大，但仍保留硬上限保护
-        max_steps = max(MAX_STEPS, len(graph['contents']) + 50)
+        max_steps = max(MAX_STEPS, len(graph['contents']) + 50, plan_length)
 
-    initial = {name: d['initial'] for name, d in graph['var_defs'].items()}
-    start_si = _first_scene(graph, 0, initial)
-    route = []
-    choices = []
-    ignored_options = []
-    skipped = set()
-    values = dict(initial)
-    ending = None
-    stop_reason = 'no_content'
-    dropoff = None
-
-    if start_si is None:
-        return {
-            'route': [], 'choices': [], 'ignored_options': [], 'ending': None,
-            'requested_ending': ({
-                'ending_id': int(requested_ending.ending_id),
-                'title': requested_ending.title,
-            } if requested_ending else None),
-            'stop_reason': stop_reason, 'dropoff': None,
-            'characters': graph.get('characters', {}),
-            'avatars': graph.get('avatars', {}),
-            'stats': {'node_count': 0, 'dialogue_count': 0, 'narration_count': 0,
-                      'choice_count': 0, 'char_count': 0, 'est_minutes': 0},
-        }
-
-    si, ni = start_si, 0
     stagnant = 0
-    steps = 0
-
-    while steps < max_steps:
-        steps += 1
-        sid = int(graph['scenes'][si].scene_id)
-        ni = _next_playable(graph, sid, ni, values, skipped)
-
-        if ni >= len(graph['by_scene'].get(sid, [])):
-            nxt = _first_scene(graph, si + 1, values)
-            if nxt is None:
-                stop_reason = 'dead_end'
+    # 默认主线的选法固定。全收集读者可能再次到访时改选，只能在两次选择之间检查重复。
+    deterministic = choice_picker is None or fixed_picker
+    tracked = sorted(control_variables(graph)) if planned is None else []
+    seen = set()
+    while cid is not None and len(route) < max_steps:
+        if planned is None:
+            signature = (cid, stagnant if patience else 0, tuple(values.get(name) for name in tracked))
+            if signature in seen:
+                stop_reason = 'cycle'
                 break
-            si, ni = nxt, 0
-            continue
-
-        node = graph['by_scene'][sid][ni]
-        cid = int(node.content_id)
+            seen.add(signature)
+        node = graph['nodes'][cid]
+        scene = graph['scenes'][graph['position'][cid][0]]
+        sid = int(scene.scene_id)
         if global_visit is not None:
             global_visit.add(cid)
 
         item = {
             'content_id': cid,
             'scene_id': sid,
-            'scene_title': _scene_title(graph, sid),
+            'scene_title': scene.title,
             'content_type': node.content_type,
             'text': node.content_text,
             'emotion': getattr(node, 'emotion', None),
@@ -395,60 +251,55 @@ def walk_route(graph, choice_picker=None, patience=0, max_steps=None,
             'avatar_id': int(node.avatar_id) if node.avatar_id else None,
             'avatar_url': (graph.get('avatars', {}).get(int(node.avatar_id), {}) or {}).get('image_url', '') if node.avatar_id else '',
             'avatar_type': (graph.get('avatars', {}).get(int(node.avatar_id), {}) or {}).get('avatar_type', '') if node.avatar_id else '',
-            'scene_music': _scene_music(graph, sid),
-            'scene_background': _scene_background(graph, sid),
+            'scene_music': scene.music_url or '',
+            'scene_background': scene.background_url or '',
         }
         if include_directives:
             item['directives'] = graph['directives'].get(cid, [])
         route.append(item)
 
-        next_values = dict(values)
-        for name, delta in graph['effects'].get(cid, []):
-            next_values[name] = _clamp(graph['var_defs'][name],
-                                       next_values.get(name, graph['var_defs'][name]['initial']) + delta)
-        values = next_values
-
-        hit = [e for e in graph['endings_by_content'].get(cid, [])
-               if ending_hit(e, values, graph['var_defs'])]
-        if hit:
-            ending = {
-                'ending_id': int(hit[0].ending_id),
-                'title': hit[0].title,
-                'content_id': cid,
-            }
+        step = play_step(graph, cid, values)
+        values = step.values
+        if step.ending:
+            ending = {'ending_id': int(step.ending.ending_id), 'title': step.ending.title,
+                      'content_id': cid}
             stop_reason = 'ending'
             break
+        if not step.exits:
+            stop_reason = 'dead_end'
+            break
 
-        outs = graph['branches_by_source'].get(cid, [])
-        if node.content_type == '选择':
-            usable = [b for b in outs if eval_condition(b.conditions, values, graph['var_defs'])]
-            if not usable:
-                stop_reason = 'dead_end'
-                break
+        if step.exits[0][1] is not None:
             options = [{
-                'path_id': int(b.path_id),
-                'choice_text': b.choice_text or '',
-                'target_content_id': int(b.target_content_id),
-                'target_scene_id': (graph['position'].get(int(b.target_content_id), (None, None))[0]
-                                    if int(b.target_content_id) in graph['position'] else None),
-                'conditions': condition_text(b.conditions),
-            } for b in usable]
+                'path_id': int(edge.path_id),
+                'choice_text': edge.choice_text or '',
+                'target_content_id': target,
+                'target_scene_id': int(graph['nodes'][target].scene_id),
+                'conditions': condition_text(edge.conditions),
+            } for target, edge in step.exits]
             chosen = None
-            if choice_picker:
+            if planned is not None:
+                chosen = next(planned, None)
+            elif choice_picker:
                 chosen = choice_picker(options, {'values': dict(values), 'node': item, 'graph': graph})
-            if chosen is None and default_first_choice:
-                chosen = usable[0]
+            if chosen is None and default_first_choice and planned is None:
+                chosen = options[0]
             if chosen is None:
                 stop_reason = 'choice_none'
                 break
-            if isinstance(chosen, dict):
-                chosen_id = int(chosen.get('path_id'))
-                target_content_id = int(chosen.get('target_content_id'))
-            else:
-                chosen_id = int(chosen.path_id)
-                target_content_id = int(chosen.target_content_id)
+            chosen_id = int(chosen['path_id'] if isinstance(chosen, dict) else chosen.path_id)
+            destination = next((target for target, edge in step.exits if int(edge.path_id) == chosen_id), None)
+            if destination is None:
+                stop_reason = 'choice_none'
+                break
+            item['chosen_path_id'] = chosen_id
+            item['chosen_text'] = next(o['choice_text'] for o in options if o['path_id'] == chosen_id)
             if global_pick is not None:
+                for opt in options:
+                    global_pick.setdefault(opt['path_id'], 0)
                 global_pick[chosen_id] = global_pick.get(chosen_id, 0) + 1
+            if not deterministic:
+                seen.clear()
             for opt in options:
                 if opt['path_id'] != chosen_id:
                     ignored_options.append(dict(opt, from_content_id=cid,
@@ -461,47 +312,18 @@ def walk_route(graph, choice_picker=None, patience=0, max_steps=None,
                 'options': options,
                 'chosen_path_id': chosen_id,
             })
-            target = graph['position'].get(int(target_content_id))
-            if not target:
-                stop_reason = 'dead_end'
-                break
-            si, ni = target
+            cid = destination
             stagnant = 0
             continue
 
-        # 普通节点：自动跳转边优先
-        auto_edge = None
-        for b in outs:
-            if (b.choice_text or '').strip():
-                continue
-            if eval_condition(b.conditions, values, graph['var_defs']):
-                auto_edge = b
-                break
-        if auto_edge is not None:
-            target = graph['position'].get(int(auto_edge.target_content_id))
-            if not target:
-                stop_reason = 'dead_end'
-                break
-            si, ni = target
-            stagnant += 1
-            continue
-
-        nxt_ni = _next_playable(graph, sid, ni + 1, values, skipped)
-        if nxt_ni < len(graph['by_scene'].get(sid, [])):
-            ni = nxt_ni
-        else:
-            nxt_si = _first_scene(graph, si + 1, values)
-            if nxt_si is None:
-                stop_reason = 'dead_end'
-                break
-            si, ni = nxt_si, 0
+        cid = step.exits[0][0]
         stagnant += 1
         if patience and stagnant >= patience:
             dropoff = dict(item)
             stop_reason = 'dropoff'
             break
 
-    if steps >= max_steps and stop_reason == 'no_content':
+    if len(route) >= max_steps and stop_reason == 'no_content':
         stop_reason = 'max_steps'
 
     chars = sum(len(str(n.get('text') or '')) for n in route)

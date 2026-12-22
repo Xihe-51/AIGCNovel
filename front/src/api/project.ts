@@ -247,49 +247,37 @@ export const exportProjectText = async (projectId: number): Promise<string> => {
   return response.data;
 };
 
-/**
- * 导出项目剧本为 Word 文档
- */
-export const exportProjectDocx = async (projectId: number): Promise<Blob> => {
-  const response = await request.get(`/project/project/${projectId}/export`, {
-    params: { format: 'docx' },
-    responseType: 'blob',
-  });
-  return response.data as Blob;
-};
+async function readExportError(body: any) {
+  try {
+    if (body instanceof Blob) body = await body.text();
+    return typeof body === 'string' ? JSON.parse(body) : body;
+  } catch { return undefined; }
+}
 
-/**
- * 导出主线小说 Word 文档
- */
-export const exportProjectNovel = async (projectId: number, endingId?: number): Promise<Blob> => {
-  const response = await request.get(`/project/project/${projectId}/export`, {
-    params: { format: 'novel_docx', ending_id: endingId || undefined },
-    responseType: 'blob',
-  });
-  return response.data as Blob;
-};
+async function exportWord(projectId: number, format: string, endingId?: number): Promise<Blob> {
+  let body: Blob;
+  try {
+    const params = endingId == null ? { format } : { format, ending_id: endingId };
+    const response = await request.get(`/project/project/${projectId}/export`, { params, responseType: 'blob' });
+    body = response.data;
+  } catch (error: any) {
+    const details = await readExportError(error?.response?.data);
+    throw new Error(details?.message || error?.message || '导出 Word 文档失败');
+  }
+  if (!(body instanceof Blob) || !body.size || /json|text\//i.test(body.type)) {
+    const details = await readExportError(body);
+    throw new Error(details?.message || '未收到有效的 Word 文档，请重试');
+  }
+  return body;
+}
 
-/**
- * 导出有声剧脚本 Word 文档
- */
-export const exportProjectAudioScript = async (projectId: number, endingId?: number): Promise<Blob> => {
-  const response = await request.get(`/project/project/${projectId}/export`, {
-    params: { format: 'audio_script', ending_id: endingId || undefined },
-    responseType: 'blob',
-  });
-  return response.data as Blob;
-};
-
-/**
- * 导出动态漫 / 短视频分镜脚本 Word 文档
- */
-export const exportProjectStoryboard = async (projectId: number, endingId?: number): Promise<Blob> => {
-  const response = await request.get(`/project/project/${projectId}/export`, {
-    params: { format: 'storyboard_docx', ending_id: endingId || undefined },
-    responseType: 'blob',
-  });
-  return response.data as Blob;
-};
+export const exportProjectDocx = (projectId: number) => exportWord(projectId, 'docx');
+export const exportProjectNovel = (projectId: number, endingId?: number) =>
+  exportWord(projectId, 'novel_docx', endingId);
+export const exportProjectAudioScript = (projectId: number, endingId?: number) =>
+  exportWord(projectId, 'audio_script', endingId);
+export const exportProjectStoryboard = (projectId: number, endingId?: number) =>
+  exportWord(projectId, 'storyboard_docx', endingId);
 
 interface MissingAsset {
   where: string
@@ -305,12 +293,7 @@ export class StaticExportError extends Error {
 
 /** 错误响应也会被 Axios 包成 Blob。保留素材位置和路径，供导出入口逐项显示。 */
 async function staticExportError(body: any, fallback: string): Promise<StaticExportError> {
-  try {
-    if (body instanceof Blob) body = await body.text();
-    if (typeof body === 'string') body = JSON.parse(body);
-  } catch {
-    return new StaticExportError(fallback, []);
-  }
+  body = await readExportError(body);
   const missing = body?.data?.missing_assets;
   return new StaticExportError(body?.message || fallback, Array.isArray(missing) ? missing : []);
 }

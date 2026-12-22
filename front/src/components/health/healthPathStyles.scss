@@ -17,12 +17,13 @@
 
 	.pt-summary {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 8px;
 		margin-bottom: 10px;
 	}
 
 	.pt-stat {
-		flex: 1;
+		flex: 1 0 70px;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
@@ -138,6 +139,11 @@
 	}
 
 	.pt-path-node {
+		cursor: pointer;
+		border: 0;
+		font: inherit;
+		color: inherit;
+		min-height: 25px;
 		max-width: 130px;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -172,6 +178,10 @@
 	}
 
 	.pt-dead {
+		border: 0;
+		background: none;
+		text-align: start;
+		width: 100%;
 		display: flex;
 		align-items: baseline;
 		gap: 7px;
@@ -210,3 +220,11 @@
 		margin-bottom: 6px;
 		line-height: 1.6;
 	}
+	.pt-intro {
+		font-size: 13px;
+		line-height: 1.6;
+		color: var(--mk-ink-2);
+		margin: 0 0 12px;
+	}
+	.pt-path-node:hover { color: var(--mk-accent-2); }
+	.pt-path-choice, .pt-path-head, .pt-cycle { overflow-wrap: anywhere; }

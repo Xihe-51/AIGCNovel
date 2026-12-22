@@ -1,0 +1,162 @@
+@use '../../views/home/homeVars' as *;
+
+:global(.el-dialog.route-report-dialog) {
+  --el-dialog-bg-color: var(--mk-shell);
+  --el-dialog-border-radius: 10px;
+  --el-text-color-primary: var(--mk-ink);
+  --el-text-color-regular: var(--mk-ink-2);
+  --el-dialog-padding-primary: clamp(14px, 3vw, 24px);
+  max-height: 92vh;
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.report {
+  color: $w-ink;
+  font: 14px/1.55 $w-font;
+  --alert: var(--mk-accent-2);
+  --good: var(--mk-sage-deep, #486c50);
+
+  p { margin: 0; }
+  .intro, .hint, .footnote, small, .empty { font-size: 12.5px; color: $w-ink-2; }
+  .intro, .hint { margin-bottom: 10px; }
+  .footnote { margin-top: 12px; }
+  .empty { padding: 16px 0; }
+  small { display: block; margin-top: 3px; }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 14px 0;
+    > div {
+      display: flex;
+      flex-direction: column;
+      background: $w-shell-2;
+      padding: 10px 14px;
+      border: 1px solid $w-line-2;
+      border-radius: 6px;
+      &.danger { background: $w-accent-soft; }
+      &.danger b { color: var(--alert); }
+    }
+    b { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    span { color: $w-ink-2; font-size: 12px; }
+  }
+  .notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    color: var(--alert);
+    background: $w-accent-soft;
+    border-radius: 5px;
+    font-size: 13px;
+    svg { margin-top: 2px; flex-shrink: 0; }
+  }
+  button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    &:focus-visible { outline: 2px solid $w-accent; outline-offset: -2px; }
+    &:disabled { cursor: default; }
+    &:enabled:hover { color: var(--alert); }
+    svg { flex-shrink: 0; }
+  }
+  .switcher {
+    display: flex;
+    gap: 8px;
+    border-bottom: 1px solid $w-line;
+    margin-bottom: 14px;
+    button {
+      position: relative;
+      color: $w-ink-2;
+      justify-content: center;
+      min-height: 42px;
+      padding: 6px 12px;
+      font-weight: 500;
+      font-size: 13px;
+      span { font-size: 12px; font-variant-numeric: tabular-nums; }
+      &[aria-pressed="true"] {
+        color: var(--alert);
+        font-weight: 650;
+        &::after {
+          content: '';
+          position: absolute;
+          background: currentColor;
+          left: 0; right: 0; bottom: -1px; height: 2px;
+        }
+      }
+    }
+  }
+  .report-body {
+    max-height: 41vh;
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    padding-right: 3px;
+  }
+  h4 {
+    font: 600 13px/1.6 $w-font;
+    color: $w-ink-2;
+    margin: 16px 0 6px;
+    &:first-child { margin-top: 0; }
+  }
+  article {
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border: 1px solid $w-line;
+    border-radius: 7px;
+    &:last-child { margin-bottom: 0; }
+  }
+  .row, .location {
+    width: 100%;
+    overflow-wrap: anywhere;
+    svg:last-child { margin-left: auto; color: $w-ink-2; }
+    &:enabled:hover svg:last-child { color: var(--alert); }
+  }
+  .location {
+    min-height: 30px;
+    padding: 0;
+    strong { font-weight: 600; }
+    small { margin: 0; white-space: nowrap; }
+    svg:first-child { color: var(--good); }
+  }
+  .row {
+    padding: 10px 6px;
+    border-bottom: 1px solid $w-line-2;
+    &:enabled:hover { background: $w-shell-2; }
+  }
+  .badge {
+    flex-shrink: 0;
+    background: var(--mk-sky-soft);
+    color: var(--mk-indigo-2);
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    &.danger { background: $w-accent-soft; color: var(--alert); }
+  }
+  @media (max-width: 560px) {
+    .metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      > div { padding: 7px 10px; }
+      b { font-size: 17px; }
+    }
+    .switcher {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 3px;
+      button { padding: 5px 0; font-size: 12px; gap: 4px; flex-wrap: wrap; }
+    }
+    .report-body { max-height: 36vh; }
+    .location small { white-space: normal; }
+    .location strong { flex: 1; }
+    article { padding: 9px; }
+    .intro, .hint, .footnote { font-size: 12px; }
+  }
+}
+:global(html.dark .route-report-dialog .report) { --alert: var(--mk-accent-3); }

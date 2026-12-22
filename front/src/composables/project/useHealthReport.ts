@@ -28,19 +28,28 @@ export function useHealthReport<T>(ctx: HealthReportContext<T>): HealthReportSta
   const loading = ref(false)
   const data = ref<T | null>(null) as Ref<T | null>
   const error = ref('')
+  let inFlight: number | undefined
+  let revision = 0
 
   const run = async () => {
-    const projectId = ctx.projectId()
-    if (!projectId || loading.value) return
+    const projectId = Number(ctx.projectId())
+    if (!projectId || inFlight === projectId) return
+    const seq = ++revision
+    const current = () => revision === seq && Number(ctx.projectId()) === projectId
+    inFlight = projectId
     loading.value = true
     error.value = ''
+    data.value = null
     try {
-      data.value = await ctx.fetch(Number(projectId))
+      const report = await ctx.fetch(projectId)
+      if (current()) data.value = report
     } catch (e: any) {
-      data.value = null
-      error.value = reportErrorMessage(ctx.errorLabel, e)
+      if (current()) error.value = reportErrorMessage(ctx.errorLabel, e)
     } finally {
-      loading.value = false
+      if (revision === seq) {
+        loading.value = false
+        inFlight = undefined
+      }
     }
   }
 

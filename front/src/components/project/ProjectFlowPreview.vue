@@ -111,7 +111,7 @@
           <TriangleAlert :size="15" aria-hidden="true" />{{ issue.message }}
         </div>
         <div v-if="!validation.errors.length && !validation.warnings.length" class="check-ok">
-          <CircleCheck :size="15" aria-hidden="true" />未发现死循环、孤立节点或未配置分支的选择节点
+          <CircleCheck :size="15" aria-hidden="true" />未发现结构回路、孤立节点或未配置分支的选择节点
         </div>
       </div>
     </div>

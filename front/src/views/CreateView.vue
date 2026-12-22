@@ -80,6 +80,7 @@
 						:paused="view !== 'script'"
 						@scene-updated="onSceneUpdated"
 						@open-graph="onOpenGraph"
+						@focused="onScriptFocused"
 					/>
 					<div v-else class="cv-empty">
 						左侧选一个场景开始创作，或点「新建场景」
@@ -219,6 +220,10 @@
 	const compilerVisible = ref(false)
 	// 全项目搜索命中的节点，传给 SceneEdit 定位并滚动
 	const focusContentId = ref<number | null>(null)
+	// 消费本次定位，留给编辑器短暂高亮。重复点击同一条结果也要能再次滚动。
+	const onScriptFocused = (id: number) => {
+		if (focusContentId.value === id) focusContentId.value = null
+	}
 	// 从脚本跳剧情图时高亮的节点
 	const graphFocusContentId = ref<number | null>(null)
 	// 窄屏工具抽屉

@@ -2,7 +2,7 @@
 	<el-dialog
 		v-model="visibleModel"
 		title="合成读者报告（规则版）"
-		width="820px"
+		width="min(820px, 94vw)"
 		append-to-body
 	>
 		<div v-if="loading" class="hp-note">正在模拟速通 / 全收集 / 恋爱线 / 低耐心四类读者…</div>
@@ -24,7 +24,7 @@
 						<template v-else>{{ stopLabel(r.stop_reason) }}</template>
 					</div>
 					<div class="sr-route">
-						<div
+						<button type="button"
 							v-for="(n, ni) in r.route"
 							:key="ni"
 							class="sr-route-node"
@@ -32,7 +32,7 @@
 						>
 							<span class="sr-route-scene">{{ n.scene_title }}</span>
 							<span class="sr-route-text">{{ n.character_name ? n.character_name + '：' : '' }}{{ n.text }}</span>
-						</div>
+						</button>
 						<div v-if="r.route_truncated" class="sr-route-more">路线过长，仅展示前 80 个节点</div>
 					</div>
 				</div>
@@ -109,14 +109,16 @@ const stopClass = stopReasonClass
 
 const locate = (sceneId?: number, contentId?: number | null) => {
 	if (!sceneId) return
+	visibleModel.value = false
 	emit('locate', Number(sceneId), contentId ?? null)
 }
 
 watch(
-	() => props.visible,
-	(open) => {
+	[() => props.visible, () => props.projectId],
+	([open]) => {
 		if (open) void run()
 	},
+	{ immediate: true },
 )
 </script>
 

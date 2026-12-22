@@ -45,11 +45,6 @@ def build_novel_docx(project_title, route_result):
         doc.add_paragraph(f"路线结局：{ending.get('title') or '未命名结局'}")
     else:
         doc.add_paragraph('路线终点：未触发结局')
-    requested = route_result.get('requested_ending')
-    if requested and not ending:
-        doc.add_paragraph(f"指定结局「{requested.get('title')}」在当前条件下不可达。")
-    elif requested and ending and int(ending.get('ending_id')) != int(requested.get('ending_id')):
-        doc.add_paragraph(f"指定结局「{requested.get('title')}」在当前条件下不可达，已导出实际路线。")
 
     current_scene_id = None
     for node in route_result.get('route', []):
@@ -58,9 +53,11 @@ def build_novel_docx(project_title, route_result):
             current_scene_id = scene_id
             doc.add_heading(node.get('scene_title') or f'场景 {scene_id}', level=1)
         text = str(node.get('text') or '').strip()
-        if not text:
+        if not text and not node.get('chosen_text'):
             continue
         if node.get('content_type') == '选择':
+            if node.get('chosen_text'):
+                text += f" → {node['chosen_text']}"
             p = doc.add_paragraph(f"【选择】{text}")
             try:
                 p.style = 'Intense Quote'
@@ -109,9 +106,11 @@ def build_audio_script_docx(project_title, route_result):
                 doc.add_paragraph(f"【停顿】{round(ms / 1000, 1)} 秒")
 
         text = str(node.get('text') or '').strip()
-        if not text:
+        if not text and not node.get('chosen_text'):
             continue
         if node.get('content_type') == '选择':
+            if node.get('chosen_text'):
+                text += f" → {node['chosen_text']}"
             doc.add_paragraph(f"【选择】{text}")
         elif node.get('character_name'):
             emotion = node.get('emotion') or detect_emotion(text)
@@ -122,11 +121,6 @@ def build_audio_script_docx(project_title, route_result):
     ending = route_result.get('ending')
     if ending:
         doc.add_paragraph(f"【结局】{ending.get('title') or '未命名结局'}")
-    requested = route_result.get('requested_ending')
-    if requested and not ending:
-        doc.add_paragraph(f"【提示】指定结局「{requested.get('title')}」在当前条件下不可达。")
-    elif requested and ending and int(ending.get('ending_id')) != int(requested.get('ending_id')):
-        doc.add_paragraph(f"【提示】指定结局「{requested.get('title')}」不可达，已导出实际路线。")
 
     buf = BytesIO()
     doc.save(buf)
@@ -199,16 +193,11 @@ def build_storyboard_docx(project_title, route_result):
     route = route_result.get('route') or []
     characters_map = route_result.get('characters') or {}
     avatars_map = route_result.get('avatars') or {}
-    choices_by_content = {int(c.get('content_id')): c for c in (route_result.get('choices') or [])
-                          if c.get('content_id') is not None}
+    # 同一选择节点可能多次经过，每次可用选项和实际点击都可能不同。
+    visits = iter(route_result.get('choices') or [])
 
     ending = route_result.get('ending')
     doc.add_paragraph('路线结局：' + (ending.get('title') if ending else '未触发结局'))
-    requested = route_result.get('requested_ending')
-    if requested and not ending:
-        doc.add_paragraph('指定结局「' + str(requested.get('title')) + '」在当前条件下不可达，已导出实际路线。')
-    elif requested and ending and int(ending.get('ending_id')) != int(requested.get('ending_id')):
-        doc.add_paragraph('指定结局「' + str(requested.get('title')) + '」不可达，已导出实际路线。')
 
     speakers = []
     for node in route:
@@ -243,7 +232,6 @@ def build_storyboard_docx(project_title, route_result):
     total_duration = 0.0
 
     for node in route:
-        cid = int(node.get('content_id') or 0)
         sid = node.get('scene_id')
         scene_changed = sid != current_scene_id
         if scene_changed:
@@ -357,7 +345,7 @@ def build_storyboard_docx(project_title, route_result):
         content_type = node.get('content_type')
         options = []
         if content_type == '选择':
-            choice = choices_by_content.get(cid) or {}
+            choice = next(visits, {}) if 'chosen_path_id' in node else {}
             options = choice.get('options') or []
             chosen_path_id = int(choice.get('chosen_path_id') or 0)
             dialogue = ['【选择】' + text]

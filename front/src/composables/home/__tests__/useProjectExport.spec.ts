@@ -59,3 +59,43 @@ describe('主页静态网页包导出', () => {
     expect(ElMessage.success).toHaveBeenCalledWith('导出成功')
   })
 })
+
+describe('按结局导出 Word', () => {
+  it.each(['novel', 'audio', 'storyboard'] as const)('%s 无法到达指定结局时展示具体原因并允许改选', async format => {
+    vi.clearAllMocks()
+    const problem = '未能触发指定结局，请检查剧情锁'
+    const blob = Object.assign(new Blob(['{}'], { type: 'application/json' }), {
+      text: async () => JSON.stringify({ message: problem }),
+    })
+    vi.mocked(request.get).mockRejectedValueOnce({ response: { status: 422, data: blob } })
+    const state = useProjectExport()
+    state.exportTarget.value = project
+    state.exportFormat.value = format
+    state.exportEndingId.value = 8
+    state.exportDialogVisible.value = true
+    await state.confirmFormatExport()
+    expect(request.get).toHaveBeenCalledWith('/project/project/5/export', {
+      responseType: 'blob', params: {
+        format: { novel: 'novel_docx', audio: 'audio_script', storyboard: 'storyboard_docx' }[format],
+        ending_id: 8,
+      },
+    })
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(ElMessage.error).toHaveBeenCalledWith(expect.stringContaining(problem))
+    expect(state.exportDialogVisible.value).toBe(true)
+    expect(state.exporting.value).toBe(false)
+    const file = new Blob(['PK'], { type: 'application/octet-stream' })
+    vi.mocked(request.get).mockResolvedValueOnce({ data: file })
+    await state.confirmFormatExport()
+    expect(downloadFile).toHaveBeenCalledWith(file, expect.stringMatching(/\.docx$/), 'docx')
+    expect(state.exportDialogVisible.value).toBe(false)
+  })
+
+  it('未收到有效文档时禁止把错误页当作 Word 下载', async () => {
+    vi.clearAllMocks()
+    vi.mocked(request.get).mockResolvedValueOnce({ data: new Blob(['not found'], { type: 'text/html' }) })
+    await useProjectExport().handleExport(project, 'docx')
+    expect(downloadFile).not.toHaveBeenCalled()
+    expect(ElMessage.error).toHaveBeenCalledWith(expect.stringContaining('未收到有效的 Word 文档'))
+  })
+})

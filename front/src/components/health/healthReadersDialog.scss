@@ -63,6 +63,8 @@
 	}
 
 	.sr-card {
+		min-width: 0;
+		overflow-wrap: anywhere;
 		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 10px;
 		padding: 9px 10px;
@@ -132,6 +134,11 @@
 	}
 
 	.sr-route-node {
+		border: 0;
+		width: 100%;
+		min-height: 25px;
+		text-align: start;
+		background: none;
 		display: flex;
 		align-items: baseline;
 		gap: 6px;

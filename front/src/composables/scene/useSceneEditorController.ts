@@ -30,7 +30,7 @@ export interface SceneEditorControllerOptions {
   sceneId: () => string
   focusContentId: () => number | null
   paused: () => boolean
-  emit: (event: 'scene-updated' | 'open-graph', ...args: any[]) => void
+  emit: (event: 'scene-updated' | 'open-graph' | 'focused', ...args: any[]) => void
 }
 
 /**
@@ -343,6 +343,11 @@ export function useSceneEditorController(options: SceneEditorControllerOptions) 
     currentDialogueIndex,
     focusedContentId,
     focusContentId,
+    onFocus: (id) => {
+      panelTab.value = 'script'
+      isPanelOpen.value = true
+      emit('focused', id)
+    },
     getCharacterName: (characterId: any) => getCharacterName(characterId),
   })
 

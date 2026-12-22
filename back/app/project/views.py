@@ -545,11 +545,19 @@ def export_project_data(project_id):
             return jsonify({'success': False, 'message': '服务器未安装 python-docx，无法导出 Word'}), 503
 
         ending_id = request.args.get('ending_id', type=int)
+        if 'ending_id' in request.args and (not ending_id or ending_id < 0):
+            return jsonify(success=False, message='请重新选择要导出的结局'), 400
         graph = load_graph(project_id)
         if ending_id and not any(int(e.ending_id) == int(ending_id) for e in graph['endings']):
             return jsonify({'success': False, 'message': '指定的结局不存在'}), 400
         route_result = walk_route(graph, include_directives=True,
                                   target_ending_id=ending_id)
+        if route_result['stop_reason'] in ('search_capped', 'max_steps'):
+            return jsonify(success=False, message='路线推演已达上限，无法确认完整路线。请在全分支试玩中检查循环与数值变化。'), 422
+        if route_result['stop_reason'] == 'cycle':
+            return jsonify(success=False, message='默认路线会重复同一段剧情，请指定结局，或检查循环中的选项。'), 422
+        if ending_id and (route_result.get('ending') or {}).get('ending_id') != ending_id:
+            return jsonify(success=False, message='从初始数值出发未能触发指定结局，请在全分支试玩中检查选项、剧情锁和结局条件。'), 422
         if not route_result.get('route'):
             return jsonify({'success': False, 'message': '项目还没有可导出的主线内容'}), 400
 

@@ -205,7 +205,7 @@ const props = defineProps({
 })
 
 // 场景标题/封面保存后通知外层刷新左栏列表
-const emit = defineEmits(['scene-updated', 'open-graph'])
+const emit = defineEmits(['scene-updated', 'open-graph', 'focused'])
 
 const {
 	pending, busy, savePending,

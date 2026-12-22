@@ -303,14 +303,14 @@
     </el-dialog>
 
     <!-- 多形态导出：选择结局/路线 -->
-    <el-dialog v-model="exportDialogVisible" title="导出多形态作品" width="460px" append-to-body>
-      <div style="font-size:12px;color:#5d6a7b;line-height:1.7;margin-bottom:10px">
+    <el-dialog v-model="exportDialogVisible" title="导出多形态作品" width="min(460px, 94vw)" append-to-body>
+      <div style="font-size:13px;color:var(--mk-ink-2);line-height:1.7;margin-bottom:10px">
         {{ exportFormat === 'novel'
           ? '按选定路线展开成线性小说。'
           : exportFormat === 'audio'
             ? '按选定路线生成有声剧脚本，包含角色、情绪、BGM、音效与停顿提示。'
-            : '按选定路线生成动态漫 / 短视频分镜表：镜号、画面、台词、情绪、镜头建议、时长与声音提示。' }}
-        不选结局时使用默认主线（遇到选择取第一个可走选项）。
+            : '按选定路线生成分镜表，包含镜号、画面、台词、情绪、镜头建议、时长与声音提示。' }}
+        指定结局后，会从初始数值出发，寻找能触发该结局的最短路线。留空则每次选第一个可走的选项。
       </div>
       <el-form label-position="top">
         <el-form-item label="导出到哪个结局">
