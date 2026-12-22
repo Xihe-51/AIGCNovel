@@ -2,12 +2,16 @@
 	<el-dialog
 		v-model="visibleModel"
 		title="自动分支巡检"
-		width="720px"
+		width="min(720px, 94vw)"
 		append-to-body
 	>
 		<div v-if="loading" class="hp-note">正在遍历所有分支…</div>
 		<div v-else-if="error" class="hp-error">{{ error }}</div>
 		<template v-else-if="data">
+			<p class="pt-intro">按剧情图连线巡检，不计算变量或剧情锁。可点节点回到剧本，验证实际走法请用「全分支试玩」。</p>
+			<p v-if="data.summary.first_line_added" class="pt-note">
+				有连线指向剧本开头。除无前驱节点外，本次也从第一句开始巡检。
+			</p>
 			<div class="pt-summary">
 				<div class="pt-stat">
 					<span class="pt-stat-num">{{ data.summary.path_count }}</span>
@@ -46,9 +50,10 @@
 					</div>
 					<div class="pt-path-flow">
 						<template v-for="(n, ni) in p.nodes" :key="ni">
-							<span class="pt-path-node" :title="`#${n.content_id} ${n.text}`">
-								{{ n.scene_title || ('#' + n.content_id) }}
-							</span>
+							<button type="button" class="pt-path-node" :title="`#${n.content_id} ${n.text}`"
+								@click="locate(n.scene_id, n.content_id)">
+								{{ n.scene_title }} #{{ n.content_id }}
+							</button>
 							<ArrowRight v-if="ni < p.nodes.length - 1" :size="14" class="pt-path-arrow" aria-hidden="true" />
 						</template>
 						<span v-if="p.truncated" class="pt-path-more">…</span>
@@ -62,7 +67,7 @@
 
 			<template v-if="data.dead_ends.length">
 				<div class="pt-section-title">死路节点（走到这里没结局也没后续）</div>
-				<div
+				<button type="button"
 					v-for="d in data.dead_ends"
 					:key="d.content_id"
 					class="pt-dead"
@@ -71,11 +76,11 @@
 					<span class="pt-end dead">死路</span>
 					<span class="pt-dead-text">{{ d.scene_title }} · {{ d.text }}</span>
 					<span class="pt-dead-count">{{ d.path_count }} 条路径</span>
-				</div>
+				</button>
 			</template>
 
 			<template v-if="data.cycles.length">
-				<div class="pt-section-title">环路</div>
+				<div class="pt-section-title">结构回路</div>
 				<div v-for="(c, ci) in data.cycles" :key="ci" class="pt-cycle">
 					{{ c.nodes.map(n => n.scene_title + ' · ' + n.text).join(' → ') }}
 				</div>
@@ -119,14 +124,16 @@ const { loading, data, error, run } = useHealthReport<StoryPatrol>({
 
 const locate = (sceneId?: number, contentId?: number | null) => {
 	if (!sceneId) return
+	visibleModel.value = false
 	emit('locate', Number(sceneId), contentId ?? null)
 }
 
 watch(
-	() => props.visible,
-	(open) => {
+	[() => props.visible, () => props.projectId],
+	([open]) => {
 		if (open) void run()
 	},
+	{ immediate: true },
 )
 </script>
 

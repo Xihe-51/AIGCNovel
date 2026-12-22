@@ -283,6 +283,13 @@ def test_patrol_analyzes_a_loop_at_entry_and_counts_its_exit(story):
     loop = next(p for p in patrol['paths'] if p['end_type'] == 'loop')
     assert [n['content_id'] for n in loop['nodes']] == [start, back, start]
     assert len(loop['transitions']) == 2
+    orphan = s.node('单独一段', 4)
+    # 给终点一条显式边，避免结构图自动补出通往旁支的顺序边；巡检在结局处停止。
+    s.edge(out, start)
+    s.end(orphan, '旁支')
+    patrol = s.fetch('story_patrol')
+    assert patrol['summary']['first_line_added'] and patrol['summary']['start_count'] == 1
+    assert patrol['summary']['loop_paths'] == 1 and patrol['summary']['complete_paths'] == 2
 
 
 def test_every_choice_blocked_is_one_dead_end_not_a_route_or_a_scene_skip(story):

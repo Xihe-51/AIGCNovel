@@ -41,6 +41,7 @@ export interface PatrolSummary {
   edge_count: number
   dangling_edges: number
   start_count: number
+  first_line_added?: boolean
   path_count: number
   complete_paths: number
   dead_end_paths: number
@@ -67,6 +68,10 @@ export const getStoryPatrol = async (projectId: number): Promise<StoryPatrol> =>
 export interface RegressionSummary {
   state_count: number
   path_count: number
+  path_count_limited?: boolean
+  loop_count?: number
+  closed_loop_count?: number
+  fallback_jump_count?: number
   node_total: number
   node_visited: number
   node_pct: number
@@ -79,10 +84,26 @@ export interface RegressionSummary {
   capped: boolean
 }
 
-export interface RegressionEnding {
+export interface RouteChoice {
+  path_id: number
+  from: number
+  scene_id?: number
+  choice_text?: string
+  target_content_id?: number
+  target_scene_id?: number | null
+}
+
+export interface RouteTrace {
+  step_count?: number
+  choice_count?: number
+  choices?: RouteChoice[]
+}
+
+export interface RegressionEnding extends RouteTrace {
   ending_id: number
   title: string
   content_id?: number | null
+  scene_id?: number | null
   conditions?: string
 }
 
@@ -93,9 +114,7 @@ export interface RegressionNodeRef {
   text: string
 }
 
-export interface RegressionChoice {
-  path_id: number
-  from: number
+export interface RegressionChoice extends RouteChoice {
   conditions: string
 }
 
@@ -105,12 +124,18 @@ export interface RegressionLockedScene {
   conditions: string
 }
 
-export interface RegressionDeadEnd {
+export interface RegressionDeadEnd extends RouteTrace {
   scene_id: number
   scene_title: string
   content_id: number | null
   text: string
   reason: string
+}
+
+export interface RegressionLoop extends RegressionNodeRef, RouteTrace {
+  closed: boolean
+  cycle: number[]
+  length: number
 }
 
 export interface StoryRegression {
@@ -120,6 +145,8 @@ export interface StoryRegression {
   gated_choices: RegressionChoice[]
   locked_scenes: RegressionLockedScene[]
   dead_ends: RegressionDeadEnd[]
+  loops?: RegressionLoop[]
+  fallback_jumps?: RegressionChoice[]
 }
 
 /** 按播放器运行时规则推演所有可行分支，输出回归报告 */

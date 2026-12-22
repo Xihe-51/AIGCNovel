@@ -1,6 +1,8 @@
 /* 台词卡片头部：随 DialogueCardHeader 走，scoped */
 .dialogue-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: center;
   background: linear-gradient(90deg, var(--mk-accent-7, #fbeeeb) 0%, var(--mk-c-fff5f9, #fff5f9) 100%);
@@ -81,7 +83,14 @@
   border: 1px solid var(--mk-sky, #9fb3d1);
 }
 
-.dialogue-actions { display: flex; gap: 6px; }
+.dialogue-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.dialogue-actions .el-button { margin: 0; }
+
+@media (max-width: 760px) {
+  .dialogue-header { padding: 8px 10px; }
+  .dialogue-actions { width: 100%; gap: 4px; }
+  .dialogue-actions .el-button { flex: 1 0 auto; min-height: 30px; padding-inline: 6px; }
+}
 
 /* ===== 卡片头部按钮 ===== */
 .directive-btn {

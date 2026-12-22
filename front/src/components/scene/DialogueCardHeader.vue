@@ -49,6 +49,7 @@
 			<el-button
 				size="small"
 				:icon="Trash2"
+				aria-label="删除台词"
 				@click="emit('delete')"
 				class="delete-btn"
 				title="删除这条台词（会级联删除分支/数值/演出，不可撤销）"

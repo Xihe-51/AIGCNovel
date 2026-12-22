@@ -87,6 +87,9 @@ export const stopReasonLabel = (reason: string) => {
   if (reason === 'ending') return '达成结局'
   if (reason === 'dropoff') return '中途流失'
   if (reason === 'dead_end') return '走进死路'
+  if (reason === 'cycle') return '重复同一路线'
+  if (reason === 'max_steps') return '已达推演上限'
+  if (reason === 'no_content') return '无可播放内容'
   return '未达结局'
 }
 

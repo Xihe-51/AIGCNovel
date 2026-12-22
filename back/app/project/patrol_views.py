@@ -88,8 +88,9 @@ def story_patrol(project_id):
     for ending in Ending.query.filter_by(project_id=project_id).all():
         ending_titles.setdefault(int(ending.content_id), []).append(ending.title)
 
-    # 开头有回跳时可能没有零入度节点。保留起点诊断，同时从自然顺序第一句做一次巡检。
-    entries = starts or [min(node_map, key=lambda cid: _sort_key(node_map[cid]))]
+    # 有回跳指向开头时，零入度节点可能只剩一段孤立剧情。保留结构诊断，也巡检真实开头。
+    first = min(node_map, key=lambda cid: _sort_key(node_map[cid]))
+    entries = starts if first in starts else [first, *starts]
     reached_nodes = reachable_from(entries, adj)
     unreachable = [cid for cid in node_map if cid not in reached_nodes]
 
@@ -173,6 +174,7 @@ def story_patrol(project_id):
                 'edge_count': len(valid_edges),
                 'dangling_edges': len(dangling),
                 'start_count': len(starts),
+                'first_line_added': first not in starts,
                 'path_count': complete + dead + loops,
                 'complete_paths': complete,
                 'dead_end_paths': dead,
