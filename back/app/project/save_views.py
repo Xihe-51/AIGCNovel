@@ -31,13 +31,19 @@ MAX_STATE_BYTES = 512 * 1024
 
 def _slot_summary(row):
     state = row.state_json if isinstance(row.state_json, dict) else {}
+
+    # 旧档可能写入了多语言对象或无效的缩略图值。跳过异常元数据，仍允许读取原档。
+    def text(key, limit):
+        value = state.get(key)
+        return value[:limit] if isinstance(value, str) and value else None
+
     return {
         'slot': row.slot,
         'summary': row.summary or '',
         'updated_at': row.updated_at.isoformat() if row.updated_at else None,
         # 存档画面缩略图：当前场景背景地址（旧存档可能没有该字段）
-        'thumbnail_url': (state.get('thumbnail_url') or '')[:255] or None,
-        'scene_title': (state.get('scene_title') or '')[:100] or None,
+        'thumbnail_url': text('thumbnail_url', 255),
+        'scene_title': text('scene_title', 100),
         # 场景 ID 用于存档列表按当前阅读语言实时显示场景译名
         'scene_id': state.get('scene_id'),
     }
@@ -91,7 +97,9 @@ def upsert_save(project_id, slot):
     if slot < 0 or slot > MAX_MANUAL_SLOT:
         return jsonify({'success': False, 'message': f'存档位必须在 0~{MAX_MANUAL_SLOT} 之间'}), 400
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': '请提交存档对象'}), 400
     state = data.get('state')
     if not isinstance(state, dict):
         return jsonify({'success': False, 'message': 'state 必须是对象'}), 400
