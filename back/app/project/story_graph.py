@@ -311,7 +311,7 @@ def validate_story_graph(nodes, edges, auto_sequence: bool = True) -> Dict[str, 
         titles = [node_map[c].get('title') or f'#{c}' for c in cyc]
         errors.append({
             "code": "CYCLE",
-            "message": "检测到死循环：" + " → ".join(titles),
+            "message": "剧情结构存在回路，请在全分支试玩中核对出口。" + " → ".join(titles),
             "detail": {"cycle": cyc},
         })
 

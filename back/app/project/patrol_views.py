@@ -8,16 +8,49 @@ from ..models import Ending
 from . import project
 from .branch_service import get_story_graph
 from .save_views import _owned_project
-from .story_graph import (build_effective_edges, build_graph, find_start_nodes,
+from .story_graph import (_sort_key, build_effective_edges, build_graph, find_start_nodes,
                          reachable_from)
 
 MAX_PATROL_PATHS = 2000
 MAX_PATHS_IN_RESPONSE = 80
+MAX_NODES_IN_PATH = 40
 
 
 def _snippet(text, size=40):
     t = (text or '').replace('\n', ' ').strip()
     return t[:size] + ('…' if len(t) > size else '')
+
+
+def _paths(starts, adj, endings):
+    """迭代 DFS。单条路径共用栈与集合，仅取展示用的前缀，避免长篇逐步复制整条来路。"""
+    for start in starts:
+        nodes, edges, active = [start], [], {start}
+        stack = [iter(reversed(adj.get(start, [])))]
+        while stack:
+            node = nodes[-1]
+            if node in endings:
+                yield nodes, edges, 'ending', endings[node][0]
+            elif not adj.get(node):
+                yield nodes, edges, 'dead', '没有配置结局或后续剧情'
+            else:
+                edge = next(stack[-1], None)
+                if edge is not None:
+                    target = edge['target_content_id']
+                    nodes.append(target)
+                    edges.append(edge)
+                    if target in active:
+                        # 回跳与正常出口可能并存，两种走法都应记录。
+                        yield nodes, edges, 'loop', '回到已走过的节点'
+                        nodes.pop()
+                        edges.pop()
+                    else:
+                        active.add(target)
+                        stack.append(iter(reversed(adj.get(target, []))))
+                    continue
+            active.remove(nodes.pop())
+            stack.pop()
+            if edges:
+                edges.pop()
 
 
 @project.route('/story_patrol/<int:project_id>', methods=['GET'])
@@ -55,57 +88,21 @@ def story_patrol(project_id):
     for ending in Ending.query.filter_by(project_id=project_id).all():
         ending_titles.setdefault(int(ending.content_id), []).append(ending.title)
 
-    reached_nodes = reachable_from(starts, adj)
+    # 开头有回跳时可能没有零入度节点。保留起点诊断，同时从自然顺序第一句做一次巡检。
+    entries = starts or [min(node_map, key=lambda cid: _sort_key(node_map[cid]))]
+    reached_nodes = reachable_from(entries, adj)
     unreachable = [cid for cid in node_map if cid not in reached_nodes]
 
-    path_records = []
+    paths_out = []
     dead_end_counter = Counter()
     complete = 0
     dead = 0
     loops = 0
     capped = False
 
-    for start in starts:
-        stack = [(start, [start], [])]
-        while stack:
-            node, node_path, trans = stack.pop()
-            titles = ending_titles.get(node)
-            if titles:
-                path_records.append((node_path, trans, 'ending', titles[0]))
-                complete += 1
-                continue
-
-            outs = adj.get(node, [])
-            advanced = False
-            for e in outs:
-                t = e.get('target_content_id')
-                if t in node_path:
-                    continue
-                advanced = True
-                stack.append((t, node_path + [t], trans + [e]))
-
-            if advanced:
-                continue
-
-            if outs:
-                path_records.append((node_path, trans, 'loop', '回到已走过的节点'))
-                loops += 1
-            else:
-                path_records.append((node_path, trans, 'dead', '没有配置结局或后续剧情'))
-                dead += 1
-                dead_end_counter[node] += 1
-
-            if len(path_records) > MAX_PATROL_PATHS:
-                capped = True
-                stack = []
-                break
-        if capped:
-            break
-
-    def build_path(record):
-        node_path, trans, end_type, end_label = record
+    def build_path(node_path, trans, end_type, end_label):
         rows = []
-        for cid in node_path:
+        for cid in node_path[:MAX_NODES_IN_PATH]:
             n = node_map.get(cid) or {}
             rows.append({
                 'content_id': int(cid),
@@ -115,7 +112,7 @@ def story_patrol(project_id):
                 'text': _snippet(n.get('content_text')),
             })
         transitions = []
-        for e in trans:
+        for e in trans[:MAX_NODES_IN_PATH]:
             transitions.append({
                 'from': int(e.get('source_content_id') or 0),
                 'to': int(e.get('target_content_id') or 0),
@@ -125,12 +122,25 @@ def story_patrol(project_id):
             'length': len(node_path),
             'end_type': end_type,
             'end_label': end_label,
-            'nodes': rows[:40],
-            'transitions': transitions[:40],
-            'truncated': len(rows) > 40 or len(transitions) > 40,
+            'nodes': rows,
+            'transitions': transitions,
+            'truncated': len(node_path) > MAX_NODES_IN_PATH,
         }
 
-    paths_out = [build_path(r) for r in path_records[:MAX_PATHS_IN_RESPONSE]]
+    for i, (path, trans, kind, label) in enumerate(_paths(entries, adj, ending_titles)):
+        if i >= MAX_PATROL_PATHS:
+            capped = True
+            break
+        if kind == 'ending':
+            complete += 1
+        elif kind == 'dead':
+            dead += 1
+            dead_end_counter[path[-1]] += 1
+        else:
+            loops += 1
+        if i < MAX_PATHS_IN_RESPONSE:
+            paths_out.append(build_path(path, trans, kind, label))
+
     dead_ends = []
     for cid, count in dead_end_counter.most_common(20):
         n = node_map.get(cid) or {}
@@ -163,7 +173,7 @@ def story_patrol(project_id):
                 'edge_count': len(valid_edges),
                 'dangling_edges': len(dangling),
                 'start_count': len(starts),
-                'path_count': len(path_records),
+                'path_count': complete + dead + loops,
                 'complete_paths': complete,
                 'dead_end_paths': dead,
                 'loop_paths': loops,

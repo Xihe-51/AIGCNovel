@@ -71,6 +71,7 @@ def _run_persona(graph, key, name, desc, picker, patience=0,
     result = walk_route(
         graph,
         choice_picker=picker,
+        fixed_picker=key != 'completionist',
         patience=patience,
         global_visit=global_visit,
         global_pick=global_pick,
@@ -141,13 +142,13 @@ def synthetic_readers(project_id):
         ),
     ]
 
-    # 冷落选项：所有带文案的选项里，4 个画像一次都没选过的
+    # 只有确实展示且可以点击过的选项，才可能被读者冷落。
     ignored = []
     for cid, branches in graph['branches_by_source'].items():
         for b in branches:
             if not (b.choice_text or '').strip():
                 continue
-            if shared_pick.get(int(b.path_id), 0) > 0:
+            if shared_pick.get(int(b.path_id)) != 0:
                 continue
             pos = graph['position'].get(int(cid))
             ignored.append({
@@ -189,7 +190,7 @@ def synthetic_readers(project_id):
             'readers': readers,
             'aggregate': {
                 'reader_count': len(readers),
-                'choice_total': sum(len(r['choices']) for r in readers),
+                'choice_total': sum(r['stats']['choice_count'] for r in readers),
                 'ignored_option_count': len(ignored),
                 'ignored_options': ignored[:40],
                 'impossible_choice_count': len(impossible),
