@@ -1,5 +1,6 @@
 <template>
-	<div class="export-project-container" @touchstart.passive="onTouchStart" @touchend="onTouchEnd">
+	<div class="export-project-container" :class="themeClass(playTheme)"
+		@touchstart.passive="onTouchStart" @touchend="onTouchEnd">
 		<!-- 右上角入口栏 + 竖屏提示 -->
 		<PlayerEntryBar
 			:language="playerSettings.language"
@@ -12,7 +13,7 @@
 			:has-releases="!!publicReleases.length"
 			:has-chapters="!!chapterRoute.length"
 			:debug-mode="debugMode"
-			:show-rotate-hint="showRotateHint"
+			:show-rotate-hint="showRotateHint && !showHistoryDialogue && !saveDialogVisible"
 			@open-settings="openSettings"
 			@rollback="rollbackOneLine"
 			@toggle-perform="togglePerformMode"
@@ -113,14 +114,6 @@
 			@wheel-up="onWheelUp"
 			@back-home="backToHome"
 		>
-			<!-- 历史对话弹窗 -->
-			<PlayerHistoryDialog
-				:language="playerSettings.language"
-				:visible="showHistoryDialogue"
-				:items="historyItemViews"
-				@close="toggleHistoryDialogue"
-			/>
-			
 			<!-- 对话显示区域（含选项与功能键） -->
 			<PlayerDialogueBox
 				:language="playerSettings.language"
@@ -164,6 +157,15 @@
 			@back="backToHome"
 		/>
 
+		<!-- 回顾在舞台之外显示，滚动时不触发舞台上滑手势。 -->
+		<PlayerHistoryDialog
+			v-if="showHistoryDialogue"
+			:language="playerSettings.language"
+			:visible="showHistoryDialogue"
+			:items="historyItemViews"
+			@close="toggleHistoryDialogue"
+		/>
+
 		<!-- 当前状态 -->
 		<PlayerStatusDialog
 			v-model:visible="statusDialogVisible"
@@ -179,6 +181,8 @@
 			v-model:visible="saveDialogVisible"
 			:language="playerSettings.language"
 			:saves="saves"
+			:busy="isRestoring || loadingSaves"
+			:pending-slots="pendingSlots"
 			:scene-title-of="sceneTitleById"
 			@save="saveToSlot"
 			@load="loadFromSlot"
@@ -228,7 +232,8 @@
 </template>
 
 <script setup>
-import { defineProps, getCurrentInstance, onUnmounted } from 'vue'
+import { getCurrentInstance, onUnmounted } from 'vue'
+import { themeClass } from '@/utils/uiThemes'
 import { installPlaybackScope } from '@/composables/player/playbackScope'
 import { useRoute } from 'vue-router'
 import { BASE_URL } from '@/utils/request'
@@ -284,6 +289,7 @@ if (disposePlaybackScope) onUnmounted(disposePlaybackScope)
 
 const {
 	playerSettings,
+	playTheme,
 	loading,
 	error,
 	canRollback,
@@ -387,6 +393,9 @@ const {
 	jumpToChapter,
 	saveDialogVisible,
 	saves,
+	isRestoring,
+	loadingSaves,
+	pendingSlots,
 	saveToSlot,
 	loadFromSlot,
 	deleteSlot,

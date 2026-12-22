@@ -222,4 +222,38 @@ describe('usePlayerLineLifecycle / 设置与切句监听', () => {
     expect(h.ctx.typeOut).toHaveBeenCalledTimes(2)
     expect(h.ctx.applyVolumes).toHaveBeenCalledTimes(2)
   })
+
+  it('显式读档与位置监听同一轮触发时，恢复的台词只播一次，跳过已读仍可用于下一句', async () => {
+    const h = makeHarness({
+      consumeSkipRestoredLine: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
+      shouldSkipCurrent: vi.fn(() => true),
+    })
+    const { startTyping } = usePlayerLineLifecycle(h.ctx)
+    h.sceneIndex.value = 2
+    h.dialogueIndex.value = 3
+    await nextTick()
+    startTyping()
+    await flush()
+    expect(h.ctx.typeOut).toHaveBeenCalledTimes(1)
+    expect(h.ctx.applyEffectsForCurrent).toHaveBeenCalledTimes(1)
+    expect(h.ctx.nextDialogue).not.toHaveBeenCalled()
+    h.dialogueIndex.value++
+    await flush()
+    expect(h.ctx.nextDialogue).toHaveBeenCalledTimes(1)
+  })
+
+  it('同步修正开局时不重复计时，之后可以再次回到同一条选择', async () => {
+    const h = makeHarness()
+    h.currentDialogue.value.content_type = '选择'
+    const { startTyping } = usePlayerLineLifecycle(h.ctx)
+    h.dialogueIndex.value = 2
+    startTyping()
+    await flush()
+    expect(h.ctx.markHesitationStart).toHaveBeenCalledTimes(1)
+    h.dialogueIndex.value = 3
+    await flush()
+    h.dialogueIndex.value = 2
+    await flush()
+    expect(h.ctx.typeOut).toHaveBeenCalledTimes(3)
+  })
 })

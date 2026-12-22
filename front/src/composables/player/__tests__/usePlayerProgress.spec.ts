@@ -316,6 +316,30 @@ describe('usePlayerProgress', () => {
     }
   })
 
+  it('槽位和本地都缺少有效位置时保留当前对话和变量', async () => {
+    const { api, state } = createProgress()
+    vi.mocked(getSave).mockResolvedValue({ state: { variables: { hp: 99 } } } as any)
+    localStorage.setItem('aigc:player:v2:user-1:reader:7:progress',
+      JSON.stringify({ sceneIndex: [], dialogueIndex: false }))
+    await api.loadFromSlot(1)
+    expect(state.sceneIndex.value).toBe(2)
+    expect(state.variables.value).toEqual({ hp: 5 })
+    expect(state.startTyping).not.toHaveBeenCalled()
+    expect(state.syncProjectMeta).not.toHaveBeenCalled()
+    expect(ElMessage.error).toHaveBeenCalledWith('save.loadFailed')
+  })
+
+  it('旧槽位里的 current 字段和字符串数字仍可定位到开头', async () => {
+    const { api, state } = createProgress()
+    vi.mocked(getSave).mockResolvedValue({
+      state: { currentSceneIndex: '0', currentDialogueIndex: '0' },
+    } as any)
+    await api.loadFromSlot(1)
+    expect(state.sceneIndex.value).toBe(0)
+    expect(state.dialogueIndex.value).toBe(0)
+    expect(ElMessage.success).toHaveBeenCalledWith('save.loaded')
+  })
+
   it('读取云端存档后回写播放状态并恢复演出', async () => {
     const { api, state } = createProgress()
     vi.mocked(getSave).mockResolvedValue({
@@ -366,7 +390,8 @@ describe('usePlayerProgress', () => {
       await api.loadFromSlot(1)
       expect(state.sceneIndex.value).toBe(8)
       expect(state.variables.value).toEqual({ hp: 9 })
-      expect(ElMessage.success).toHaveBeenCalledWith('toast.progressLoaded')
+      expect(ElMessage.warning).toHaveBeenCalledWith('save.localRestored')
+      expect(state.startTyping).toHaveBeenCalledTimes(1)
     } finally {
       warnSpy.mockRestore()
     }

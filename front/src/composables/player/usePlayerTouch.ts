@@ -16,6 +16,7 @@ export const ROTATE_HINT_KEY = 'aigc:rotateHintDismissed'
 export const ROTATE_HINT_MAX_WIDTH = 900
 
 export interface PlayerTouchContext {
+  hasActivePanel?: () => boolean
   /** 历史回想面板是否展开 */
   getShowHistory: () => boolean
   setShowHistory: (value: boolean) => void
@@ -33,7 +34,10 @@ export function usePlayerTouch(ctx: PlayerTouchContext) {
 
   const onTouchStart = (e: any) => {
     const t = e.touches && e.touches[0]
-    if (!t) return
+    if (!t || ctx.hasActivePanel?.()) {
+      touchStart.t = 0
+      return
+    }
     touchStart.x = t.clientX
     touchStart.y = t.clientY
     touchStart.t = Date.now()
@@ -41,7 +45,8 @@ export function usePlayerTouch(ctx: PlayerTouchContext) {
 
   const onTouchEnd = (e: any) => {
     const t = e.changedTouches && e.changedTouches[0]
-    if (!t) return
+    if (!t || !touchStart.t || ctx.hasActivePanel?.()) return
+    touchStart.t = 0
     const dx = t.clientX - touchStart.x
     const dy = t.clientY - touchStart.y
 

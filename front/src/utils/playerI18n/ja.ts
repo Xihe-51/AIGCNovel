@@ -19,6 +19,9 @@ export const JA: Dict = {
   'player.voiceBtn': 'ボイス',
   'player.voiceReplay': 'この台詞を再生',
 
+  'history.unavailable': 'この台詞は作品から削除されました',
+  'history.earlier': '前の会話',
+  'history.newer': '次の会話',
   'history.title': '履歴',
   'history.choiceLabel': '選択：',
 
@@ -67,6 +70,8 @@ export const JA: Dict = {
   'save.deleted': 'セーブを削除しました',
   'save.deleteFailed': 'セーブの削除に失敗しました',
   'save.saved': 'セーブしました',
+  'save.loadFailed': 'セーブを読み込めず、端末に進行データもありません。再試行するか別のスロットを選んでください。',
+  'save.localRestored': 'クラウドから読み込めなかったため、端末の進行データを復元しました。',
   'save.loaded': 'セーブをロードしました',
   'save.positionMissing': 'このバージョンに保存した位置がないため、再生できる最初の台詞から始めます。元のセーブはそのままです。',
   'save.autoSaved': 'オートセーブを更新しました',

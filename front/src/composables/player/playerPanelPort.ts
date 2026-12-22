@@ -24,6 +24,8 @@ export interface PlayerPanelPort {
   getPerformMode: () => boolean
   /** 读档还原中标记，位置副作用据此暂停自动存档 */
   getIsRestoring: () => boolean
+  /** 阅读回顾、选存档或调整设置期间暂停自动翻页。 */
+  hasActivePanel: () => boolean
 }
 
 const notWired = (name: string) => (): never => {
@@ -40,5 +42,6 @@ export function createPlayerPanelPort(): PlayerPanelPort {
     setPerformMode: notWired('setPerformMode') as PlayerPanelPort['setPerformMode'],
     getPerformMode: notWired('getPerformMode'),
     getIsRestoring: notWired('getIsRestoring'),
+    hasActivePanel: notWired('hasActivePanel'),
   }
 }

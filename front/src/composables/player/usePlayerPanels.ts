@@ -2,11 +2,12 @@
  * 播放器面板域（存档槽位 / 章节跳转 / 鉴赏收藏 / 更新日志 / 演出编辑 / 输入接入）。
  *
  * 这一域的状态全部由 usePlayerController 暴露的状态驱动，因此统一在编排层之后创建；
- * 创建完成后立刻把 7 个入口回填到 controller 的 playerPanelPort，供开局装载
+ * 创建完成后立刻把入口回填到 controller 的 playerPanelPort，供开局装载
  * （loadProgress / loadChapterData / loadPublicReleases / setPerformMode）与
  * 位置副作用（isRestoring / saveToSlot）回调使用。所有实际调用都发生在挂载后，
  * 端口哨兵不会触发。
  */
+import { watch } from 'vue'
 import { saveDialogues } from '@/api/dialogue'
 import { updateScene } from '@/api/scenes'
 import { usePlayerChangelog } from '@/composables/player/usePlayerChangelog'
@@ -74,6 +75,8 @@ export function usePlayerPanels(core: PlayerCore) {
     saves,
     saveDialogVisible,
     isRestoring,
+    pendingSlots,
+    loadingSaves,
     loadProgress,
     exitGame,
     openSaveDialog,
@@ -107,9 +110,18 @@ export function usePlayerPanels(core: PlayerCore) {
     sceneTitleOf: (scene) => core.localizedSceneTitle(scene),
     textOf: (dialogue) => core.localizedText(dialogue),
     initVariableValues: () => core.initVariableValues(),
+    prepareRestore: () => {
+      core.markSkipRestoredLine()
+      if (core.loading.value) return
+      core.autoPlay.value = false
+      core.clearAutoTimer()
+      core.clearTyping()
+      core.clearWait()
+      core.isPlaying.value = true
+      core.showDialogueBox.value = true
+    },
     recoverStart: () => {
       // 开局时变量和场景锁尚未到齐，由 onLoaded 统一起播。手动读档时可立即定位。
-      core.markSkipRestoredLine()
       if (!core.loading.value) core.startPreview()
     },
     clearLineSnapshots: () => core.clearLineSnapshots(),
@@ -165,6 +177,11 @@ export function usePlayerPanels(core: PlayerCore) {
     core.debugPanelVisible,
   ]
   const ACTIVE_PANELS = [...ESC_PANELS, core.endingDialogVisible, changelogVisible]
+  const hasActivePanel = () => ACTIVE_PANELS.some(panel => panel.value)
+  watch(hasActivePanel, open => {
+    if (open) core.clearAutoTimer()
+    else if (core.autoPlay.value) core.scheduleAutoAdvance()
+  })
   usePlayerInput({
     getEscPanels: () => ESC_PANELS,
     getActivePanels: () => ACTIVE_PANELS,
@@ -190,6 +207,7 @@ export function usePlayerPanels(core: PlayerCore) {
     setPerformMode: (value: boolean) => { performMode.value = value },
     getPerformMode: () => performMode.value,
     getIsRestoring: () => isRestoring.value,
+    hasActivePanel,
   })
 
   return {
@@ -212,6 +230,8 @@ export function usePlayerPanels(core: PlayerCore) {
     saves,
     saveDialogVisible,
     isRestoring,
+    pendingSlots,
+    loadingSaves,
     loadProgress,
     exitGame,
     openSaveDialog,

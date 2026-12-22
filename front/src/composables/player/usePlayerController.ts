@@ -216,6 +216,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
 
   // 移动端触控（旋转提示/滑动切回想/滑动吞点击）由 usePlayerTouch 自管
   const touchApi = usePlayerTouch({
+    hasActivePanel: () => panelPort.hasActivePanel(),
     getShowHistory: () => showHistoryDialogue.value,
     setShowHistory: (value) => { showHistoryDialogue.value = value },
     getShowDialogueBox: () => showDialogueBox.value,
@@ -227,6 +228,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // 变量系统（定义/取值/跨周目持久化/行为变量/变化浮层）由 usePlayerVariables 自管
   const variablesApi = usePlayerVariables({
     projectId: () => resolveProjectId(),
+    active: () => storage.active(),
     showNotices: () => playerSettings.value.showVariableNotice,
   });
   const {
@@ -287,7 +289,6 @@ export function usePlayerController(options: PlayerControllerOptions) {
   });
   const {
     t,
-    localizedCharacterName,
     localizedText,
     localizedChoice,
     historySceneTitle,
@@ -345,9 +346,17 @@ export function usePlayerController(options: PlayerControllerOptions) {
     setIsPlaying: (value) => { isPlaying.value = value },
     setShowDialogueBox: (value) => { showDialogueBox.value = value },
     bumpBehaviorReview: () => bumpBehaviorReview(),
+    resetLineState: () => {
+      variablesApi.resetHesitation()
+      clearVariableNotices()
+    },
+    syncProjectMeta: () => syncProjectMeta(),
     clearWait: () => clearWait(),
     clearTyping: () => clearTyping(),
-    resetAutoTimer: () => clearAutoTimer(),
+    resetAutoTimer: () => {
+      autoPlay.value = false
+      clearAutoTimer()
+    },
     markSkipRestoredLine: () => markSkipRestoredLine(),
     startTyping: () => startTyping(),
     applyVolumes: () => applyVolumes(),
@@ -389,18 +398,14 @@ export function usePlayerController(options: PlayerControllerOptions) {
   // 逐字显示屏、补全与自动前进排期由 usePlayerTypewriter 托管
   const fullText = () => localizedText(currentDialogue.value) || '';
 
+  const canAutoAdvance = () => autoPlay.value && isPlaying.value && !isTyping.value &&
+    !isWaiting.value && !currentChoices.value.length && !panelPort.hasActivePanel()
   const typewriterApi = usePlayerTypewriter({
     getFullText: () => fullText(),
     getSpeed: () => Number(playerSettings.value.textSpeed),
-    canAutoAdvance: () => (
-      !!autoPlay.value
-      && isPlaying.value
-      && !isTyping.value
-      && !isWaiting.value
-      && !currentChoices.value.length
-    ),
+    canAutoAdvance,
     getAutoDelay: () => Number(playerSettings.value.autoDelay),
-    onAdvance: () => nextDialogue(),
+    onAdvance: () => { if (canAutoAdvance()) nextDialogue() },
   });
   const {
     displayedText,
@@ -590,10 +595,7 @@ export function usePlayerController(options: PlayerControllerOptions) {
 
   /* ===== 节点演出指令（任意图层 / 背景切换 / 音效）===== */
   // 获取角色名称（按当前阅读语言显示译名）
-  const getCharacterName = (characterId: any) => {
-    const char = characters.value.find(c => c.character_id === characterId);
-    return char ? localizedCharacterName(char) : '';
-  };
+  const getCharacterName = (characterId: any) => localeApi.characterNames.value[characterId] || '';
 
   const stageApi = usePlayerStage({
     getProjectId: () => resolveProjectId(),

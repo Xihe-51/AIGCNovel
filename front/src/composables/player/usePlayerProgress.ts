@@ -5,6 +5,7 @@
  * 不直接持有剧情数据，也不直接操作路由。
  */
 import { createPlayerStorage, type PlayerStorage } from './playerStorage'
+import { packHistory, unpackHistory } from './playerHistory'
 import { nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmAction } from '@/utils/confirm'
@@ -38,6 +39,8 @@ export interface PlayerProgressContext {
   sceneTitleOf: (scene: any) => string
   textOf: (dialogue: any) => string
   initVariableValues: () => void
+  /** 暂停推进，恢复后只对目标台词豁免一次跳过已读。 */
+  prepareRestore?: () => void
   /** 存档所在场景已被移除，按新作品的起始条件重新定位。 */
   recoverStart?: () => void
   clearLineSnapshots: () => void
@@ -106,6 +109,22 @@ export const resolveSavePosition = (params: ResolveSavePositionParams): SavePosi
   return { sceneIndex: 0, dialogueIndex: 0, missing: true }
 }
 
+// 旧版本使用 current* 字段。空对象或非数值位置不能按默认的 0 号台词覆盖现有进度。
+function normalizeSave(state: Record<string, any>) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return
+  const index = (value: unknown, minimum = 0) => {
+    if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+$/.test(value))) return
+    const parsed = Number(value)
+    return Number.isSafeInteger(parsed) && parsed >= minimum ? parsed : undefined
+  }
+  const scene_id = index(state.currentSceneId ?? state.scene_id, 1)
+  const content_id = index(state.currentContentId ?? state.content_id, 1)
+  const sceneIndex = index(state.currentSceneIndex ?? state.sceneIndex)
+  const dialogueIndex = index(state.currentDialogueIndex ?? state.dialogueIndex)
+  if (!scene_id && !content_id && sceneIndex == null && dialogueIndex == null) return
+  return { ...state, scene_id, content_id, sceneIndex, dialogueIndex }
+}
+
 export function usePlayerProgress(ctx: PlayerProgressContext) {
   const storage = ctx.storage ?? createPlayerStorage(ctx.projectId)
   const progressKey = () => storage.key('progress')
@@ -130,6 +149,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
 
   const recoverStart = () => {
     // 丢失的路线不能把旧变量和结算标记套到另一条台词，也不回写存档或跨周目元数据。
+    ctx.prepareRestore?.()
     ctx.setSceneIndex(0)
     ctx.setDialogueIndex(0)
     ctx.setHistory([])
@@ -143,7 +163,7 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
   }
 
   const saveProgress = (silent = false) => {
-    if (!storage.active()) return
+    if (!storage.active()) return false
     try {
       const scene = ctx.getScene() || {}
       const dialogue = ctx.getDialogue() || {}
@@ -153,18 +173,20 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
         currentDialogueIndex: ctx.getDialogueIndex(),
         currentSceneId: scene.scene_id ?? null,
         currentContentId: dialogue.content_id ?? null,
-        historyDialogues: ctx.getHistory(),
+        historyDialogues: packHistory(ctx.getHistory()),
         playthrough: ctx.getPlaythrough(),
-        variables: ctx.getVariables(),
+        variables: { ...ctx.getVariables() },
         lastEffectKey: ctx.getLastEffectKey(),
         triggeredEndings: [...ctx.getEndings()],
         saveTime: new Date().toISOString(),
       }
       localStorage.setItem(progressKey(), JSON.stringify(progressData))
       if (!silent) ElMessage.success(ctx.t('save.saved'))
+      return true
     } catch (error) {
       console.error('保存进度失败:', error)
       if (!silent) ElMessage.error(ctx.t('save.saveFailed'))
+      return false
     }
   }
 
@@ -180,8 +202,8 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     return {
       sceneIndex: ctx.getSceneIndex(),
       dialogueIndex: ctx.getDialogueIndex(),
-      historyDialogues: ctx.getHistory(),
-      variables: ctx.getVariables(),
+      historyDialogues: packHistory(ctx.getHistory()),
+      variables: { ...ctx.getVariables() },
       lastEffectKey: ctx.getLastEffectKey(),
       triggeredEndings: [...ctx.getEndings()],
       playthrough: ctx.getPlaythrough(),
@@ -193,31 +215,50 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     }
   }
 
-  const applySaveState = async (state: Record<string, any>) => {
-    if (!storage.active()) return false
+  // 本地续读和存档槽位共用位置、历史、变量、结局还原逻辑，避免旧档沿用上一路线的状态。
+  const restore = (state: Record<string, any>) => {
     const position = resolvePosition(state)
     if (position.missing) {
       recoverStart()
       return false
     }
+    const history = unpackHistory(state.historyDialogues, ctx.getScenes?.() || [],
+      ctx.getAllDialogues?.() || {}, ctx.t('history.unavailable'))
+    const variables = state.variables
+    const hasVariables = variables && typeof variables === 'object' && !Array.isArray(variables)
+    ctx.prepareRestore?.()
     ctx.setSceneIndex(position.sceneIndex)
     ctx.setDialogueIndex(position.dialogueIndex)
-    ctx.setHistory(Array.isArray(state.historyDialogues) ? state.historyDialogues : [])
-    ctx.setVariables(state.variables || {})
-    ctx.setLastEffectKey(state.lastEffectKey || '')
-    ctx.setEndings(new Set(state.triggeredEndings || []))
-    if (state.playthrough) {
-      ctx.setPlaythrough(Number(state.playthrough) || ctx.getPlaythrough())
+    ctx.setHistory(history)
+    ctx.setVariables(hasVariables ? { ...variables } : {})
+    ctx.setLastEffectKey(typeof state.lastEffectKey === 'string' ? state.lastEffectKey : '')
+    const endings = state.triggeredEndings ?? state.triggered_endings
+    ctx.setEndings(new Set(Array.isArray(endings) ? endings : []))
+    const playthrough = Number(state.playthrough)
+    if (Number.isSafeInteger(playthrough) && playthrough > 0) {
+      ctx.setPlaythrough(playthrough)
       try {
-        localStorage.setItem(ctx.playthroughKey(), String(ctx.getPlaythrough()))
+        localStorage.setItem(ctx.playthroughKey(), String(playthrough))
       } catch (_) { /* ignore */ }
     }
     ctx.initVariableValues()
     ctx.clearLineSnapshots()
-    ctx.syncProjectMeta(true)
+    if (hasVariables) ctx.syncProjectMeta(true)
+    return true
+  }
+
+  const replay = async () => {
     await nextTick()
+    if (!storage.active()) return false
     ctx.startTyping()
     ctx.applyVolumes()
+    return true
+  }
+
+  const applySaveState = async (state: Record<string, any>) => {
+    const saved = normalizeSave(state)
+    if (!saved) throw new Error('云端存档缺少有效位置')
+    if (!storage.active() || !restore(saved) || !(await replay())) return false
     // 读档后同步本地进度，避免刷新时回到读档前的旧位置
     saveProgress(true)
   }
@@ -226,6 +267,8 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     saves,
     saveDialogVisible,
     isRestoring,
+    loadingSaves,
+    pendingSlots,
     openSaveDialog,
     saveToSlot,
     loadFromSlot,
@@ -235,48 +278,30 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     capture: () => ({ state: buildSaveState(), summary: currentSaveSummary() }),
     apply: applySaveState,
     onCloudSaveFailed: () => saveProgress(true),
-    onCloudLoadFailed: () => loadProgress(),
+    onCloudLoadFailed: async () => {
+      const result = loadProgress(true)
+      if (result === 'restored') return replay()
+      return result === 'restarted'
+    },
     canUseCloud: () => storage.active() && canUseCloudWrites(),
     t: ctx.t,
   })
 
-  const loadProgress = () => {
+  const loadProgress = (fallback = false) => {
     if (!storage.active()) return
     try {
       const stored = localStorage.getItem(progressKey())
       if (!stored) return
       const saved = JSON.parse(stored)
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return
       if (saved?.projectId != null && Number(saved.projectId) !== ctx.projectId()) return
-      const {
-        currentSceneIndex: sceneIdx,
-        currentDialogueIndex: dialogueIdx,
-        currentSceneId: savedSceneId,
-        currentContentId: savedContentId,
-        historyDialogues: savedHistory,
-        playthrough: savedPlaythrough,
-        variables: savedVariables,
-        lastEffectKey: savedEffectKey,
-        triggeredEndings: savedEndings,
-      } = saved
-      const position = resolvePosition({
-        scene_id: savedSceneId,
-        content_id: savedContentId,
-        sceneIndex: sceneIdx,
-        dialogueIndex: dialogueIdx,
-      })
-      if (position.missing) return recoverStart()
-      ctx.setSceneIndex(position.sceneIndex)
-      ctx.setDialogueIndex(position.dialogueIndex)
-      ctx.setHistory(Array.isArray(savedHistory) ? savedHistory : [])
-      if (savedPlaythrough) ctx.setPlaythrough(Number(savedPlaythrough) || ctx.getPlaythrough())
-      if (savedVariables && typeof savedVariables === 'object') {
-        ctx.setVariables({ ...savedVariables })
-        ctx.clearLineSnapshots()
-        ctx.syncProjectMeta(true)
-      }
-      ctx.setLastEffectKey(savedEffectKey || '')
-      if (Array.isArray(savedEndings)) ctx.setEndings(new Set(savedEndings))
-      ElMessage.success(ctx.t('toast.progressLoaded'))
+      const normalized = normalizeSave(saved)
+      if (!normalized) return
+      const restored = restore(normalized)
+      if (!restored) return 'restarted'
+      if (fallback) ElMessage.warning(ctx.t('save.localRestored'))
+      else ElMessage.success(ctx.t('toast.progressLoaded'))
+      return 'restored'
     } catch (error) {
       console.error('加载进度失败:', error)
     }
@@ -300,6 +325,8 @@ export function usePlayerProgress(ctx: PlayerProgressContext) {
     saves,
     saveDialogVisible,
     isRestoring,
+    loadingSaves,
+    pendingSlots,
     saveProgress,
     loadProgress,
     exitGame,

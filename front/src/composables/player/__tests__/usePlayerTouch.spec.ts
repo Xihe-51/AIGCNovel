@@ -87,6 +87,16 @@ describe('usePlayerTouch', () => {
     expect(state.showDialogueBox).toBe(false)
   })
 
+  it('在存档和回顾面板内滚动时，不触发舞台手势', () => {
+    const { onTouchStart, onTouchEnd, state } = createTouch({ hasActivePanel: () => true })
+    onTouchStart(touchEvt(60, 400))
+    onTouchEnd(touchEvt(60, 70))
+    expect(state.showHistory).toBe(false)
+    onTouchStart(touchEvt(60, 70))
+    onTouchEnd(touchEvt(60, 400))
+    expect(state.showDialogueBox).toBe(true)
+  })
+
   it('位移不足阈值时忽略', () => {
     const { onTouchStart, onTouchEnd, state } = createTouch()
     onTouchStart(touchEvt(100, 400) as any)

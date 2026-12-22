@@ -19,6 +19,9 @@ export const EN: Dict = {
   'player.voiceBtn': 'Voice',
   'player.voiceReplay': 'Replay this line',
 
+  'history.unavailable': 'This line is no longer in the story.',
+  'history.earlier': 'Earlier lines',
+  'history.newer': 'Newer lines',
   'history.title': 'Dialogue history',
   'history.choiceLabel': 'Choice: ',
 
@@ -67,6 +70,8 @@ export const EN: Dict = {
   'save.deleted': 'Save deleted',
   'save.deleteFailed': 'Failed to delete save',
   'save.saved': 'Saved',
+  'save.loadFailed': 'No local progress was available after the save failed to load. Try again or select another slot.',
+  'save.localRestored': 'Cloud save unavailable. Restored local progress.',
   'save.loaded': 'Save loaded',
   'save.positionMissing': 'The saved position no longer exists in this version. Starting at the first playable line. Your save is unchanged.',
   'save.autoSaved': 'Autosave updated',

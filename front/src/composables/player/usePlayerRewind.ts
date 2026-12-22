@@ -45,6 +45,8 @@ export interface PlayerRewindContext {
   setShowDialogueBox: (value: boolean) => void
   /** 回退计入行为复盘埋点 */
   bumpBehaviorReview: () => void
+  resetLineState: () => void
+  syncProjectMeta: () => void
   clearWait: () => void
   clearTyping: () => void
   /** 停掉自动推进定时器，避免回退后继续往前跑 */
@@ -58,6 +60,7 @@ export interface PlayerRewindContext {
 export function usePlayerRewind(ctx: PlayerRewindContext) {
   const lineSnapshots = ref<LineSnapshot[]>([])
   const canRollback = computed(() => lineSnapshots.value.length > 0)
+  let replayVersion = 0
 
   const captureLineSnapshot = (): LineSnapshot | null => {
     if (!ctx.getDialogue()) return null
@@ -78,22 +81,27 @@ export function usePlayerRewind(ctx: PlayerRewindContext) {
     if (last && last.sceneIndex === item.sceneIndex && last.dialogueIndex === item.dialogueIndex) {
       return
     }
+    replayVersion++
     lineSnapshots.value = [...lineSnapshots.value, item].slice(-LINE_SNAPSHOT_LIMIT)
   }
 
   const clearLineSnapshots = () => {
+    replayVersion++
+    ctx.resetLineState()
     lineSnapshots.value = []
   }
 
   const rollbackOneLine = () => {
     const snap = lineSnapshots.value[lineSnapshots.value.length - 1]
     if (!snap) return
+    const version = ++replayVersion
     lineSnapshots.value = lineSnapshots.value.slice(0, -1)
 
     // 停掉正在进行的逐字、停顿与自动推进，避免回退后继续往前跑
     ctx.clearWait()
     ctx.clearTyping()
     ctx.resetAutoTimer()
+    ctx.resetLineState()
     ctx.setIsWaiting(false)
     ctx.setIsPlaying(true)
     ctx.setShowDialogueBox(true)
@@ -107,12 +115,15 @@ export function usePlayerRewind(ctx: PlayerRewindContext) {
     if (review != null) variables[BEHAVIOR_REVIEW] = review
     ctx.setVariables(variables)
     ctx.bumpBehaviorReview()
+    ctx.syncProjectMeta()
     ctx.setLastEffectKey(snap.lastEffectKey)
     ctx.setEndings(new Set(snap.endings))
     ctx.setHistory(ctx.getHistory().slice(0, snap.historyLength))
     ctx.markSkipRestoredLine()
 
     nextTick(() => {
+      if (version !== replayVersion || ctx.getSceneIndex() !== snap.sceneIndex ||
+          ctx.getDialogueIndex() !== snap.dialogueIndex) return
       ctx.startTyping()
       ctx.applyVolumes()
     })
