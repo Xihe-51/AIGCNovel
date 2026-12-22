@@ -7,7 +7,10 @@ export interface AssetItem {
   where: string
   url: string
   status: 'ok' | 'missing' | 'external'
-  asset_kind?: 'image' | 'audio'
+  asset_kind?: 'image' | 'audio' | 'video' | null
+  key?: string
+  reason?: string
+  size?: number
   usage_count?: number
   scene_id?: number
   character_id?: number
@@ -15,6 +18,8 @@ export interface AssetItem {
   content_id?: number
   cg_id?: number
   directive_id?: number
+  path_id?: number
+  layer_id?: number
 }
 
 /** 素材体检：项目引用的市场素材 */
@@ -51,17 +56,52 @@ export const checkProjectAssets = async (projectId: number): Promise<AssetCheckR
   return response.data.data
 }
 
-/**
- * 就地替换项目素材：新文件覆盖原 URL 指向的磁盘文件（仅限本项目目录）
- */
+export interface DuplicateAsset {
+  url: string
+  key: string
+  where: string
+  usage_count: number
+}
+
+export interface DuplicateReport {
+  total_files: number
+  skipped_files: number
+  duplicate_count: number
+  duplicate_bytes: number
+  groups: Array<{ asset_kind: 'image' | 'audio'; size: number; files: DuplicateAsset[] }>
+}
+
+export const checkDuplicateAssets = async (projectId: number): Promise<DuplicateReport> => {
+  const response = await request.get(`/project/assets/duplicates/${projectId}`, { timeout: 60000 })
+  return response.data.data
+}
+
+export const relinkProjectAsset = async (
+  projectId: number,
+  target: Pick<AssetItem, 'url' | 'usage_count'>,
+  sourceUrl: string,
+  mode: 'missing' | 'duplicate'
+): Promise<{ url: string; updated_count: number }> => {
+  const response = await request.post(`/project/assets/relink/${projectId}`, {
+    mode,
+    target_url: target.url,
+    source_url: sourceUrl,
+    usage_count: target.usage_count,
+  }, { timeout: 60000 })
+  return response.data.data
+}
+
+/** 补传缺失文件，或用新文件替换当前草稿的引用。 */
 export const replaceProjectAsset = async (
   projectId: number,
   url: string,
-  file: File
+  file: File,
+  usageCount?: number
 ): Promise<{ url: string }> => {
   const formData = new FormData()
   formData.append('url', url)
   formData.append('file', file)
+  if (usageCount != null) formData.append('usage_count', String(usageCount))
   const response = await request.post(`/project/assets/replace/${projectId}`, formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   })
@@ -91,11 +131,13 @@ export const listAiAssetHistory = async (
 export const importAiAsset = async (
   projectId: number,
   targetUrl: string,
-  sourceUrl: string
+  sourceUrl: string,
+  usageCount?: number
 ): Promise<{ url: string; source_url: string }> => {
   const response = await request.post(`/project/assets/ai_import/${projectId}`, {
     target_url: targetUrl,
     source_url: sourceUrl,
+    usage_count: usageCount,
   })
   return response.data.data
 }

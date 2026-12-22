@@ -28,19 +28,32 @@ export function useHealthReport<T>(ctx: HealthReportContext<T>): HealthReportSta
   const loading = ref(false)
   const data = ref<T | null>(null) as Ref<T | null>
   const error = ref('')
+  let request = 0
+  let currentProject = 0
 
   const run = async () => {
-    const projectId = ctx.projectId()
-    if (!projectId || loading.value) return
-    loading.value = true
+    const projectId = Number(ctx.projectId())
+    if (loading.value && currentProject === projectId) return
+    // 同项目只发一次，跨项目切换不能复用报告，包括 A → B → A。
+    const version = ++request
+    if (currentProject !== projectId) data.value = null
+    currentProject = projectId
     error.value = ''
+    if (!projectId) {
+      loading.value = false
+      return
+    }
+    loading.value = true
+    const active = () => version === request && Number(ctx.projectId()) === projectId
     try {
-      data.value = await ctx.fetch(Number(projectId))
+      const result = await ctx.fetch(projectId)
+      if (active()) data.value = result
     } catch (e: any) {
+      if (!active()) return
       data.value = null
       error.value = reportErrorMessage(ctx.errorLabel, e)
     } finally {
-      loading.value = false
+      if (request === version) loading.value = false
     }
   }
 

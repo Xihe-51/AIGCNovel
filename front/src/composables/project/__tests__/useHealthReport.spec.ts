@@ -101,4 +101,26 @@ describe('useHealthReport', () => {
     expect(state.data.value).toBe('report')
     expect(state.loading.value).toBe(false)
   })
+
+  it('不同项目不共用请求，来回切换后旧结果和旧错误不能覆盖新报告', async () => {
+    let projectId = 7
+    let first!: (value: string) => void
+    let second!: (reason: Error) => void
+    const fetch = vi.fn(async () => '当前报告')
+      .mockImplementationOnce(() => new Promise<string>(r => { first = r }))
+      .mockImplementationOnce(() => new Promise<string>((_, reject) => { second = reject }))
+    const state = makeState({ projectId: () => projectId, fetch })
+    const a = state.run()
+    projectId = 8
+    const b = state.run()
+    projectId = 7
+    await state.run()
+    expect(fetch.mock.calls).toHaveLength(3)
+    first('第一次报告')
+    second(new Error('上个项目已关闭'))
+    await Promise.all([a, b])
+    expect(state.data.value).toBe('当前报告')
+    expect(state.error.value).toBe('')
+    expect(state.loading.value).toBe(false)
+  })
 })

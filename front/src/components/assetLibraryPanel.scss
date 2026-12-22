@@ -10,7 +10,8 @@
 	.al-head {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		flex-wrap: wrap;
+		gap: 6px;
 		padding: 2px 2px 8px;
 	}
 
@@ -31,6 +32,10 @@
 	.al-missing { color: var(--mk-danger, #d9584f); }
 
 	.al-refresh {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 28px;
 		border: 1px solid var(--mk-border-2, #e6e2d8);
 		background: var(--mk-white-surface, #fff);
 		color: var(--mk-accent-2, #b3462f);
@@ -91,18 +96,20 @@
 	}
 
 	.al-item {
-		display: flex;
+		display: grid;
+		grid-template-columns: 46px minmax(0, 1fr);
+		flex: none;
 		align-items: center;
-		gap: 8px;
-		padding: 7px;
+		gap: 9px;
+		padding: 10px;
 		border: 1px solid var(--mk-border-2, #e6e2d8);
 		border-radius: 9px;
 		background: var(--mk-white-surface, #fff);
 	}
 
 	.al-thumb {
-		width: 40px;
-		height: 40px;
+		width: 46px;
+		height: 46px;
 		flex-shrink: 0;
 		border-radius: 6px;
 		background: var(--mk-border-4, #f5f2ea);
@@ -162,6 +169,7 @@
 
 	.al-tags {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 5px;
 		margin-top: 3px;
 	}
@@ -202,23 +210,40 @@
 	}
 
 	.al-acts {
+		grid-column: 1 / -1;
 		display: flex;
-		flex-direction: column;
-		gap: 3px;
-		flex-shrink: 0;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 5px;
+	}
+
+	.al-pager {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 8px;
+		font-size: 12px;
+		color: var(--mk-ink-2);
 	}
 
 	.al-act {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 1 0 auto;
+		min-height: 28px;
+		max-width: 94px;
 		border: 1px solid var(--mk-border-2, #e6e2d8);
 		background: var(--mk-white-surface, #fff);
-		color: var(--mk-accent-2, #b3462f);
-		font-size: 10px;
-		padding: 2px 6px;
+		color: var(--mk-ink-2, #5d6a7b);
+		font-size: 11px;
+		padding: 3px 5px;
 		border-radius: 5px;
 		cursor: pointer;
 	}
 
 	.al-act:hover { background: var(--mk-accent-7, #fbeeeb); }
+	.al-act:disabled, .al-refresh:disabled { cursor: default; opacity: .5; }
 
 	.al-act.is-primary {
 		border-color: var(--mk-accent, #c9553f);
@@ -234,7 +259,7 @@
 
 	.ai-grid {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
 		gap: 8px;
 		max-height: 50vh;
 		overflow-y: auto;

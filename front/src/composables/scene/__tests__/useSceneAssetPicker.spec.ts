@@ -41,6 +41,16 @@ function createPicker(options: {
 }
 
 describe('pickAssetItems', () => {
+  it('按后端文件键合并别名，并兼容带查询参数的 AVIF 和 Opus', () => {
+    const rows = [
+      item({ key: '/a.avif', url: '/a.avif?x=2', usage_count: 4 }),
+      item({ key: '/a.avif', url: '/a.avif#cover', usage_count: 4 }),
+      item({ url: '/a.opus#voice' }),
+    ]
+    expect(pickAssetItems(rows, 'image')).toEqual([rows[0]])
+    expect(pickAssetItems(rows, 'audio')).toEqual([rows[2]])
+  })
+
   it('只保留 status 为 ok 的素材', () => {
     const result = pickAssetItems(
       [

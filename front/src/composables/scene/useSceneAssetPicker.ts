@@ -24,8 +24,8 @@ export interface SceneAssetPickerContext {
   stopSettingsAudio: () => void
 }
 
-const IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp|bmp)(\?|$)/i
-const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|aac|flac)(\?|$)/i
+const IMAGE_EXT = /\.(jpg|jpeg|png|gif|webp|bmp|avif)([?#]|$)/i
+const AUDIO_EXT = /\.(mp3|wav|ogg|m4a|aac|flac|opus)([?#]|$)/i
 
 /** 过滤 + 同址去重 + 按引用次数降序。纯函数，便于单测。 */
 export const pickAssetItems = (
@@ -35,10 +35,11 @@ export const pickAssetItems = (
   const pattern = kind === 'image' ? IMAGE_EXT : AUDIO_EXT
   const map = new Map<string, AssetItem>()
   for (const it of (items || [])) {
-    if (!it || it.status !== 'ok' || !pattern.test(it.url || '')) continue
-    const prev = map.get(it.url)
+    if (!it || it.status !== 'ok' || !it.url || !pattern.test(it.key || it.url)) continue
+    const key = it.key || it.url
+    const prev = map.get(key)
     if (!prev || (it.usage_count || 0) > (prev.usage_count || 0)) {
-      map.set(it.url, it)
+      map.set(key, it)
     }
   }
   return Array.from(map.values()).sort((a, b) => (b.usage_count || 0) - (a.usage_count || 0))
