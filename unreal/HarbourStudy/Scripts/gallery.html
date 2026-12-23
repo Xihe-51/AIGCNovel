@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>潮见港 · 同机位画面对比</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f1f4ef;--quiet:#a8b7bc;--bg:#11191f;--line:#2d3b41;--mint:#97e3d2;--peach:#f0c5a3;--rl:clamp(18px,4vw,72px)}
+html{background:var(--bg);color:var(--ink);scroll-behavior:smooth}
+body{margin:0 auto;max-width:1650px;padding:0 var(--rl) 72px;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif}
+button,a,input{font:inherit;color:inherit;accent-color:var(--mint)}
+button,a{cursor:pointer}button{background:none;border:0;padding:0}a{text-decoration:none}a:hover,button:hover{color:var(--mint)}
+:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+header,.line,.meta,.actions,nav,.brand,.tools,.namebar{display:flex;align-items:center}
+header,.line,.meta,.namebar{justify-content:space-between}
+header{height:76px;border-bottom:1px solid var(--line)}
+.brand{gap:12px;font-weight:600;letter-spacing:.1em;font-size:19px}.brand svg{width:34px;color:var(--mint)}
+.brand small{font-weight:400;letter-spacing:.12em;font-size:10px;color:var(--quiet);border-left:1px solid var(--line);padding-left:14px}
+nav{gap:25px;color:#c7d3d3;font-size:14px}nav a:first-child{color:var(--mint)}
+section{padding-top:36px;scroll-margin:10px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:clamp(21px,2vw,31px);font-weight:590;letter-spacing:.04em;line-height:1.35}
+h3{font-size:17px;font-weight:550}
+small,.hint,.meta,p{color:var(--quiet);font-size:13px}
+.line{margin-bottom:18px;gap:14px}.line p{margin-top:6px}
+.actions{border-radius:9px;padding:4px;border:1px solid var(--line);background:#0d151a;white-space:nowrap}
+.actions button{padding:5px 15px;border-radius:6px;font-size:13px;color:#bfd0d2}
+.actions [aria-pressed="true"]{background:#304348;color:var(--mint);font-weight:600}
+.work{display:grid;grid-template-columns:minmax(0,1fr) clamp(202px,18vw,275px);gap:clamp(16px,2.15vw,38px)}
+.view{position:relative;aspect-ratio:1.6;width:100%;background:#080e12;border-radius:12px;overflow:hidden;--split:50%;isolation:isolate}
+.view:fullscreen{max-width:none;height:100vh;display:grid;place-items:center;border-radius:0}
+.frame{position:absolute;inset:0}
+.view:fullscreen .frame{inset:auto;aspect-ratio:1.6;width:min(160vh,100vw)}
+.frame img{position:absolute;width:100%;height:100%;inset:0;object-fit:contain;pointer-events:none;user-select:none}
+#left{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+.divider{position:absolute;left:var(--split);inset-block:0;width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 5px #07181d66;pointer-events:none}
+.grip{background:#fafffc;box-shadow:0 2px 18px #0e19274a;position:absolute;top:50%;left:50%;display:grid;place-items:center;transform:translate(-50%,-50%);border-radius:50%;width:40px;height:40px;color:#193c41}
+#split{position:absolute;margin:0;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.view:focus-within .grip{box-shadow:0 0 0 4px #3cc1bc}
+.tag{position:absolute;top:16px;padding:4px 11px;border-radius:6px;background:#0b171dc7;color:#fff;font-size:12px;font-weight:600;letter-spacing:.02em;pointer-events:none;backdrop-filter:blur(8px)}
+.unity{left:16px}.unreal{right:16px}
+.view[data-mode="right"] .unity,.view[data-mode="left"] .unreal,.view:not([data-mode="compare"]) .divider,.view:not([data-mode="compare"]) #split{display:none}
+.meta{margin:13px 0 0;gap:14px;flex-wrap:wrap}.tools{gap:17px}
+.tools a{color:var(--mint)}.tools button{display:flex;align-items:center;gap:6px}
+aside{align-self:start;min-width:0}.namebar{color:var(--quiet);font-size:12px;margin:0 0 12px}
+#list{display:grid;gap:clamp(5px,1vh,13px)}.place{display:flex;align-items:center;gap:11px;border-radius:10px;padding:7px;border:1px solid transparent;text-align:left;width:100%}
+.place[aria-pressed=true]{border-color:#54888a;background:#1d353c;color:var(--mint)}.place:hover{background:#213037}
+.place img{display:block;width:40%;aspect-ratio:1.55;object-fit:cover;border-radius:6px}
+.place span{font-size:15px;font-weight:550}.place small{display:block;font-size:11px;letter-spacing:.04em;font-weight:400}
+kbd{display:inline-block;min-width:18px;line-height:16px;border-radius:4px;padding:0 4px;text-align:center;border:1px solid #526065;color:#d9e0e1;font:12px/1.5 "Segoe UI",sans-serif;margin-right:4px}
+#explain{margin-top:14px;color:#c4d0d2;font-size:14px;line-height:1.8;border-top:1px solid var(--line);padding-top:14px}
+
+#tour,#results{border-top:1px solid var(--line);margin-top:44px}
+.trailer{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(253px,1fr);gap:24px;align-items:start}
+video{width:100%;display:block;background:black;border-radius:12px;aspect-ratio:1.6}
+.stills{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stills a{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.stills img{display:block;width:100%;aspect-ratio:1.6;object-fit:cover;border-radius:8px}
+.stills a:first-child{grid-column:1 / -1}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:12px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td:first-child,th:first-child{text-align:left;padding-left:1px}
+td:last-child,th:last-child{padding-right:1px}
+th{font-size:13px;font-weight:normal;color:var(--quiet)}td:nth-child(3){color:var(--mint)}
+#results p:last-child{margin-top:17px;max-width:1000px}
+@media(max-width:960px){.work{grid-template-columns:1fr;gap:20px}aside{grid-row:2}.namebar{display:none}#list{display:flex;gap:10px;overflow:auto;padding:3px}.place{display:block;min-width:114px;flex:1;padding:5px}.place img{width:100%;margin-bottom:5px}.place span{font-size:13px}.place small{display:none}.trailer{grid-template-columns:1fr}.stills{grid-template-columns:repeat(3,1fr)}.stills a:first-child{grid-column:auto}}
+@media(max-width:670px){.line{align-items:flex-start;flex-direction:column;gap:12px}header{height:64px}section{padding-top:24px}.brand small{display:none}nav{gap:15px}nav a{font-size:12px}.brand{font-size:16px;gap:7px}#tour,#results{margin-top:28px}.actions{align-self:stretch}.actions button{flex:1;padding:5px 9px}.tag{top:9px;font-size:10px;padding:2px 6px}.unity{left:9px}.unreal{right:9px}.meta{gap:8px;font-size:12px}.grip{width:32px;height:32px}th,td{font-size:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+<body>
+<header>
+<div class="brand">
+<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+<circle cx="20" cy="17" r="13"/><path d="M9 24L20 17 31 24M20 4V17L32 12M8 12L20 17 20 30M2 31Q7 27 13 31T25 31T38 31M7 36Q10 34 14 36T26 36T34 36"/><circle cx="20" cy="17" r="3" fill="#11191f"/></svg>
+潮见港 <small>HARBOUR STUDY</small>
+</div>
+<nav><a href="#compare">画面对比</a><a href="#tour">游览实录</a><a href="#results">性能</a></nav>
+</header>
+<main>
+<section id="compare">
+<div class="line">
+<div><h1 id="title">樱花街口</h1><p>拖动白线对比画面，也可以切换到单独的引擎查看。</p></div>
+<div class="actions" aria-label="显示方式">
+<button data-mode="left">Unity</button><button data-mode="compare" aria-pressed="true">同机位对比</button><button data-mode="right">UE5</button>
+</div>
+</div>
+<div class="work">
+<div>
+<div class="view" id="view" data-mode="compare">
+<div class="frame">
+<img id="right" alt="UE5 渲染图"><img id="left" alt="Unity 渲染图">
+<span class="tag unity">Unity 6.3</span><span class="tag unreal">UE 5.7.4</span>
+<div class="divider"><div class="grip"><svg width="24" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 5l-5 5 5 5m6-10 5 5-5 5"/></svg></div></div>
+<input id="split" type="range" min="0" max="100" value="50" aria-label="左侧 Unity 画面占比">
+</div></div>
+<div class="meta">
+<div>同一套场景资产　·　1600 × 1000　·　原始渲染帧</div>
+<div class="tools">
+<a id="openU" target="_blank" rel="noopener">Unity 原图 ↗</a>
+<a id="openE" target="_blank" rel="noopener">UE5 原图 ↗</a>
+<button id="full"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M1 6V1H6M10 1H15V6M1 10V15H6M10 15H15V10"/></svg>全屏</button>
+</div></div>
+<p id="explain" aria-live="polite"></p>
+</div>
+<aside>
+<div class="namebar"><span>选择机位</span><span id="number"></span></div>
+<div id="list"></div>
+</aside>
+</div>
+</section>
+<section id="tour">
+<div class="line">
+<div><h2>黄昏漫游</h2><p>从书店跟着灯光穿过小巷，越过双桥，绕到摩天轮前。全程 89 秒，无声。</p></div>
+<div class="tools"><a href="HarbourTour.mp4" target="_blank" rel="noopener">打开视频 ↗</a></div></div>
+<div class="trailer">
+<video src="HarbourTour.mp4" controls preload="metadata" poster="UE-StreetDusk.png" playsinline aria-label="潮见港黄昏游览 UE5 实录"></video>
+<div class="stills">
+<a href="UE-StreetDusk.png" target="_blank" rel="noopener"><img src="UE-StreetDusk.png" loading="lazy" alt="黄昏的创作书屋"><span><kbd>7</kbd>书店转角</span></a>
+<a href="UE-HarbourDay.png" target="_blank" rel="noopener"><img src="UE-HarbourDay.png" loading="lazy" alt="白天的商街"><span><kbd>1</kbd>白天入口</span></a>
+<a href="UE-HarbourDusk.png" target="_blank" rel="noopener"><img src="UE-HarbourDusk.png" loading="lazy" alt="黄昏的商街"><span><kbd>2</kbd>黄昏入口</span></a>
+</div>
+</div>
+</section>
+
+<section id="results">
+<div class="line"><div>
+<h2>这台电脑上的运行表现</h2>
+<p>UE 5.7.4 · Windows Development · DirectX 12 · NVIDIA GeForce RTX 5060 Laptop GPU · 独立程序约 @@GB@@ GB</p>
+</div></div>
+<div class="wrap">
+<table>
+<thead><tr><th>场景和画质</th><th>窗口大小</th><th>平均帧率</th><th>帧耗时 P95</th><th>GPU 平均耗时</th><th>采样帧数</th></tr></thead>
+<tbody>@@PERF@@</tbody>
+</table>
+</div>
+<p>高画质使用软件 Lumen，渲染比例 100%。轻量档关闭动态全局光照，使用屏幕空间反射，渲染比例 80%。上表为独立程序离屏实测，关闭垂直同步。入口取预热后最后 480 帧，游览记录第二圈。P95 表示 95% 的帧耗时不高于这个值，越低越好。机器负载、供电和其他应用会影响结果。</p>
+</section>
+<section>
+<div class="line"><h3>关于这次对比</h3></div>
+<p>Unity 图片来自现有项目的固定机位，UE 图片来自 Windows 独立版，两边使用相同的位置、朝向和视场角。材质、天气、日照角度、曝光和花瓣位置各自独立。此页只供观察画面，Unity 浏览器性能需单独测量。</p>
+<p>本地操作可按 0 自动游览，1 或 2 切换自由视角，WASD 配合鼠标移动，Q 和 E 升降，H 或 L 切换画质，F 显示帧率，Esc 退出。UE 试验版只展示街区外景，五家店铺的业务入口保留在原网页。</p>
+</section>
+</main>
+<script>
+const views=@@VIEWS@@;
+const get=id=>document.getElementById(id);
+const view=get('view'), input=get('split');
+const modeButtons=[...document.querySelectorAll('.actions button')];
+function sync(){
+ const mode=view.dataset.mode;
+ const v=mode==='left'?100:mode==='right'?0:Number(input.value);
+ view.style.setProperty('--split',v+'%');
+ input.setAttribute('aria-valuetext','Unity 占 '+v+'%，UE5 占 '+(100-v)+'%');
+ view.querySelector('.unity').style.opacity=v<23?'0':'1';
+ view.querySelector('.unreal').style.opacity=v>77?'0':'1';
+}
+modeButtons.forEach(b=>b.addEventListener('click',()=>{
+ view.dataset.mode=b.dataset.mode;
+ if(b.dataset.mode==='compare')input.value=50;
+ modeButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+ sync();
+}));
+input.addEventListener('input',sync);
+input.addEventListener('dblclick',()=>{input.value=50;sync()});
+function show(i){
+ const [name,level,key,time,note]=views[i];
+ get('title').textContent=name;
+ get('number').textContent=(i+1)+' / '+views.length;
+ get('explain').textContent=note;
+ get('openU').href=get('left').src='Unity-'+level+'.png';
+ get('openE').href=get('right').src='UE-'+level+'.png';
+ get('left').alt=name+' Unity 原图';
+ get('right').alt=name+' UE5 原图';
+ [...get('list').children].forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+ sync();
+}
+views.forEach(([name,level,key,time],i)=>{
+ const b=document.createElement('button');
+ b.className='place';
+ b.innerHTML='<img alt="" src="UE-'+level+'.png"><span>'+name+'<small><kbd>'+key+'</kbd>'+time+'</small></span>';
+ b.addEventListener('click',()=>show(i));
+ get('list').append(b);
+});
+const full=get('full');
+if(!document.fullscreenEnabled) full.hidden=true;
+full.addEventListener('click',()=>view.requestFullscreen().catch(()=>window.open(get('openE').href,'_blank','noopener')));
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement && view.dataset.mode==='compare')input.focus()});
+show(0);
+</script></body></html>

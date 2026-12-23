@@ -1,0 +1,14 @@
+# Derived editor files and local copies of the artist's meshes and textures.
+.vs/
+Binaries/
+Builds/
+Content/Harbour/
+Content/Developers/
+DerivedDataCache/
+Intermediate/
+Saved/
+Stage/
+*.sln*
+*.vcxproj*
+*.suo
+*.code-workspace

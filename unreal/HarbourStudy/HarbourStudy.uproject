@@ -1,0 +1,33 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.7",
+  "Category": "Architecture",
+  "Description": "Local lighting and camera study for Tidal Avenue",
+  "Plugins": [
+    {
+      "Name": "StudioTelemetry",
+      "TargetAllowList": [ "Editor" ],
+      "Enabled": false
+    },
+    {
+      "Name": "PythonScriptPlugin",
+      "TargetAllowList": [ "Editor" ],
+      "Enabled": true
+    },
+    {
+      "Name": "ModelingToolsEditorMode",
+      "TargetAllowList": [ "Editor" ],
+      "Enabled": false
+    },
+    {
+      "Name": "GeometryScripting",
+      "TargetAllowList": [ "Editor" ],
+      "Enabled": true
+    },
+    {
+      "Name": "EditorScriptingUtilities",
+      "TargetAllowList": [ "Editor" ],
+      "Enabled": true
+    }
+  ]
+}

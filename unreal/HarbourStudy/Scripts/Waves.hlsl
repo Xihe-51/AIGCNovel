@@ -1,0 +1,11 @@
+float2 p = P.xy*.01;
+float2 lean = float2(sin(.71*p.y+.32*T),cos(.51*p.x-.608*T));
+float2 sw = p + .26*lean + .071*float2(sin(p.y*2.6-T),cos(p.x*3.32+T));
+float a=dot(sw,float2(1.08,2.73))+1.63*T;
+float b=dot(sw,float2(4.16,-2.17))-.85*T+.45*sin(a*.72);
+float c=dot(sw,float2(-10.24,3.32))+1.71*T+.74*cos(b);
+float d=dot(sw,float2(-5.27,14.7))-.99*T+.83*sin(c-b);
+float fine=1.-smoothstep(.018,.19,max(length(ddx(p)),length(ddy(p))));
+float2 slope=float2(.014*sin(a)+.012*cos(b),.018*cos(a)-.008*sin(b));
+slope+=fine*float2(.012*cos(c)+.007*sin(d),.009*sin(c)+.013*cos(d));
+return normalize(float3(slope,1.));
